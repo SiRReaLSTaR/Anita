@@ -3,5 +3,6 @@
  android:accessibilityEventTypes="typeWindowStateChanged|typeViewScrolled"
  android:accessibilityFeedbackType="feedbackGeneric"
  android:notificationTimeout="40"
- android:canRetrieveWindowContent="false"
+ android:canRetrieveWindowContent="true"
+ android:canTakeScreenshot="true"
  android:canPerformGestures="true"/>

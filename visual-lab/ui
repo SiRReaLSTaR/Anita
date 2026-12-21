@@ -1,4 +1,4 @@
-<!doctype html><html lang="tr"><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob: data:; frame-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><title>ANITA Lab 0.4.13</title>
+<!doctype html><html lang="tr"><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob: data:; frame-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><title>ANITA Lab 0.4.14</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#050a15;color:#eef6ff;font:16px system-ui,sans-serif;color-scheme:dark}button,input{font:inherit;color:inherit;background:none;border:0;min-width:0}button{cursor:pointer;border-radius:30px;padding:0 14px;display:inline-flex;justify-content:center;align-items:center;gap:8px;min-height:44px;font-size:14px}button:hover,button:focus-visible{background:#93ceff20}svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.55}i{display:inline-flex}
 #desk{position:fixed;inset:0;display:grid;place-content:center;background:radial-gradient(ellipse at 5% 96%,#45639b,transparent 53%),radial-gradient(ellipse at 93% 28%,#504079,transparent 65%),#091321;color:#d5e7ff}
@@ -45,7 +45,7 @@ form{background:#03091399;border:1px solid #aacdff44;border-radius:29px;padding:
 </style>
 <button hidden id="resetview">Önizlemeyi kapat</button><div id="viewport"><div id="desk">Yüzen pencere denemesi</div>
 <div id="app">
-<header><b><i data-i="mark"></i>ANITA</b><small>LAB 0.4.13</small><nav>
+<header><b><i data-i="mark"></i>ANITA</b><small>LAB 0.4.14</small><nav>
 <button id="expand" aria-label="Portreyi büyüt" data-i="full"></button><button id="gallery" aria-label="Konseptler" data-i="gallery"></button><button id="settings" aria-label="Ayarlar" data-i="settings"></button><button id="float" aria-label="Yüzen panel" data-i="float"></button><button hidden id="min" aria-label="Simgeye küçült" data-i="min"></button>
 </nav></header>
 <main><section id="hero"><div id="field"><div id="art"><img id="portrait" src="concept.png" alt="Tül" draggable="false"><canvas id="bust" aria-label="Tül"></canvas><canvas id="light" aria-hidden="true"></canvas></div></div>

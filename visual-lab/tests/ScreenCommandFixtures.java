@@ -15,6 +15,10 @@ public final class ScreenCommandFixtures {
         same(ScreenCommand.BOTTOM,"Sayfanın en altına git.");
         same(ScreenCommand.SHOT,"Ekran görüntüsü al.");
         same(ScreenCommand.SHOT,"Ekranın görüntüsünü çek.");
+        same(ScreenCommand.SHARE,"Ekran görüntüsü paylaş.");
+        same(ScreenCommand.SHARE,"Ekranı paylaş.");
+        same(ScreenCommand.SHARE,"Son ekran görüntüsünü paylaş.");
+        same(null,"Ekran görüntüsünü paylaşma.");
         same(null,"Ekran görüntüsü alma.");
         same(null,"Ekran görüntüsü nasıl alınır?");
         same(null,"YouTube'u aç.");

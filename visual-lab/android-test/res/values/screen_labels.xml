@@ -1,4 +1,4 @@
 <resources>
  <string name="screen_label">ANITA Ekran Komutları</string>
- <string name="screen_description">Tül’e verdiğin kaydırma ve ekran görüntüsü komutlarını uygular. Ekrandaki yazıları okumaz ve ekran görüntülerini göndermez.</string>
+ <string name="screen_description">Yalnızca Tül’e söylediğin ekran komutlarını uygular. Kaydırılabilir alanı bulur; ekran metnini okumaz. İstediğin ekran görüntüsünü Galeri’ye kaydeder. Paylaşmayı sen tamamlarsın.</string>
 </resources>
