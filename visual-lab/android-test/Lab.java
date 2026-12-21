@@ -46,7 +46,6 @@ public final class Lab extends Activity {
   if(AnitaFloat.active!=null){
    stopFloat();floatNotice("Yüzen ANITA kapatıldı.");return;
   }
-  if(!geminiOn){floatNotice("Önce bu oturumda Gemini’yi aç.");return;}
   if(geminiBusy||voice.isListening()||systemRecognition){floatNotice("Önce açık konuşma turunu bitir.");return;}
   if(!android.provider.Settings.canDrawOverlays(this)){
    showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Yüzen ANITA")
@@ -63,7 +62,7 @@ public final class Lab extends Activity {
   int pad=(int)(20*getResources().getDisplayMetrics().density);
   opt.setPadding(pad,0,pad,0);opt.addView(system);
   showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Yüzen ANITA’yı aç")
-   .setMessage("Tül avatarına dokununca ANITA bir cümle dinler. Gemini’ye yalnızca tanınan metin gider. Konuşmalar bu balonun oturumunda kalır. Avatara basılı tutarak kapatabilirsin. Sistem tanıma seçeneği sesi işlemek için internete gönderebilir.")
+   .setMessage("Tül’e dokununca bir cümle dinler. Uygulama açma komutları cihazda işlenir; YouTube arama metni YouTube’a gider. Gemini açıksa sohbet metni Gemini’ye gider. Balonu basılı tutarak kapatabilirsin. Sistem tanıma seçeneği sesi işlemek için internete gönderebilir.")
    .setView(opt)
    .setNegativeButton("Vazgeç",null).setPositiveButton("Aç",(d,w)->{
     floatSystem=system.isChecked();
@@ -72,9 +71,9 @@ public final class Lab extends Activity {
    }).create());
  }
  private void startFloat(){
-  if(isFinishing()||closed||!foreground||!geminiOn||!android.provider.Settings.canDrawOverlays(this))return;
+  if(isFinishing()||closed||!foreground||!android.provider.Settings.canDrawOverlays(this))return;
   voice.stopSpeech();
-  try{startForegroundService(AnitaFloat.enable(this,geminiModel,floatSystem));}
+  try{startForegroundService(AnitaFloat.enable(this,geminiModel,floatSystem,geminiOn));}
   catch(RuntimeException e){floatNotice("Yüzen ANITA başlatılamadı. İzinleri kontrol edip tekrar dene.");}
  }
  private String jsText(String value){
@@ -148,7 +147,7 @@ public final class Lab extends Activity {
      if(geminiOn){resetGeminiSession();showGeminiStatus();}
      else {d.dismiss();showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Gemini’yi aç")
         .setMessage(GEMINI_CONSENT).setNegativeButton("Vazgeç",null)
-        .setPositiveButton("Etkinleştir",(a,b)->{geminiOn=true;showGeminiStatus();}).create());}
+        .setPositiveButton("Etkinleştir",(a,b)->{stopFloat();geminiOn=true;showGeminiStatus();}).create());}
     }
     if(which==1){d.dismiss();chooseGeminiModel();}
     if(which==2){d.dismiss();askGeminiKey();}

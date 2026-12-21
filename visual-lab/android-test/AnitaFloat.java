@@ -38,7 +38,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     private AnitaVoice voice;
     private GeminiKeyStore keys;
     private GeminiChat.Model model;
-    private boolean allowSystem,systemOnly,busy,registered,closed;
+    private boolean allowSystem,systemOnly,geminiOn,busy,registered,closed;
     private int generation,side,startX,startY,slop;
     private float downX,downY;
     private boolean moved,held;
@@ -57,8 +57,8 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     };
 
     @Override public IBinder onBind(Intent i){return null;}
-    static Intent enable(Context c,GeminiChat.Model model,boolean system){
-        return new Intent(c,AnitaFloat.class).putExtra("model",model.id).putExtra("system",system);
+    static Intent enable(Context c,GeminiChat.Model model,boolean system,boolean gemini){
+        return new Intent(c,AnitaFloat.class).putExtra("model",model.id).putExtra("system",system).putExtra("gemini",gemini);
     }
     @Override public int onStartCommand(Intent intent,int flags,int id){
         if(intent==null||STOP.equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
@@ -81,6 +81,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                 stopSelf();return START_NOT_STICKY;
             }
             allowSystem=intent.getBooleanExtra("system",false);
+            geminiOn=intent.getBooleanExtra("gemini",false);
             model=GeminiChat.Model.saved(intent.getStringExtra("model"));
             keys=new GeminiKeyStore(this);
             voice=new AnitaVoice(this,this);
@@ -301,7 +302,16 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         }else problem("Türkçe tanıma başlatılamadı. ANITA’da ses ayarını kontrol et.");
     }
     @Override public void transcript(String value){
-        if(closed||labVisible||busy)return;
+        if(closed||labVisible||busy||avatar==null||avatar.getWindowVisibility()!=View.VISIBLE
+           ||!Settings.canDrawOverlays(this))return;
+        VoiceCommand command=VoiceCommand.parse(value);
+        if(command!=null){
+            TabletActions.Result result=TabletActions.run(this,command);
+            if(result.success){idle();}
+            else{problem(result.message);voice.speak(result.message);}
+            return;
+        }
+        if(!geminiOn){problem("Uygulama açabilirim. Sohbet için ANITA’da Gemini’yi aç.");return;}
         avatarEvent("heard",value);motion="processing";avatarEvent("voice",motion);
         busy=true;stateUi("Yanıt hazırlanıyor",0xffffcf89);
         final int ticket=++generation;
