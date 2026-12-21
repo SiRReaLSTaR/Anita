@@ -212,3 +212,5 @@ function screens(){
  for(let item of [['Telefon',390,844],['Yatay tablet',1280,800],['Dikey tablet',800,1280],['Yüzen panel',520,740,'panel'],['Simge',390,700,'mini']])option(item[0],()=>change(...item.slice(1)))
 }
 on('resetview',()=>{vp.removeAttribute('style');if(mini)restore();if(panel.classList.contains('float'))$('#float').click();$('#resetview').hidden=true})
+
+if(window.AnitaNative&&typeof window.AnitaNative.floating==="function"){const floating=$("#nativeFloat");floating.hidden=false;floating.onclick=()=>window.AnitaNative.floating()}

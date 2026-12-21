@@ -19,7 +19,7 @@ public final class Lab extends Activity {
  private GeminiKeyStore geminiKeys;
  private AnitaVoice voice;
  private boolean foreground,systemRecognition,voicePermissionPending,voiceNoticeSeen;
- private static final int VOICE_MIC=12,VOICE_SYSTEM=13;
+ private static final int VOICE_MIC=12,VOICE_SYSTEM=13,FLOAT_MIC=14;
  private GeminiChat.Model geminiModel;
  private android.content.SharedPreferences geminiConfig;
  private final java.util.concurrent.ExecutorService geminiWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
@@ -34,8 +34,48 @@ public final class Lab extends Activity {
  public final class GeminiBridge {
   @JavascriptInterface public void configure(){runOnUiThread(()->openGeminiSettings());}
   @JavascriptInterface public void send(String text,boolean spoken){runOnUiThread(()->sendGemini(text,spoken));}
+  @JavascriptInterface public void floating(){runOnUiThread(()->floatPressed());}
   @JavascriptInterface public void voice(){runOnUiThread(()->voicePressed());}
   @JavascriptInterface public void status(){runOnUiThread(()->showGeminiStatus());}
+ }
+ private boolean floatSystem;
+ private void floatNotice(String message){android.widget.Toast.makeText(this,message,android.widget.Toast.LENGTH_LONG).show();}
+ private void stopFloat(){stopService(new Intent(this,AnitaFloat.class));}
+ private void floatPressed(){
+  if(!foreground||closed||geminiDialog!=null)return;
+  if(AnitaFloat.active!=null){
+   stopFloat();floatNotice("Yüzen ANITA kapatıldı.");return;
+  }
+  if(!geminiOn){floatNotice("Önce bu oturumda Gemini’yi aç.");return;}
+  if(geminiBusy||voice.isListening()||systemRecognition){floatNotice("Önce açık konuşma turunu bitir.");return;}
+  if(!android.provider.Settings.canDrawOverlays(this)){
+   showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Yüzen ANITA")
+    .setMessage("Tül avatarını ana ekranda ve diğer uygulamaların üzerinde göstermek için Android ayarından ANITA’ya izin ver. Sonra buraya dönüp Yüzen ANITA’ya tekrar dokun.")
+    .setNegativeButton("Vazgeç",null).setPositiveButton("Android ayarları",(d,w)->{
+     try{startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));}
+     catch(android.content.ActivityNotFoundException|SecurityException e){floatNotice("Android ayarlarından diğer uygulamaların üzerinde gösterme iznini açabilirsin.");}
+    }).create());
+   return;
+  }
+  android.widget.CheckBox system=new android.widget.CheckBox(this);
+  system.setText("Gerekirse Android sistem tanımasını kullan");
+  android.widget.FrameLayout opt=new android.widget.FrameLayout(this);
+  int pad=(int)(20*getResources().getDisplayMetrics().density);
+  opt.setPadding(pad,0,pad,0);opt.addView(system);
+  showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Yüzen ANITA’yı aç")
+   .setMessage("Tül avatarına dokununca ANITA bir cümle dinler. Gemini’ye yalnızca tanınan metin gider. Konuşmalar bu balonun oturumunda kalır. Avatara basılı tutarak kapatabilirsin. Sistem tanıma seçeneği sesi işlemek için internete gönderebilir.")
+   .setView(opt)
+   .setNegativeButton("Vazgeç",null).setPositiveButton("Aç",(d,w)->{
+    floatSystem=system.isChecked();
+    if(checkSelfPermission(MIC)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{MIC},FLOAT_MIC);
+    else startFloat();
+   }).create());
+ }
+ private void startFloat(){
+  if(isFinishing()||closed||!foreground||!geminiOn||!android.provider.Settings.canDrawOverlays(this))return;
+  voice.stopSpeech();
+  try{startForegroundService(AnitaFloat.enable(this,geminiModel,floatSystem));}
+  catch(RuntimeException e){floatNotice("Yüzen ANITA başlatılamadı. İzinleri kontrol edip tekrar dene.");}
  }
  private String jsText(String value){
   return org.json.JSONObject.quote(value).replace("\u2028","\\u2028").replace("\u2029","\\u2029");
@@ -89,7 +129,7 @@ public final class Lab extends Activity {
   }
  }
  private void resetGeminiSession(){
-  geminiOn=false;
+  geminiOn=false;stopFloat();
   if(voice!=null){voice.cancelListening();voice.stopSpeech();}
   while(geminiHistory.length()>0)geminiHistory.remove(geminiHistory.length()-1);
  }
@@ -130,7 +170,7 @@ public final class Lab extends Activity {
    .setNegativeButton("Vazgeç",null).setPositiveButton("Seç",(dialog,which)->{
     GeminiChat.Model chosen=models[selection[0]];
     if(chosen==geminiModel)return;
-    geminiModel=chosen;
+    stopFloat();geminiModel=chosen;
     geminiConfig.edit().putString("selected_model",chosen.id).apply();
     while(geminiHistory.length()>0)geminiHistory.remove(geminiHistory.length()-1);
     showGeminiStatus();
@@ -255,6 +295,12 @@ public final class Lab extends Activity {
   setContentView(root);page.loadUrl(HOME+"index.html");
  }
  @Override public void onRequestPermissionsResult(int code,String[] names,int[] result){
+  if(code==FLOAT_MIC){
+   super.onRequestPermissionsResult(code,names,result);
+   if(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED)startFloat();
+   else floatNotice("Yüzen ANITA için mikrofon izni verilmedi.");
+   return;
+  }
   if(code==VOICE_MIC){
    voicePermissionPending=false;
    if(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED)startVoice();
@@ -284,8 +330,8 @@ public final class Lab extends Activity {
   if(voice.isSpeaking()){voice.stopSpeech();return;}
   page.evaluateJavascript("(function(){if(typeof stop!=='function'||typeof panel==='undefined')return false;if(dlg.open)dlg.close();else if(mode)stop();else if(!document.getElementById('resetview').hidden)document.getElementById('resetview').click();else if(panel.classList.contains('focus'))document.getElementById('expand').click();else if(mini)restore();else if(panel.classList.contains('float'))document.getElementById('float').click();else return false;return true})()",value->{if(!"true".equals(value))finish();});
  }
- @Override protected void onStop(){foreground=false;voice.cancelListening();voice.stopSpeech();page.evaluateJavascript("if(typeof mode!=='undefined')stop()",null);page.onPause();super.onStop();}
- @Override protected void onStart(){super.onStart();foreground=true;page.onResume();}
+ @Override protected void onStop(){foreground=false;AnitaFloat.inLab(false);voice.cancelListening();voice.stopSpeech();page.evaluateJavascript("if(typeof mode!=='undefined')stop()",null);page.onPause();super.onStop();}
+ @Override protected void onStart(){super.onStart();foreground=true;AnitaFloat.inLab(true);page.onResume();}
  @Override protected void onDestroy(){
   closed=true;voice.close();geminiWorker.shutdownNow();
   if(geminiDialog!=null)geminiDialog.dismiss();

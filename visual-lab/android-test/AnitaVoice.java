@@ -1,6 +1,6 @@
 package com.white.anita;
 
-import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.media.AudioAttributes;
 import android.os.*;
@@ -16,7 +16,7 @@ final class AnitaVoice {
         void systemFallback();
     }
     private static final Locale TURKISH=Locale.forLanguageTag("tr-TR");
-    private final Activity activity;
+    private final Context activity;
     private final Listener ui;
     private final Handler main=new Handler(Looper.getMainLooper());
     private SpeechRecognizer recognizer;
@@ -39,7 +39,7 @@ final class AnitaVoice {
         }
     }
 
-    AnitaVoice(Activity activity,Listener ui){this.activity=activity;this.ui=ui;}
+    AnitaVoice(Context activity,Listener ui){this.activity=activity;this.ui=ui;}
 
     static Intent recognizerIntent(){
         return new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
@@ -57,12 +57,14 @@ final class AnitaVoice {
     boolean isListening(){return recognizer!=null;}
     boolean isSpeaking(){return pendingSpeech!=null||utterance!=null;}
 
-    void listenOnDevice(){
+    void listenOnDevice(){listen(true);}
+
+    void listen(boolean offline){
         if(closed||recognizer!=null)return;
         stopSpeech();
         final int ticket=++recognitionGeneration;
         try{
-            recognizer=SpeechRecognizer.createOnDeviceSpeechRecognizer(activity);
+            recognizer=offline ? SpeechRecognizer.createOnDeviceSpeechRecognizer(activity) : SpeechRecognizer.createSpeechRecognizer(activity);
             recognizer.setRecognitionListener(new RecognitionListener(){
                 @Override public void onReadyForSpeech(Bundle b){if(ticket==recognitionGeneration)ui.state("listening");}
                 @Override public void onBeginningOfSpeech(){}
@@ -94,7 +96,7 @@ final class AnitaVoice {
                 }
             });
             ui.state("starting");
-            recognizer.startListening(recognizerIntent());
+            recognizer.startListening(recognizerIntent().putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,offline));
             main.postDelayed(listenTimeout,16000);
         }catch(RuntimeException ex){
             finishListening(true);

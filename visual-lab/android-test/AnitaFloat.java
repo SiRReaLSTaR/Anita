@@ -1,0 +1,252 @@
+package com.white.anita;
+
+import android.app.*;
+import android.content.*;
+import android.content.res.Configuration;
+import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
+import android.os.*;
+import android.provider.Settings;
+import android.speech.SpeechRecognizer;
+import android.view.*;
+import android.widget.ImageView;
+import android.widget.Toast;
+
+public final class AnitaFloat extends Service implements AnitaVoice.Listener {
+    private static final String STOP="com.white.anita.STOP_FLOAT";
+    static AnitaFloat active;
+    static boolean labVisible;
+    static void inLab(boolean shown){
+        labVisible=shown;
+        if(active!=null)active.visibility();
+    }
+    private static final int ID=47;
+    private final Handler main=new Handler(Looper.getMainLooper());
+    private final java.util.concurrent.ExecutorService worker=java.util.concurrent.Executors.newSingleThreadExecutor();
+    private final org.json.JSONArray history=new org.json.JSONArray();
+    private WindowManager window;
+    private WindowManager.LayoutParams lp;
+    private ImageView avatar;
+    private AnitaVoice voice;
+    private GeminiKeyStore keys;
+    private GeminiChat.Model model;
+    private boolean allowSystem,systemOnly,busy,registered,closed;
+    private int generation,side,startX,startY,slop;
+    private float downX,downY;
+    private boolean moved,held;
+    private final Runnable permissionCheck=new Runnable(){
+        @Override public void run(){
+            if(closed)return;
+            if(!Settings.canDrawOverlays(AnitaFloat.this)){stopSelf();return;}
+            main.postDelayed(this,6000);
+        }
+    };
+    private final Runnable hold=()->{
+        if(!moved&&avatar!=null&&avatar.isShown()){held=true;stopSelf();}
+    };
+    private final BroadcastReceiver off=new BroadcastReceiver(){
+        @Override public void onReceive(Context c,Intent i){if(Intent.ACTION_SCREEN_OFF.equals(i.getAction()))stopSelf();}
+    };
+
+    @Override public IBinder onBind(Intent i){return null;}
+    static Intent enable(Context c,GeminiChat.Model model,boolean system){
+        return new Intent(c,AnitaFloat.class).putExtra("model",model.id).putExtra("system",system);
+    }
+    @Override public int onStartCommand(Intent intent,int flags,int id){
+        if(intent==null||STOP.equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
+        if(active==this)return START_NOT_STICKY;
+        try{
+            NotificationManager manager=getSystemService(NotificationManager.class);
+            manager.createNotificationChannel(new NotificationChannel("anita_floating","Yüzen ANITA",NotificationManager.IMPORTANCE_LOW));
+            PendingIntent stop=PendingIntent.getService(this,0,new Intent(this,AnitaFloat.class).setAction(STOP),
+                PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+            PendingIntent open=PendingIntent.getActivity(this,1,new Intent(this,Lab.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+            Notification notification=new Notification.Builder(this,"anita_floating")
+                .setContentTitle("Yüzen ANITA açık").setContentText("Mikrofon yalnızca avatara dokununca açılır.")
+                .setSmallIcon(R.drawable.mark).setOngoing(true).setContentIntent(open)
+                .addAction(new Notification.Action.Builder(null,"Kapat",stop).build()).build();
+            if(Build.VERSION.SDK_INT>=29)startForeground(ID,notification,android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+            else startForeground(ID,notification);
+            if(!Settings.canDrawOverlays(this)||checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+                stopSelf();return START_NOT_STICKY;
+            }
+            allowSystem=intent.getBooleanExtra("system",false);
+            model=GeminiChat.Model.saved(intent.getStringExtra("model"));
+            keys=new GeminiKeyStore(this);
+            voice=new AnitaVoice(this,this);
+            if(Build.VERSION.SDK_INT>=33)registerReceiver(off,new IntentFilter(Intent.ACTION_SCREEN_OFF),Context.RECEIVER_NOT_EXPORTED);
+            else registerReceiver(off,new IntentFilter(Intent.ACTION_SCREEN_OFF));
+            registered=true;
+            makeWindow();
+            active=this;
+            visibility();
+            main.postDelayed(permissionCheck,6000);
+            toast("Yüzen ANITA hazır. Ana ekrana dön veya YouTube’u aç.");
+        }catch(RuntimeException e){toast("Android yüzen ANITA’yı açamadı. İzinlerini kontrol et.");stopSelf();}
+        return START_NOT_STICKY;
+    }
+
+    private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
+    private void makeWindow(){
+        int type=WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+        Context ctx=Build.VERSION.SDK_INT>=30?createWindowContext(type,null):this;
+        window=ctx.getSystemService(WindowManager.class);
+        avatar=new ImageView(ctx);
+        side=dp(56);
+        avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        avatar.setImageResource(R.drawable.tul_float);
+        avatar.setOutlineProvider(ViewOutlineProvider.BACKGROUND);
+        avatar.setClipToOutline(true);
+        avatar.setElevation(dp(3));
+        avatar.setFocusable(true);
+        avatar.setOnClickListener(v->tap());
+        avatar.setOnLongClickListener(v->{stopSelf();return true;});
+        avatar.setOnTouchListener(this::touch);
+        slop=ViewConfiguration.get(ctx).getScaledTouchSlop();
+        lp=new WindowManager.LayoutParams(side,side,type,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL|WindowManager.LayoutParams.FLAG_SECURE,PixelFormat.TRANSLUCENT);
+        lp.gravity=Gravity.TOP|Gravity.LEFT;
+        lp.setTitle("ANITA • Tül");
+        idle();
+        placeFromPrefs();
+        if(labVisible)avatar.setVisibility(View.GONE);
+        window.addView(avatar,lp);
+    }
+
+    private int[] room(){
+        int w,h;
+        if(Build.VERSION.SDK_INT>=30){
+            WindowMetrics m=window.getCurrentWindowMetrics();
+            Insets i=m.getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+            w=m.getBounds().width()-i.left-i.right;h=m.getBounds().height()-i.top-i.bottom;
+            lp.setFitInsetsTypes(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+            lp.setFitInsetsIgnoringVisibility(true);
+        }else{
+            android.util.DisplayMetrics metrics=new android.util.DisplayMetrics();
+            window.getDefaultDisplay().getMetrics(metrics);
+            w=metrics.widthPixels;h=metrics.heightPixels;
+        }
+        return new int[]{Math.max(0,w-side),Math.max(0,h-side)};
+    }
+    private SharedPreferences prefs(){return getSharedPreferences("anita_float_position",MODE_PRIVATE);}
+    private void placeFromPrefs(){
+        int[] room=room();
+        lp.x=FloatPosition.offset(prefs().getFloat("x",.98f),room[0]);
+        lp.y=FloatPosition.offset(prefs().getFloat("y",.18f),room[1]);
+    }
+    @Override public void onConfigurationChanged(Configuration c){
+        super.onConfigurationChanged(c);
+        if(avatar!=null)main.post(()->{if(avatar!=null){placeFromPrefs();position();}});
+    }
+    private void position(){try{window.updateViewLayout(avatar,lp);}catch(RuntimeException e){stopSelf();}}
+    private boolean touch(View v,MotionEvent e){
+        switch(e.getActionMasked()){
+            case MotionEvent.ACTION_DOWN:
+                downX=e.getRawX();downY=e.getRawY();startX=lp.x;startY=lp.y;moved=false;held=false;
+                main.postDelayed(hold,ViewConfiguration.getLongPressTimeout());return true;
+            case MotionEvent.ACTION_MOVE:
+                if(held)return true;
+                float x=e.getRawX()-downX,y=e.getRawY()-downY;
+                if(!moved&&x*x+y*y>slop*slop){moved=true;main.removeCallbacks(hold);}
+                if(moved){
+                    int[] r=room();lp.x=FloatPosition.limit(startX+Math.round(x),r[0]);lp.y=FloatPosition.limit(startY+Math.round(y),r[1]);position();
+                }
+                return true;
+            case MotionEvent.ACTION_UP:
+                main.removeCallbacks(hold);
+                if(moved){int[] r=room();prefs().edit().putFloat("x",FloatPosition.fraction(lp.x,r[0])).putFloat("y",FloatPosition.fraction(lp.y,r[1])).apply();}
+                else if(!held)v.performClick();
+                return true;
+            case MotionEvent.ACTION_POINTER_DOWN:
+                main.removeCallbacks(hold);held=true;return true;
+            case MotionEvent.ACTION_CANCEL:
+                main.removeCallbacks(hold);return true;
+            default:return true;
+        }
+    }
+    private void visibility(){
+        if(avatar==null||closed)return;
+        main.removeCallbacks(hold);
+        if(labVisible){
+            generation++;busy=false;voice.cancelListening();voice.stopSpeech();
+        }
+        avatar.setVisibility(labVisible?View.GONE:View.VISIBLE);
+        idle();
+    }
+    private void stateUi(String label,int tint){
+        if(avatar==null)return;
+        GradientDrawable bg=new GradientDrawable();
+        bg.setShape(GradientDrawable.OVAL);bg.setColor(0xff071627);bg.setStroke(dp(2),tint);
+        avatar.setBackground(bg);avatar.setPadding(dp(2),dp(2),dp(2),dp(2));
+        avatar.setContentDescription("ANITA · "+label);
+    }
+    private void idle(){stateUi("Dokun ve konuş. Taşımak için sürükle, kapatmak için basılı tut.",0xffa6d7fa);}
+    private void toast(String s){
+        if(!closed)Toast.makeText(this,s,Toast.LENGTH_SHORT).show();
+    }
+    private void tap(){
+        if(closed||labVisible||!Settings.canDrawOverlays(this))return;
+        if(voice.isListening()){voice.cancelListening();return;}
+        if(voice.isSpeaking()){voice.stopSpeech();return;}
+        if(busy){toast("ANITA yanıt hazırlıyor.");return;}
+        if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){stopSelf();return;}
+        if(!systemOnly&&voice.canListenOnDevice()){voice.listenOnDevice();return;}
+        if(allowSystem&&SpeechRecognizer.isRecognitionAvailable(this)){systemOnly=true;voice.listen(false);return;}
+        problem("Cihaz içi Türkçe tanıma yok. ANITA’da ses ayarını kontrol et.");
+    }
+    @Override public void state(String s){
+        switch(s){
+            case "starting":stateUi("Mikrofon hazırlanıyor",0xffffcf89);break;
+            case "listening":stateUi("Dinliyorum",0xff65f6ba);break;
+            case "processing":stateUi("İşliyorum",0xffffcf89);break;
+            case "speaking":stateUi("Konuşuyorum",0xffcbb5ff);break;
+            case "idle":if(!busy)idle();break;
+        }
+    }
+    @Override public void problem(String s){if(!busy)idle();toast(s);}
+    @Override public void systemFallback(){
+        if(allowSystem&&!systemOnly&&SpeechRecognizer.isRecognitionAvailable(this)){
+            systemOnly=true;
+            // Require another deliberate tap; the on-device attempt might already have heard speech.
+            problem("Cihaz içi tanıma yok. Sistem sesiyle denemek için tekrar dokun.");
+        }else problem("Türkçe tanıma başlatılamadı. ANITA’da ses ayarını kontrol et.");
+    }
+    @Override public void transcript(String value){
+        if(closed||labVisible||busy)return;
+        busy=true;stateUi("Yanıt hazırlanıyor",0xffffcf89);
+        final int ticket=++generation;
+        final String snapshot=history.toString();
+        worker.execute(()->{
+            GeminiChat.Reply result=null;String error=null;
+            try{
+                String key=keys.read();
+                if(key==null)throw new GeminiChat.ChatException("Gemini anahtarını ANITA’da kaydet.");
+                result=GeminiChat.send(model,key,new org.json.JSONArray(snapshot),value);
+            }catch(GeminiChat.ChatException e){error=e.getMessage();}
+            catch(Exception e){error="Yanıt alınamadı. Bağlantıyı kontrol et ve yeniden konuş.";}
+            final GeminiChat.Reply reply=result;final String issue=error;
+            main.post(()->{
+                if(closed||ticket!=generation||labVisible)return;
+                busy=false;
+                if(issue!=null){problem(issue);return;}
+                try{
+                    history.put(GeminiChat.turn("user",value));history.put(reply.modelTurn);
+                    while(history.length()>GeminiChat.HISTORY){history.remove(0);history.remove(0);}
+                }catch(org.json.JSONException e){while(history.length()>0)history.remove(history.length()-1);}
+                stateUi("Yanıt seslendiriliyor",0xffcbb5ff);
+                voice.speak(reply.text);
+            });
+        });
+    }
+    @Override public void onDestroy(){
+        closed=true;generation++;main.removeCallbacksAndMessages(null);
+        if(voice!=null)voice.close();
+        worker.shutdownNow();
+        if(registered)unregisterReceiver(off);
+        if(avatar!=null){try{window.removeViewImmediate(avatar);}catch(RuntimeException ignored){}avatar=null;}
+        if(active==this)active=null;
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        super.onDestroy();
+    }
+}
