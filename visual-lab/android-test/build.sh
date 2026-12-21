@@ -14,14 +14,14 @@ done
 (cd .. && python3 build.py)
 B="$ANDROID_HOME/build-tools/35.0.0"
 J="$ANDROID_HOME/platforms/android-35/android.jar"
-OUT="${1:-$PWD/ANITA-Lab-0.4.12.apk}"
+OUT="${1:-$PWD/ANITA-Lab-0.4.13.apk}"
 D=$(mktemp -d)
 trap 'rm -rf "$D"' EXIT
 mkdir "$D"/{classes,assets}
 cp ../{index.html,float.html,concept.png,tul-overlay.webp} "$D/assets/"
 "$B/aapt2" compile --dir res -o "$D/res.zip"
-"$B/aapt2" link -I "$J" -A "$D/assets" --manifest AndroidManifest.xml --java "$D" --min-sdk-version 26 --target-sdk-version 35 --version-code 16 --version-name 0.4.12 -o "$D/app.apk" "$D/res.zip"
-java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -source 8 -target 8 -bootclasspath "$B/core-lambda-stubs.jar:$J" -d "$D/classes" Lab.java GeminiChat.java GeminiKeyStore.java AnitaVoice.java AnitaFloat.java FloatPosition.java VoiceCommand.java AppNames.java TabletActions.java "$D/com/white/anita/R.java"
+"$B/aapt2" link -I "$J" -A "$D/assets" --manifest AndroidManifest.xml --java "$D" --min-sdk-version 26 --target-sdk-version 35 --version-code 17 --version-name 0.4.13 -o "$D/app.apk" "$D/res.zip"
+java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -source 8 -target 8 -bootclasspath "$B/core-lambda-stubs.jar:$J" -d "$D/classes" Lab.java GeminiChat.java GeminiKeyStore.java AnitaVoice.java AnitaFloat.java FloatPosition.java VoiceCommand.java AppNames.java TabletActions.java ScreenCommand.java AnitaScreen.java "$D/com/white/anita/R.java"
 "$B/d8" --min-api 26 --lib "$J" --output "$D" $(find "$D/classes" -name '*.class')
 (cd "$D";zip -q app.apk classes.dex)
 "$B/zipalign" -f 4 "$D/app.apk" "$D/aligned.apk"

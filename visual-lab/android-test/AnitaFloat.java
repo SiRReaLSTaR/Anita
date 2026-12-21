@@ -34,6 +34,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     private ImageView still;
     private View indicator;
     private boolean animatedReady;
+    private boolean captureHidden;
     private String motion="idle";
     private AnitaVoice voice;
     private GeminiKeyStore keys;
@@ -250,9 +251,10 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         if(avatar==null||closed)return;
         main.removeCallbacks(hold);
         if(labVisible){
+            if(AnitaScreen.active!=null)AnitaScreen.active.cancel();
             generation++;busy=false;voice.cancelListening();voice.stopSpeech();
         }
-        avatar.setVisibility(labVisible?View.GONE:View.VISIBLE);
+        avatar.setVisibility(labVisible||captureHidden?View.GONE:View.VISIBLE);
         if(animated!=null){
             if(labVisible){avatarEvent("visible","false");animated.onPause();}
             else{animated.onResume();avatarEvent("visible","true");}
@@ -275,6 +277,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     }
     private void tap(){
         if(closed||labVisible||!Settings.canDrawOverlays(this))return;
+        if(AnitaScreen.active!=null&&AnitaScreen.active.running()){AnitaScreen.active.cancel();return;}
         if(voice.isListening()){voice.cancelListening();return;}
         if(voice.isSpeaking()){voice.stopSpeech();return;}
         if(busy){toast("ANITA yanıt hazırlıyor.");return;}
@@ -304,6 +307,31 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     @Override public void transcript(String value){
         if(closed||labVisible||busy||avatar==null||avatar.getWindowVisibility()!=View.VISIBLE
            ||!Settings.canDrawOverlays(this))return;
+        ScreenCommand screen=ScreenCommand.parse(value);
+        if(screen!=null){
+            AnitaScreen access=AnitaScreen.active;
+            if(access==null){problem("ANITA’da Ekran komutları iznini aç.");return;}
+            stateUi("Ekran komutu uygulanıyor",0xffffcf89);
+            access.run(screen,new AnitaScreen.Client(){
+                @Override public boolean canAct(){
+                    return !closed&&!labVisible&&avatar!=null&&Settings.canDrawOverlays(AnitaFloat.this)
+                        &&(captureHidden||avatar.getWindowVisibility()==View.VISIBLE);
+                }
+                @Override public Rect overlayBounds(){
+                    if(avatar==null)return null;
+                    int[] xy=new int[2];avatar.getLocationOnScreen(xy);
+                    return new Rect(xy[0],xy[1],xy[0]+avatar.getWidth(),xy[1]+avatar.getHeight());
+                }
+                @Override public void hideForScreenshot(boolean hide){
+                    captureHidden=hide;
+                    if(!closed&&avatar!=null)avatar.setVisibility(hide||labVisible?View.GONE:View.VISIBLE);
+                }
+                @Override public void done(String message){
+                    if(!closed){if(message!=null)problem(message);else idle();}
+                }
+            });
+            return;
+        }
         VoiceCommand command=VoiceCommand.parse(value);
         if(command!=null){
             TabletActions.Result result=TabletActions.run(this,command);
@@ -342,6 +370,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     }
     @Override public void onDestroy(){
         closed=true;generation++;main.removeCallbacksAndMessages(null);
+        if(AnitaScreen.active!=null)AnitaScreen.active.cancel();
         if(voice!=null)voice.close();
         worker.shutdownNow();
         if(registered)unregisterReceiver(off);

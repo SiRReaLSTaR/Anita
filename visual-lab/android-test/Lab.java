@@ -34,6 +34,7 @@ public final class Lab extends Activity {
  public final class GeminiBridge {
   @JavascriptInterface public void configure(){runOnUiThread(()->openGeminiSettings());}
   @JavascriptInterface public void send(String text,boolean spoken){runOnUiThread(()->sendGemini(text,spoken));}
+  @JavascriptInterface public void screenSettings(){runOnUiThread(()->openScreenSettings());}
   @JavascriptInterface public void apps(){runOnUiThread(()->openAppCatalog());}
   @JavascriptInterface public void floating(){runOnUiThread(()->floatPressed());}
   @JavascriptInterface public void voice(){runOnUiThread(()->voicePressed());}
@@ -42,6 +43,16 @@ public final class Lab extends Activity {
  private boolean floatSystem;
  private void floatNotice(String message){android.widget.Toast.makeText(this,message,android.widget.Toast.LENGTH_LONG).show();}
  private void stopFloat(){stopService(new Intent(this,AnitaFloat.class));}
+ private void openScreenSettings(){
+  if(!foreground||closed||geminiDialog!=null)return;
+  String status=AnitaScreen.active!=null?"İzin açık. ":"İzin kapalı. ";
+  showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Ekran komutları")
+   .setMessage(status+"ANITA Ekran Komutları yalnızca Tül’e verdiğin kaydırma ve ekran görüntüsü komutlarını uygular. Uygulamalardaki yazıları okumaz. Ekran görüntüsünü Android alır; ANITA görüntüyü okumaz ve göndermez. Bu kısmı kullanmak istemezsen izin kapalı kalabilir.")
+   .setPositiveButton("Erişilebilirlik ayarları",(d,w)->{
+    try{startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));}
+    catch(android.content.ActivityNotFoundException|SecurityException e){floatNotice("Ayarlar’da Erişilebilirlik menüsünü açabilirsin.");}
+   }).setNegativeButton("Kapat",null).create());
+ }
  private void openAppCatalog(){
   if(!foreground||closed||geminiDialog!=null)return;
   java.util.List<TabletActions.App> all=TabletActions.installed(this);
