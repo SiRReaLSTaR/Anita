@@ -40,14 +40,14 @@ public final class Lab extends Activity {
   @JavascriptInterface public void voice(){runOnUiThread(()->voicePressed());}
   @JavascriptInterface public void status(){runOnUiThread(()->showGeminiStatus());}
  }
- private boolean floatSystem;
+ private boolean floatSystem,floatWake;
  private void floatNotice(String message){android.widget.Toast.makeText(this,message,android.widget.Toast.LENGTH_LONG).show();}
  private void stopFloat(){stopService(new Intent(this,AnitaFloat.class));}
  private void openScreenSettings(){
   if(!foreground||closed||geminiDialog!=null)return;
   String status=AnitaScreen.active!=null?"İzin açık. ":"İzin kapalı. ";
   showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Ekran komutları")
-   .setMessage(status+"ANITA Ekran Komutları yalnızca Tül’e söylediğin komutları uygular. Kaydırılabilir alanı bulur ama ekrandaki metni okumaz. İstediğin ekran görüntüsünü Galeri’ye kaydeder ve paylaş dediğinde Android paylaşım menüsünü açar. Alıcıyı sen seçersin. Bu özelliği kullanmazsan izin kapalı kalabilir.")
+   .setMessage(status+"ANITA Ekran Komutları çektiğin ekran görüntüsünü Galeri’ye kaydeder. Paylaş dediğinde Android paylaşım menüsünü açar, alıcıyı sen seçersin. Bu özellik için ekran metni okuma veya kaydırma izni kullanılmaz.")
    .setPositiveButton("Erişilebilirlik ayarları",(d,w)->{
     try{startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));}
     catch(android.content.ActivityNotFoundException|SecurityException e){floatNotice("Ayarlar’da Erişilebilirlik menüsünü açabilirsin.");}
@@ -118,14 +118,18 @@ public final class Lab extends Activity {
   }
   android.widget.CheckBox system=new android.widget.CheckBox(this);
   system.setText("Gerekirse Android sistem tanımasını kullan");
-  android.widget.FrameLayout opt=new android.widget.FrameLayout(this);
+  android.widget.CheckBox wake=new android.widget.CheckBox(this);
+  wake.setText("“Anita” deyince dinle · cihaz içi, 30 dk");
+  wake.setEnabled(android.os.Build.VERSION.SDK_INT>=31&&voice.canListenOnDevice());
+  android.widget.LinearLayout opt=new android.widget.LinearLayout(this);
+  opt.setOrientation(android.widget.LinearLayout.VERTICAL);
   int pad=(int)(20*getResources().getDisplayMetrics().density);
-  opt.setPadding(pad,0,pad,0);opt.addView(system);
+  opt.setPadding(pad,0,pad,0);opt.addView(wake);opt.addView(system);
   showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Yüzen ANITA’yı aç")
-   .setMessage("Tül’e dokununca bir cümle dinler. Uygulama açma komutları cihazda işlenir; YouTube arama metni YouTube’a gider. Gemini açıksa sohbet metni Gemini’ye gider. Balonu basılı tutarak kapatabilirsin. Sistem tanıma seçeneği sesi işlemek için internete gönderebilir.")
+   .setMessage("“Anita” seçeneği açıksa Tül görünürken mikrofon, adı cihazda tanımak için dinler. Uyandırmadan önceki ses veya sözler kaydedilmez ve ANITA tarafından gönderilmez. Ekranı kilitlemek ya da Tül’e basılı tutmak kapatır. Gemini açıkken yalnızca uyandırdıktan sonraki sohbet metni Gemini’ye gider. Sistem tanıma seçeneği yalnızca dokunarak konuşmada kullanılabilir ve sesi internetten işleyebilir.")
    .setView(opt)
    .setNegativeButton("Vazgeç",null).setPositiveButton("Aç",(d,w)->{
-    floatSystem=system.isChecked();
+    floatSystem=system.isChecked();floatWake=wake.isChecked();
     if(checkSelfPermission(MIC)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{MIC},FLOAT_MIC);
     else startFloat();
    }).create());
@@ -133,7 +137,7 @@ public final class Lab extends Activity {
  private void startFloat(){
   if(isFinishing()||closed||!foreground||!android.provider.Settings.canDrawOverlays(this))return;
   voice.stopSpeech();
-  try{startForegroundService(AnitaFloat.enable(this,geminiModel,floatSystem,geminiOn));}
+  try{startForegroundService(AnitaFloat.enable(this,geminiModel,floatSystem,geminiOn,floatWake));}
   catch(RuntimeException e){floatNotice("Yüzen ANITA başlatılamadı. İzinleri kontrol edip tekrar dene.");}
  }
  private String jsText(String value){

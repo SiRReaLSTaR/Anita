@@ -2,24 +2,16 @@ package com.white.anita;
 
 import android.accessibilityservice.*;
 import android.app.KeyguardManager;
-import android.graphics.Path;
 import android.graphics.Bitmap;
-import android.graphics.Rect;
-import android.view.accessibility.AccessibilityNodeInfo;
 import android.hardware.HardwareBuffer;
-import java.util.ArrayDeque;
 import java.util.concurrent.*;
-import android.hardware.display.DisplayManager;
 import android.os.*;
-import android.util.DisplayMetrics;
 import android.view.Display;
 import android.view.accessibility.AccessibilityEvent;
-import java.util.Locale;
 
 public final class AnitaScreen extends AccessibilityService {
     interface Client {
         boolean canAct();
-        Rect overlayBounds();
         void hideForScreenshot(boolean hide);
         void done(String message);
     }
@@ -29,22 +21,14 @@ public final class AnitaScreen extends AccessibilityService {
     private String foreground="",target="";
     private ScreenCommand command;
     private Client client;
-    private int generation,attempts;
-    private boolean edge;
+    private int generation;
 
     @Override protected void onServiceConnected(){super.onServiceConnected();active=this;}
     @Override public void onAccessibilityEvent(AccessibilityEvent e){
         final CharSequence pkg=e.getPackageName();
         if(pkg==null)return;
         String p=pkg.toString();
-        if(e.getEventType()==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED){
-            if(!p.equals(getPackageName())){
-                foreground=p;
-                if(command!=null&&command!=ScreenCommand.SHOT&&command!=ScreenCommand.SHARE&&!p.equals(target))finish(null);
-            }
-        }else if(e.getEventType()==AccessibilityEvent.TYPE_VIEW_SCROLLED&&command!=null&&p.equals(target)){
-            if(command.boundary(e.getScrollY(),e.getMaxScrollY()))edge=true;
-        }
+        if(e.getEventType()==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED&&!p.equals(getPackageName()))foreground=p;
     }
     @Override public void onInterrupt(){finish(null);}
     @Override public boolean onUnbind(android.content.Intent i){
@@ -64,36 +48,19 @@ public final class AnitaScreen extends AccessibilityService {
             owner.done(LocalScreenshots.share(this));
             return;
         }
-        String current=currentPackage();
-        if(next!=ScreenCommand.SHOT&&!safePage(current)){
-            owner.done("Kaydırmak istediğin uygulamayı öne getir.");
-            return;
-        }
-        if(next==ScreenCommand.SHOT&&Build.VERSION.SDK_INT<28){
+        if(Build.VERSION.SDK_INT<28){
             owner.done("Bu Android sürümü ekran görüntüsü komutunu desteklemiyor.");
             return;
         }
-        command=next;client=owner;target=current;attempts=0;edge=false;
+        command=next;client=owner;target=foreground;
         final int ticket=++generation;
-        if(next==ScreenCommand.SHOT){
-            owner.hideForScreenshot(true);
-            main.postDelayed(()->capture(ticket),225);
-        }else swipe(ticket);
-    }
-
-    private String currentPackage(){
-        AccessibilityNodeInfo root=getRootInActiveWindow();
-        if(root==null)return foreground;
-        try{
-            CharSequence p=root.getPackageName();
-            if(p!=null&&!p.toString().equals(getPackageName()))return p.toString();
-            return foreground;
-        }finally{root.recycle();}
+        owner.hideForScreenshot(true);
+        main.postDelayed(()->capture(ticket),225);
     }
 
     private void capture(int ticket){
         if(ticket!=generation)return;
-        if(!canContinue()||!target.equals(currentPackage())){finish(null);return;}
+        if(!canContinue()||!target.equals(foreground)){finish(null);return;}
         if(Build.VERSION.SDK_INT<30){
             boolean accepted=performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT);
             main.postDelayed(()->{
@@ -143,106 +110,7 @@ public final class AnitaScreen extends AccessibilityService {
         return getSystemService(PowerManager.class).isInteractive()
             &&!getSystemService(KeyguardManager.class).isKeyguardLocked();
     }
-    private boolean safePage(String pkg){
-        String p=pkg.toLowerCase(Locale.ROOT);
-        return !p.isEmpty()&&!p.contains("launcher")&&!p.contains("permissioncontroller")
-            &&!p.equals("com.android.systemui")&&!p.equals("com.android.settings");
-    }
-    private boolean canContinue(){
-        if(client==null||!client.canAct()||!unlocked())return false;
-        if(command==ScreenCommand.SHOT)return true;
-        String current=currentPackage();
-        return safePage(current)&&target.equals(current);
-    }
-    private void swipe(int ticket){
-        if(ticket!=generation)return;
-        if(!canContinue()){finish(null);return;}
-        if(edge){finish(null);return;}
-        if(attempts>=ScreenCommand.MAX_SWIPE){
-            finish("Bu turda daha fazla kaydırmadım. Gerekirse komutu tekrarla.");
-            return;
-        }
-        Display d=getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY);
-        if(d==null){finish("Android ekranına erişilemedi.");return;}
-        DisplayMetrics m=new DisplayMetrics();d.getRealMetrics(m);
-        attempts++;
-        if(tryNativeScroll(m.widthPixels,m.heightPixels)){
-            if(command.longMove())main.postDelayed(()->swipe(ticket),360);
-            else finish(null);
-            return;
-        }
-        Rect avatar=client.overlayBounds();
-        int x=Math.round(m.widthPixels*.51f);
-        if(avatar!=null&&x>=avatar.left-12&&x<=avatar.right+12){
-            x=Math.round(m.widthPixels*(avatar.centerX()>m.widthPixels*.50f?.28f:.73f));
-        }
-        float upper=m.heightPixels*.22f,lower=m.heightPixels*.79f;
-        Path path=new Path();
-        path.moveTo(x,command.down()?lower:upper);
-        path.lineTo(x,command.down()?upper:lower);
-        long ms=command.longMove()?166:300;
-        GestureDescription.Builder builder=new GestureDescription.Builder();
-        if(Build.VERSION.SDK_INT>=30)builder.setDisplayId(d.getDisplayId());
-        builder.addStroke(new GestureDescription.StrokeDescription(path,0,ms));
-        boolean accepted=dispatchGesture(builder.build(),new GestureResultCallback(){
-            @Override public void onCompleted(GestureDescription g){
-                if(ticket!=generation)return;
-                if(command.longMove())main.postDelayed(()->swipe(ticket),470);
-                else finish(null);
-            }
-            @Override public void onCancelled(GestureDescription g){
-                if(ticket==generation)finish(null);
-            }
-        },main);
-        if(!accepted)finish("Android bu ekranda kaydırmayı başlatamadı.");
-    }
-    // Only geometry and supported scroll actions are inspected. Never read node text or descriptions.
-    private boolean tryNativeScroll(int width,int height){
-        AccessibilityNodeInfo start=getRootInActiveWindow();
-        if(start==null)return false;
-        ArrayDeque<AccessibilityNodeInfo> queue=new ArrayDeque<>();
-        queue.add(start);
-        AccessibilityNodeInfo choice=null;
-        long best=-1;
-        int dir=command.down()?AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_DOWN.getId():
-            AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_UP.getId();
-        int sequential=command.down()?AccessibilityNodeInfo.ACTION_SCROLL_FORWARD:AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD;
-        int choiceAction=0,examined=0;
-        Rect r=new Rect();
-        try{
-            while(!queue.isEmpty()&&examined++<140){
-                AccessibilityNodeInfo n=queue.remove();
-                try{
-                    if(n.isVisibleToUser()&&n.isScrollable()){
-                        n.getBoundsInScreen(r);
-                        long area=(long)r.width()*r.height();
-                        if(r.width()>=width*.27f&&r.height()>=height*.25f){
-                            int action=0;
-                            for(AccessibilityNodeInfo.AccessibilityAction candidate:n.getActionList()){
-                                if(candidate.getId()==dir){action=dir;break;}
-                                if(candidate.getId()==sequential)action=sequential;
-                            }
-                            if(action!=0&&area>best){
-                                if(choice!=null)choice.recycle();
-                                choice=AccessibilityNodeInfo.obtain(n);
-                                best=area;choiceAction=action;
-                            }
-                        }
-                    }
-                    for(int i=0;i<n.getChildCount()&&queue.size()<140;i++){
-                        AccessibilityNodeInfo child=n.getChild(i);
-                        if(child!=null)queue.add(child);
-                    }
-                }finally{n.recycle();}
-            }
-            return choice!=null&&choice.performAction(choiceAction);
-        }catch(RuntimeException e){return false;}
-        finally{
-            if(choice!=null)choice.recycle();
-            for(AccessibilityNodeInfo n:queue)n.recycle();
-        }
-    }
-
+    private boolean canContinue(){return client!=null&&client.canAct()&&unlocked();}
     private void finish(String message){
         Client done=client;
         final boolean shot=command==ScreenCommand.SHOT;
