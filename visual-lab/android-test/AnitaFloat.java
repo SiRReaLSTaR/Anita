@@ -5,6 +5,7 @@ import android.content.*;
 import android.content.res.Configuration;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
+import android.hardware.display.DisplayManager;
 import android.os.*;
 import android.provider.Settings;
 import android.speech.SpeechRecognizer;
@@ -55,6 +56,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     @Override public int onStartCommand(Intent intent,int flags,int id){
         if(intent==null||STOP.equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
         if(active==this)return START_NOT_STICKY;
+        String stage="Y01";
         try{
             NotificationManager manager=getSystemService(NotificationManager.class);
             manager.createNotificationChannel(new NotificationChannel("anita_floating","Yüzen ANITA",NotificationManager.IMPORTANCE_LOW));
@@ -78,19 +80,30 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
             if(Build.VERSION.SDK_INT>=33)registerReceiver(off,new IntentFilter(Intent.ACTION_SCREEN_OFF),Context.RECEIVER_NOT_EXPORTED);
             else registerReceiver(off,new IntentFilter(Intent.ACTION_SCREEN_OFF));
             registered=true;
+            stage="Y02";
             makeWindow();
             active=this;
             visibility();
             main.postDelayed(permissionCheck,6000);
             toast("Yüzen ANITA hazır. Ana ekrana dön veya YouTube’u aç.");
-        }catch(RuntimeException e){toast("Android yüzen ANITA’yı açamadı. İzinlerini kontrol et.");stopSelf();}
+        }catch(RuntimeException e){
+            android.util.Log.w("AnitaFloat","Floating window setup: "+stage+" ("+e.getClass().getSimpleName()+")");
+            toast("Yüzen ANITA açılamadı ("+stage+").");
+            stopSelf();
+        }
         return START_NOT_STICKY;
     }
 
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
     private void makeWindow(){
         int type=WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
-        Context ctx=Build.VERSION.SDK_INT>=30?createWindowContext(type,null):this;
+        Context ctx=this;
+        if(Build.VERSION.SDK_INT>=30){
+            DisplayManager displays=getSystemService(DisplayManager.class);
+            Display display=displays.getDisplay(Display.DEFAULT_DISPLAY);
+            if(display==null||!display.isValid())throw new IllegalStateException("Display unavailable");
+            ctx=createDisplayContext(display).createWindowContext(type,null);
+        }
         window=ctx.getSystemService(WindowManager.class);
         avatar=new ImageView(ctx);
         side=dp(56);
