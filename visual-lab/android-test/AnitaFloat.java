@@ -31,6 +31,8 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     private WindowManager.LayoutParams lp;
     private FrameLayout avatar;
     private WebView animated;
+    private ImageView still;
+    private View indicator;
     private boolean animatedReady;
     private String motion="idle";
     private AnitaVoice voice;
@@ -113,15 +115,19 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         avatar=new FrameLayout(ctx){
             @Override public boolean onInterceptTouchEvent(MotionEvent e){return true;}
         };
-        side=dp(124);
-        ImageView still=new ImageView(ctx);
-        still.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        still.setImageResource(R.drawable.tul_float);
+        side=dp(130);
+        still=new ImageView(ctx);
+        still.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        try(java.io.InputStream source=getAssets().open("tul-overlay.webp")){
+            still.setImageBitmap(BitmapFactory.decodeStream(source));
+        }catch(java.io.IOException e){throw new IllegalStateException("Tül texture unavailable",e);}
         avatar.addView(still,new FrameLayout.LayoutParams(-1,-1));
         try{makeAnimatedView(ctx);}catch(RuntimeException e){removeAnimated();}
-        avatar.setOutlineProvider(ViewOutlineProvider.BACKGROUND);
-        avatar.setClipToOutline(true);
-        avatar.setElevation(dp(3));
+        indicator=new View(ctx);
+        FrameLayout.LayoutParams dot=new FrameLayout.LayoutParams(dp(7),dp(7),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+        dot.bottomMargin=dp(6);
+        avatar.addView(indicator,dot);
+        indicator.setVisibility(View.GONE);
         avatar.setFocusable(true);
         avatar.setOnClickListener(v->tap());
         avatar.setOnLongClickListener(v->{stopSelf();return true;});
@@ -154,13 +160,14 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                 String url=r.getUrl().toString();
                 try{
                     if((WEB+"float.html").equals(url))return new WebResourceResponse("text/html","UTF-8",getAssets().open("float.html"));
-                    if((WEB+"concept.png").equals(url))return new WebResourceResponse("image/png",null,getAssets().open("concept.png"));
+                    if((WEB+"tul-overlay.webp").equals(url))return new WebResourceResponse("image/webp",null,getAssets().open("tul-overlay.webp"));
                 }catch(java.io.IOException ignored){}
                 return new WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream(new byte[0]));
             }
             @Override public void onPageFinished(WebView v,String url){
                 if(v!=animated||!(WEB+"float.html").equals(url))return;
                 animatedReady=true;
+                if(still!=null)still.setVisibility(View.INVISIBLE);
                 avatarEvent("visible",Boolean.toString(!labVisible));
                 avatarEvent("voice",motion);
             }
@@ -174,6 +181,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     }
     private void removeAnimated(){
         animatedReady=false;
+        if(still!=null)still.setVisibility(View.VISIBLE);
         if(animated!=null){
             WebView v=animated;animated=null;
             if(v.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)v.getParent()).removeView(v);
@@ -252,9 +260,12 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     }
     private void stateUi(String label,int tint){
         if(avatar==null)return;
-        GradientDrawable bg=new GradientDrawable();
-        bg.setCornerRadius(dp(23));bg.setColor(0xff071627);bg.setStroke(dp(2),tint);
-        avatar.setBackground(bg);avatar.setPadding(dp(2),dp(2),dp(2),dp(2));
+        if(indicator!=null){
+            GradientDrawable dot=new GradientDrawable();
+            dot.setShape(GradientDrawable.OVAL);dot.setColor(tint);dot.setStroke(dp(1),0xff0f1828);
+            indicator.setBackground(dot);
+            indicator.setVisibility(tint==0xffa6d7fa?View.GONE:View.VISIBLE);
+        }
         avatar.setContentDescription("ANITA · "+label);
     }
     private void idle(){motion="idle";avatarEvent("voice",motion);stateUi("Dokun ve konuş. Taşımak için sürükle, kapatmak için basılı tut.",0xffa6d7fa);}

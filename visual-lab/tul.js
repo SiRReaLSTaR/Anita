@@ -1,8 +1,8 @@
 // Tül • sculpted front shell for restrained, front-facing motion.
 // Coordinates use the original 627 px portrait's orthographic camera.
-function startTul(){
+function startTul(transparent=false){
  const cv=$('#bust'),img=$('#portrait'),field=$('#field')
- let gl=cv.getContext('webgl',{alpha:false,antialias:true,powerPreference:'low-power'})
+ let gl=cv.getContext('webgl',{alpha:transparent,premultipliedAlpha:false,antialias:true,powerPreference:'low-power'})
  function safe(){cv.hidden=true;renderer='Sabit portre';state(s,mode==='file'?'Yerel ses':'Tül')}
  if(!gl)return safe()
  cv.addEventListener('webglcontextlost',safe)
@@ -53,13 +53,15 @@ function startTul(){
  uniform vec2 expression;
  float bell(float t){return exp(-t*t);}
  void main(){
- vec3 color=texture2D(art,clamp(uv,vec2(1.),vec2(625.))/1254.).rgb;
+ const float textureSide=${transparent?'627.':'1254.'};
+ vec4 portrait=texture2D(art,clamp(uv,vec2(1.),vec2(625.))/textureSide);
+ vec3 color=portrait.rgb;
  color*=1.+rim;
  vec2 p=uv-vec2(320.,187.);
  float dx=abs(p.x)-46.;
  if(abs(p.x)<92. && abs(p.y)<26.){
    float mask=(1.-smoothstep(7.,23.,abs(p.y)))*(1.-smoothstep(77.,92.,abs(p.x)));
-   vec3 dark=texture2D(art,vec2(uv.x,211.)/1254.).rgb;
+   vec3 dark=texture2D(art,vec2(uv.x,211.)/textureSide).rgb;
    color=mix(color,dark,mask);
    float gaze=p.x-sign(p.x)*46.-face.x;
    float joy=max(expression.y,0.);
@@ -92,7 +94,7 @@ function startTul(){
    color=mix(color,vec3(.004,.013,.031),cavity);
    color+=vec3(.46,.75,1.)*span*(.30*bell(upper/1.15)+.43*bell(lower/1.45)+.085*bell((lower-3.)/2.4));
  }
- gl_FragColor=vec4(color,1.);
+ gl_FragColor=vec4(color,${transparent?"portrait.a":"1."});
  }`)
  gl.linkProgram(P);if(!gl.getProgramParameter(P,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(P))
  gl.useProgram(P)
@@ -176,7 +178,7 @@ function startTul(){
    gl.uniform4f(F,gx,gy,0,jaw)
    gl.uniform2f(eyes,min(open,winkOpen),open)
    gl.uniform2f(E,jaw*(.5+.5*cos(t*8)),smile)
-   gl.clearColor(.018,.04,.08,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+   if(transparent)gl.clearColor(0,0,0,0);else gl.clearColor(.018,.04,.08,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
    gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0)
    if(cv.style.opacity!=='1'){cv.style.opacity='1';renderer='Tül 3B';state(s,mode==='file'?'Yerel ses':'Simülasyon')}
   }

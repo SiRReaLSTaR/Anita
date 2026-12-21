@@ -7,6 +7,7 @@ function state(i){
  s=i
  field.classList.toggle('fallback',renderer!=='Tül 3B')
  $('#fallbackFace').hidden=renderer==='Tül 3B'
+ portrait.style.visibility=renderer==='Tül 3B'?'hidden':'visible'
 }
 function reactTo(val){
  const now=performance.now()/1000
@@ -52,7 +53,7 @@ window.anitaAvatarEvent=(kind,value)=>{
  }
 }
 function initTul(){
- try{startTul()}catch{renderer='Sabit portre';state(s)}
+ try{startTul(true)}catch{renderer='Sabit portre';state(s)}
 }
 if(portrait.complete&&portrait.naturalWidth)initTul()
 else portrait.addEventListener('load',initTul,{once:true})
