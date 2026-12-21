@@ -1,0 +1,22 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+(cd .. && python3 build.py)
+B="$ANDROID_HOME/build-tools/35.0.0"
+J="$ANDROID_HOME/platforms/android-35/android.jar"
+OUT="${1:-$PWD/WHITE-Lab-0.4.apk}"
+D=$(mktemp -d)
+trap 'rm -rf "$D"' EXIT
+mkdir "$D"/{classes,assets}
+cp ../{index.html,concept.png} "$D/assets/"
+"$B/aapt2" compile --dir res -o "$D/res.zip"
+"$B/aapt2" link -I "$J" -A "$D/assets" --manifest AndroidManifest.xml --min-sdk-version 26 --target-sdk-version 35 --version-code 4 --version-name 0.4.0 -o "$D/app.apk" "$D/res.zip"
+java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -source 8 -target 8 -bootclasspath "$B/core-lambda-stubs.jar:$J" -d "$D/classes" Lab.java
+"$B/d8" --min-api 26 --lib "$J" --output "$D" $(find "$D/classes" -name '*.class')
+(cd "$D";zip -q app.apk classes.dex)
+"$B/zipalign" -f 4 "$D/app.apk" "$D/aligned.apk"
+export PASS=$(openssl rand -hex 24)
+keytool -genkeypair -keystore "$D/test.p12" -storepass:env PASS -keypass:env PASS -alias lab -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=WHITE Lab Test" >/dev/null
+"$B/apksigner" sign --ks "$D/test.p12" --ks-pass env:PASS --out "$OUT" "$D/aligned.apk"
+"$B/apksigner" verify --verbose --print-certs "$OUT"
+"$B/zipalign" -c 4 "$OUT"
