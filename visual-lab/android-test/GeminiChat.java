@@ -7,8 +7,20 @@ import javax.net.ssl.HttpsURLConnection;
 import org.json.*;
 
 final class GeminiChat {
-    static final String MODEL = "gemini-3.1-flash-lite";
-    private static final String ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent";
+    enum Model {
+        FLASH_LITE_31("gemini-3.1-flash-lite","3.1 Flash-Lite"),
+        FLASH_LITE_35("gemini-3.5-flash-lite","3.5 Flash-Lite");
+
+        final String id,label;
+        Model(String id,String label) { this.id=id; this.label=label; }
+        static Model saved(String value) {
+            for(Model model:values()) if(model.id.equals(value)) return model;
+            return FLASH_LITE_31;
+        }
+        String endpoint() {
+            return "https://generativelanguage.googleapis.com/v1beta/models/"+id+":generateContent";
+        }
+    }
     static final int HISTORY = 8;
 
     static JSONObject turn(String role, String text) throws JSONException {
@@ -71,12 +83,12 @@ final class GeminiChat {
         return status==408||status==429||status==500||status==502||status==503||status==504;
     }
 
-    static Reply send(String apiKey, JSONArray history, String prompt) throws IOException, JSONException {
-        HttpsURLConnection c = (HttpsURLConnection) new URL(ENDPOINT).openConnection();
+    static Reply send(Model model,String apiKey, JSONArray history, String prompt) throws IOException, JSONException {
+        HttpsURLConnection c = (HttpsURLConnection) new URL(model.endpoint()).openConnection();
         try {
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(10000);
-            c.setReadTimeout(35000);
+            c.setReadTimeout(55000);
             c.setRequestMethod("POST");
             c.setDoOutput(true);
             c.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
@@ -97,7 +109,7 @@ final class GeminiChat {
                 return answer(new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8)));
             }
         } catch (SocketTimeoutException e) {
-            throw new ChatException("Gemini zamanında yanıt vermedi. (Zaman aşımı)",true);
+            throw new ChatException("Seçili Gemini modeli zamanında yanıt vermedi. (Zaman aşımı)",true);
         } finally {
             c.disconnect();
         }

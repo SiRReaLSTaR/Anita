@@ -1,5 +1,11 @@
 # ANITA changelog
 
+## 0.4.5 (development)
+- Allow manual selection between Gemini 3.1 Flash-Lite and Gemini 3.5 Flash-Lite using the same user-provided key.
+- Display the selected model and an in-progress indicator. Increase the provider idle read timeout to 55 seconds.
+- Preserve opt-in text-only behavior, and start a fresh model context on an explicit model change. Never retry or switch models automatically.
+- Keep the signed update path and unchanged Tül animation. The device’s availability of each Gemini model must be tested live.
+
 ## 0.4.4 (development)
 - Keep the original Gemini model turn, including continuation metadata, in recent chat history without displaying hidden thoughts.
 - Show HTTP status on provider errors and allow a manual retry without adding a duplicate user bubble or changing models.

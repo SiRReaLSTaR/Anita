@@ -3,6 +3,10 @@ import org.json.*;
 public final class GeminiFixtures {
  static void yes(boolean value){if(!value)throw new AssertionError();}
  public static void main(String[] args)throws Exception{
+  yes(GeminiChat.Model.saved(null)==GeminiChat.Model.FLASH_LITE_31);
+  yes(GeminiChat.Model.saved("unexpected-model")==GeminiChat.Model.FLASH_LITE_31);
+  yes(GeminiChat.Model.saved("gemini-3.5-flash-lite")==GeminiChat.Model.FLASH_LITE_35);
+  yes(GeminiChat.Model.FLASH_LITE_35.endpoint().equals("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"));
   JSONArray history=new JSONArray();
   for(int i=0;i<10;i++)history.put(GeminiChat.turn(i%2==0?"user":"model","item-"+i));
   JSONObject request=GeminiChat.body(history,"Merhaba Tül");

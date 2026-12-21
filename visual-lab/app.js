@@ -106,17 +106,19 @@ on('attach',()=>$('#file').click())
 $('#file').onchange=e=>{let f=e.target.files[0];if(f)show('Belge seçildi',f.name+' · Yalnızca dosya adı gösteriliyor. İçerik okunmadı veya yüklenmedi.');e.target.value=''}
 on('write',()=>$('#entry').focus())
 const geminiBridge=window.AnitaNative
-let geminiOn=false,geminiBusy=false,geminiPending='',geminiFailed=''
-const geminiButton=$('#gemini'), geminiSend=$('#send'),geminiRetry=$('#geminiRetry')
-window.anitaGeminiStatus=(on,configured)=>{
+let geminiOn=false,geminiBusy=false,geminiPending='',geminiFailed='',geminiModelLabel=''
+const geminiButton=$('#gemini'), geminiSend=$('#send'),geminiRetry=$('#geminiRetry'),geminiWait=$('#geminiWait')
+window.anitaGeminiStatus=(on,configured,label)=>{
+ const changed=geminiModelLabel&&label&&geminiModelLabel!==label
+ geminiModelLabel=label||geminiModelLabel
  geminiOn=Boolean(on)
- if(!geminiOn){geminiFailed='';geminiRetry.hidden=true}
- geminiButton.textContent=geminiOn?'Gemini açık · Ayarlar':configured?'Gemini kapalı · Aç':'Gemini kapalı · Ayarla'
+ if(!geminiOn||changed){geminiFailed='';geminiRetry.hidden=true}
+ geminiButton.textContent=geminiOn?(geminiModelLabel||'Gemini açık')+' · Ayarlar':configured?'Gemini kapalı · Ayarlar':'Gemini kapalı · Ayarla'
  geminiButton.setAttribute('aria-pressed',String(geminiOn))
 }
 window.anitaGeminiResult=(ok,message,retryable)=>{
  const previous=geminiPending
- geminiBusy=false;geminiPending='';geminiSend.disabled=false;geminiButton.disabled=false
+ geminiBusy=false;geminiPending='';geminiSend.disabled=false;geminiButton.disabled=false;geminiWait.hidden=true
  geminiFailed=!ok&&retryable&&geminiOn?previous:''
  geminiRetry.hidden=!(geminiFailed)
  if(ok){say(message);run([3],700)}
@@ -125,7 +127,7 @@ window.anitaGeminiResult=(ok,message,retryable)=>{
 function askGemini(value){
  if(!geminiOn||!geminiBridge||geminiBusy||!value)return
  geminiBusy=true;geminiPending=value;geminiFailed='';geminiRetry.hidden=true
- geminiSend.disabled=true;geminiButton.disabled=true
+ geminiSend.disabled=true;geminiButton.disabled=true;geminiWait.hidden=false
  try{geminiBridge.send(value)}catch(ex){window.anitaGeminiResult(false,'Gemini isteği gönderilemedi.',true)}
 }
 geminiRetry.onclick=()=>askGemini(geminiFailed)

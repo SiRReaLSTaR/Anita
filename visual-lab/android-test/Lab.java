@@ -17,6 +17,8 @@ public final class Lab extends Activity {
  private ValueCallback<Uri[]> files;
  private boolean requesting;
  private GeminiKeyStore geminiKeys;
+ private GeminiChat.Model geminiModel;
+ private android.content.SharedPreferences geminiConfig;
  private final java.util.concurrent.ExecutorService geminiWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
  private final org.json.JSONArray geminiHistory=new org.json.JSONArray();
  private boolean geminiOn,geminiBusy,closed;
@@ -24,7 +26,7 @@ public final class Lab extends Activity {
  private static final String GEMINI_CONSENT=
     "Yalnızca Gemini açıkken yazıp gönderdiğin metinler ve en son Gemini mesajları Google’a gider. " +
     "Mikrofon, yerel notlar ve dosyalar gönderilmez. Ücret oluşmaması için faturalandırması kapalı bir Google AI Studio projesinin anahtarını kullan. " +
-    "ANITA hesabının faturalandırma durumunu göremez veya değiştiremez.";
+    "ANITA hesabının faturalandırma durumunu göremez veya değiştiremez. Gizli bilgileri Gemini’ye gönderme.";
 
  public final class GeminiBridge {
   @JavascriptInterface public void configure(){runOnUiThread(()->openGeminiSettings());}
@@ -32,7 +34,7 @@ public final class Lab extends Activity {
   @JavascriptInterface public void status(){runOnUiThread(()->showGeminiStatus());}
  }
  private void showGeminiStatus(){
-  if(!closed&&page!=null)page.evaluateJavascript("window.anitaGeminiStatus&&window.anitaGeminiStatus("+geminiOn+","+geminiKeys.hasKey()+")",null);
+  if(!closed&&page!=null)page.evaluateJavascript("window.anitaGeminiStatus&&window.anitaGeminiStatus("+geminiOn+","+geminiKeys.hasKey()+","+org.json.JSONObject.quote(geminiModel.label)+")",null);
  }
  private void geminiResult(boolean ok,String message){geminiResult(ok,message,false);}
  private void geminiResult(boolean ok,String message,boolean retryable){
@@ -53,7 +55,7 @@ public final class Lab extends Activity {
  private void openGeminiSettings(){
   if(closed||geminiBusy||geminiDialog!=null)return;
   if(!geminiKeys.hasKey()){askGeminiKey();return;}
-  String[] items={geminiOn?"Gemini’yi kapat":"Gemini’yi bu oturumda aç","API anahtarını değiştir","API anahtarını sil"};
+  String[] items={geminiOn?"Gemini’yi kapat":"Gemini’yi bu oturumda aç","Model seç · "+geminiModel.label,"API anahtarını değiştir","API anahtarını sil"};
   showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Gemini metin sohbeti")
    .setItems(items,(d,which)->{
     if(which==0){
@@ -62,13 +64,32 @@ public final class Lab extends Activity {
         .setMessage(GEMINI_CONSENT).setNegativeButton("Vazgeç",null)
         .setPositiveButton("Etkinleştir",(a,b)->{geminiOn=true;showGeminiStatus();}).create());}
     }
-    if(which==1){d.dismiss();askGeminiKey();}
-    if(which==2){
+    if(which==1){d.dismiss();chooseGeminiModel();}
+    if(which==2){d.dismiss();askGeminiKey();}
+    if(which==3){
      resetGeminiSession();
      if(!geminiKeys.clear())android.widget.Toast.makeText(this,"Anahtar silinemedi.",android.widget.Toast.LENGTH_SHORT).show();
      showGeminiStatus();
     }
    }).setNegativeButton("Kapat",null).create());
+ }
+ private void chooseGeminiModel(){
+  GeminiChat.Model[] models=GeminiChat.Model.values();
+  String[] labels=new String[models.length];
+  for(int i=0;i<models.length;i++)labels[i]="Gemini "+models[i].label;
+  int[] selection={geminiModel.ordinal()};
+  showGeminiDialog(new android.app.AlertDialog.Builder(this)
+   .setTitle("Model seç · Model değişirse bağlam sıfırlanır")
+   .setSingleChoiceItems(labels,selection[0],(dialog,index)->selection[0]=index)
+   .setNegativeButton("Vazgeç",null).setPositiveButton("Seç",(dialog,which)->{
+    GeminiChat.Model chosen=models[selection[0]];
+    if(chosen==geminiModel)return;
+    geminiModel=chosen;
+    geminiConfig.edit().putString("selected_model",chosen.id).apply();
+    while(geminiHistory.length()>0)geminiHistory.remove(geminiHistory.length()-1);
+    showGeminiStatus();
+    android.widget.Toast.makeText(this,"Gemini "+chosen.label+" seçildi. Yeni sohbet bağlamı.",android.widget.Toast.LENGTH_SHORT).show();
+   }).create());
  }
  private void askGeminiKey(){
   android.widget.EditText field=new android.widget.EditText(this);
@@ -102,6 +123,7 @@ public final class Lab extends Activity {
   String text=raw==null?"":raw.trim();
   if(text.isEmpty()||text.length()>400){geminiResult(false,"Bir iletide en fazla 400 karakter gönderebilirsin.");return;}
   String history=geminiHistory.toString();
+  GeminiChat.Model requestModel=geminiModel;
   geminiBusy=true;
   geminiWorker.execute(()->{
    GeminiChat.Reply answer=null;
@@ -110,7 +132,7 @@ public final class Lab extends Activity {
    try{
     String key=geminiKeys.read();
     if(key==null)throw new GeminiChat.ChatException("API anahtarını Gemini ayarlarında yeniden kaydet.");
-    answer=GeminiChat.send(key,new org.json.JSONArray(history),text);
+    answer=GeminiChat.send(requestModel,key,new org.json.JSONArray(history),text);
    }catch(GeminiChat.ChatException ex){error=ex.getMessage();retryable=ex.retryable;}
    catch(java.io.IOException ex){error="Gemini bağlantısı kurulamadı. İnterneti kontrol et.";retryable=true;}
    catch(Exception ex){error="Gemini yanıtı işlenemedi. Anahtarı veya bağlantıyı kontrol et.";}
@@ -133,6 +155,8 @@ public final class Lab extends Activity {
  @Override public void onCreate(Bundle b){
   super.onCreate(b);
   geminiKeys=new GeminiKeyStore(this);
+  geminiConfig=getSharedPreferences("gemini_settings",MODE_PRIVATE);
+  geminiModel=GeminiChat.Model.saved(geminiConfig.getString("selected_model",null));
   page=new WebView(this);
   page.setBackgroundColor(0xff050a15);
   android.widget.FrameLayout root=new android.widget.FrameLayout(this);root.addView(page);
