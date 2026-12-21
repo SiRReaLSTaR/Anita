@@ -37,9 +37,6 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     private boolean captureHidden;
     private String motion="idle";
     private AnitaVoice voice;
-    private AnitaWake wake;
-    private boolean wakeTurn,manualPending;
-    private Notification.Builder persistentNotification;
     private GeminiKeyStore keys;
     private GeminiChat.Model model;
     private boolean allowSystem,systemOnly,geminiOn,busy,registered,closed;
@@ -61,8 +58,8 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     };
 
     @Override public IBinder onBind(Intent i){return null;}
-    static Intent enable(Context c,GeminiChat.Model model,boolean system,boolean gemini,boolean wake){
-        return new Intent(c,AnitaFloat.class).putExtra("model",model.id).putExtra("system",system).putExtra("gemini",gemini).putExtra("wake",wake);
+    static Intent enable(Context c,GeminiChat.Model model,boolean system,boolean gemini){
+        return new Intent(c,AnitaFloat.class).putExtra("model",model.id).putExtra("system",system).putExtra("gemini",gemini);
     }
     @Override public int onStartCommand(Intent intent,int flags,int id){
         if(intent==null||STOP.equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
@@ -75,12 +72,10 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                 PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
             PendingIntent open=PendingIntent.getActivity(this,1,new Intent(this,Lab.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-            boolean requestedWake=intent.getBooleanExtra("wake",false)&&Build.VERSION.SDK_INT>=31;
-            persistentNotification=new Notification.Builder(this,"anita_floating")
-                .setOnlyAlertOnce(true).setContentTitle("Yüzen ANITA açık").setContentText(requestedWake?"Cihaz içi uyandırma seçildi · en fazla 30 dk":"Mikrofon yalnızca avatara dokununca açılır.")
+            Notification notification=new Notification.Builder(this,"anita_floating")
+                .setContentTitle("Yüzen ANITA açık").setContentText("Mikrofon yalnızca avatara dokununca açılır.")
                 .setSmallIcon(R.drawable.mark).setOngoing(true).setContentIntent(open)
-                .addAction(new Notification.Action.Builder(null,"Kapat",stop).build());
-            Notification notification=persistentNotification.build();
+                .addAction(new Notification.Action.Builder(null,"Kapat",stop).build()).build();
             if(Build.VERSION.SDK_INT>=29)startForeground(ID,notification,android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
             else startForeground(ID,notification);
             if(!Settings.canDrawOverlays(this)||checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
@@ -91,24 +86,6 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
             model=GeminiChat.Model.saved(intent.getStringExtra("model"));
             keys=new GeminiKeyStore(this);
             voice=new AnitaVoice(this,this);
-            if(requestedWake)wake=new AnitaWake(this,new AnitaWake.Client(){
-                @Override public boolean eligible(){return wakeEligible();}
-                @Override public void awake(){
-                    if(!wakeEligible())return;
-                    wakeTurn=true;
-                    stateUi("Adımı duydum, mikrofon hazırlanıyor",0xffffcf89);
-                    main.postDelayed(wakeCommand,MicHandoff.FROM_WAKE_MS);
-                }
-                @Override public void stopped(String reason){
-                    if(persistentNotification!=null&&!closed){
-                        try{
-                            getSystemService(NotificationManager.class).notify(ID,persistentNotification.setContentText(reason)
-                                .build());
-                        }catch(RuntimeException ignored){}
-                    }
-                    idle();
-                }
-            });
             if(Build.VERSION.SDK_INT>=33)registerReceiver(off,new IntentFilter(Intent.ACTION_SCREEN_OFF),Context.RECEIVER_NOT_EXPORTED);
             else registerReceiver(off,new IntentFilter(Intent.ACTION_SCREEN_OFF));
             registered=true;
@@ -274,9 +251,6 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         if(avatar==null||closed)return;
         main.removeCallbacks(hold);
         if(labVisible){
-            main.removeCallbacks(manualCommand);manualPending=false;
-            main.removeCallbacks(wakeCommand);wakeTurn=false;
-            if(wake!=null)wake.pause();
             if(AnitaScreen.active!=null)AnitaScreen.active.cancel();
             generation++;busy=false;voice.cancelListening();voice.stopSpeech();
         }
@@ -297,67 +271,29 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         }
         avatar.setContentDescription("ANITA · "+label);
     }
-    private void idle(){
-        motion="idle";avatarEvent("voice",motion);stateUi(wake!=null&&wake.enabled()?"Anita de veya dokun":"Dokun ve konuş. Taşımak için sürükle, kapatmak için basılı tut.",0xffa6d7fa);
-        if(wake!=null)wake.arm();
-    }
-    private boolean wakeEligible(){
-        return !closed&&!labVisible&&!captureHidden&&!busy&&!wakeTurn&&!manualPending&&avatar!=null&&voice!=null
-            &&avatar.isShown()&&avatar.getWindowVisibility()==View.VISIBLE
-            &&!voice.isListening()&&!voice.isSpeaking()
-            &&(AnitaScreen.active==null||!AnitaScreen.active.running())
-            &&Settings.canDrawOverlays(this)&&getSystemService(PowerManager.class).isInteractive()
-            &&!getSystemService(KeyguardManager.class).isKeyguardLocked()
-            &&checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED;
-    }
-    private final Runnable wakeCommand=()->{
-        if(closed||labVisible||!wakeTurn||captureHidden||avatar==null||!avatar.isShown()){
-            wakeTurn=false;return;
-        }
-        voice.listenOnDeviceQuiet();
-    };
+    private void idle(){motion="idle";avatarEvent("voice",motion);stateUi("Dokun ve konuş. Taşımak için sürükle, kapatmak için basılı tut.",0xffa6d7fa);}
     private void toast(String s){
         if(!closed)Toast.makeText(this,s,Toast.LENGTH_SHORT).show();
     }
-    private final Runnable manualCommand=this::startManual;
-    private void startManual(){
-        manualPending=false;
-        if(closed||labVisible||captureHidden||avatar==null||!avatar.isShown()||
-            !Settings.canDrawOverlays(this)||getSystemService(KeyguardManager.class).isKeyguardLocked()){idle();return;}
+    private void tap(){
+        if(closed||labVisible||!Settings.canDrawOverlays(this))return;
+        if(AnitaScreen.active!=null&&AnitaScreen.active.running()){AnitaScreen.active.cancel();return;}
+        if(voice.isListening()){voice.cancelListening();return;}
+        if(voice.isSpeaking()){voice.stopSpeech();return;}
+        if(busy){toast("ANITA yanıt hazırlıyor.");return;}
+        if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){stopSelf();return;}
         if(!systemOnly&&voice.canListenOnDevice()){voice.listenOnDevice();return;}
         if(allowSystem&&SpeechRecognizer.isRecognitionAvailable(this)){systemOnly=true;voice.listen(false);return;}
         problem("Cihaz içi Türkçe tanıma yok. ANITA’da ses ayarını kontrol et.");
     }
-    private void tap(){
-        if(closed||labVisible||!Settings.canDrawOverlays(this))return;
-        MicHandoff.Tap action=MicHandoff.route(manualPending,voice.isListening(),wakeTurn);
-        if(action==MicHandoff.Tap.KEEP_PENDING)return;
-        main.removeCallbacks(wakeCommand);
-        if(wake!=null)wake.pause();
-        if(AnitaScreen.active!=null&&AnitaScreen.active.running()){AnitaScreen.active.cancel();return;}
-        if(action==MicHandoff.Tap.STOP){voice.cancelListening();return;}
-        if(busy){toast("ANITA yanıt hazırlıyor.");return;}
-        if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){stopSelf();return;}
-        // Claim the microphone before releasing the previous recognizer. Any idle callback
-        // during release sees the pending manual turn and cannot schedule background wake.
-        manualPending=true;
-        wakeTurn=false;
-        if(voice.isListening())voice.cancelListening();
-        if(voice.isSpeaking())voice.stopSpeech();
-        stateUi("Mikrofon hazırlanıyor",0xffffcf89);
-        if(wake!=null||action==MicHandoff.Tap.TAKE_OVER)main.postDelayed(manualCommand,MicHandoff.FROM_WAKE_MS);
-        else startManual();
-    }
     @Override public void state(String s){
-        if(!"idle".equals(s)&&wake!=null)wake.pause();
-        if("idle".equals(s)&&!voice.isListening())wakeTurn=false;
         motion=s;avatarEvent("voice",s);
         switch(s){
             case "starting":stateUi("Mikrofon hazırlanıyor",0xffffcf89);break;
             case "listening":stateUi("Dinliyorum",0xff65f6ba);break;
             case "processing":stateUi("İşliyorum",0xffffcf89);break;
             case "speaking":stateUi("Konuşuyorum",0xffcbb5ff);break;
-            case "idle":if(!busy&&!manualPending&&!voice.isListening())idle();break;
+            case "idle":if(!busy)idle();break;
         }
     }
     @Override public void problem(String s){if(!busy)idle();toast(s);}
@@ -371,8 +307,6 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     @Override public void transcript(String value){
         if(closed||labVisible||busy||avatar==null||avatar.getWindowVisibility()!=View.VISIBLE
            ||!Settings.canDrawOverlays(this))return;
-        wakeTurn=false;
-        if(wake!=null)wake.pause();
         ScreenCommand screen=ScreenCommand.parse(value);
         if(screen!=null){
             AnitaScreen access=AnitaScreen.active;
@@ -432,7 +366,6 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     @Override public void onDestroy(){
         closed=true;generation++;main.removeCallbacksAndMessages(null);
         if(AnitaScreen.active!=null)AnitaScreen.active.cancel();
-        if(wake!=null)wake.close();
         if(voice!=null)voice.close();
         worker.shutdownNow();
         if(registered)unregisterReceiver(off);
