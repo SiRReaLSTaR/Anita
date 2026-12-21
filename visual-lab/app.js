@@ -13,7 +13,7 @@ function stop(){
  stream?.getTracks().forEach(x=>x.stop());stream=null
  if(source){source.onended=null;try{source.stop()}catch{}source.disconnect();source=null}
  ctx?.close().catch(()=>{});ctx=null
- $('#speak').innerHTML=icon('mic')+'Konuş';$('#demo').innerHTML=icon('play')+'Akışı izle'
+ paintVoiceButton();$('#demo').innerHTML=icon('play')+'Akışı izle'
  state(navigator.onLine?0:8)
 }
 const audioSamples=new Float32Array(1024);function levels(t){
@@ -71,7 +71,7 @@ function show(title,txt){
 function option(txt,cb){let el=document.createElement('button');el.textContent=txt;el.onclick=cb;details.append(el)}
 on('close',()=>dlg.close())
 on('settings',()=>{
- show('Ayarlar','Gemini metin modu isteğe bağlıdır. Cihaz görevleri ve kalıcı notlar bağlı değil. Bakış için parmağını portrede gezdir. Konuş yalnızca mikrofon düzeyini ölçer. Ses dene yerel kaydın şiddetini ışığa ve çeneye aktarır. Ses kaydedilmez ve gönderilmez.')
+ show('Ayarlar','Gemini metin modu isteğe bağlıdır. Cihaz görevleri ve kalıcı notlar bağlı değil. Bakış için parmağını portrede gezdir. Gemini açıksa Konuş düğmesi Türkçe bas-konuş içindir. Kapalıysa Mikrofon dene yalnızca ses şiddetini ölçer. Ses dene yerel kaydın şiddetini ışığa ve çeneye aktarır. Ses kaydedilmez ve gönderilmez.')
  option('Görevler',()=>show('Geçici görevler',tasks.join(' • ')||'“Görev ekle markete git” yazabilirsin. Bildirim kurulmaz.'))
  option('Hafıza',()=>show('Geçici hafıza',memory.join(' • ')||'“Not al mavi klasör” yazabilirsin. Sekme kapandığında silinir.'))
  option(low?'Hareketi artır':'Hareketi azalt',()=>{low=!low;dlg.close()})
@@ -79,7 +79,7 @@ on('settings',()=>{
  option('Ekran örnekleri',()=>{dlg.close();screens()});option('Tasarım panosu',()=>$('#gallery').click())
 })
 on('gallery',()=>{show('ANITA • Konseptler','Bu sürümde sadece sol üstteki Tül üzerinde çalışıyoruz.');let im=new Image();im.src='concept.png';im.alt='Dört holografik görünüm';details.append(im)})
-on('speak',()=>{if(mode&&mode!=='demo'){stop();return} stop()
+on('speak',()=>{if(geminiOn&&geminiBridge){if(!geminiBusy){if(mode)stop();geminiBridge.voice()}return}if(mode&&mode!=='demo'){stop();return} stop()
  show('Mikrofon denemesi','Mikrofon ses şiddetini ışığa dönüştürür. Konuşmayı metne çevirmez. Durdur’a dokunduğunda veya sekmeyi gizlediğinde kapanır.')
  option('Dinlemeyi başlat',()=>{dlg.close();listen()})})
 on('audio',()=>$('#sound').click())
@@ -107,51 +107,81 @@ $('#file').onchange=e=>{let f=e.target.files[0];if(f)show('Belge seçildi',f.nam
 on('write',()=>$('#entry').focus())
 const geminiBridge=window.AnitaNative
 let geminiOn=false,geminiBusy=false,geminiPending='',geminiFailed='',geminiModelLabel=''
+let voicePhase='idle',geminiPendingVoice=false,geminiFailedVoice=false
 const geminiButton=$('#gemini'), geminiSend=$('#send'),geminiRetry=$('#geminiRetry'),geminiWait=$('#geminiWait')
+function paintVoiceButton(){
+ const label=voicePhase==='speaking'?'Sesi durdur':voicePhase==='preparing'?'Sesi durdur':
+   voicePhase==='starting'||voicePhase==='listening'||voicePhase==='processing'?'Dinlemeyi durdur':
+   geminiOn?'Konuş':'Mikrofon dene'
+ const button=$('#speak')
+ button.innerHTML=icon('mic')+label
+ button.setAttribute('aria-label',label)
+}
+window.anitaVoiceEvent=(type,value)=>{
+ if(type==='problem'){say(value);return}
+ if(type==='transcript'){submitChat(value,true);return}
+ if(type!=='state')return
+ voicePhase=value
+ paintVoiceButton()
+ if(value==='starting'){$('#state').textContent='Mikrofon açılıyor…'}
+ if(value==='listening'){$('#state').textContent='Dinliyorum…'}
+ if(value==='processing'){$('#state').textContent='Konuşmayı yazıya çeviriyorum…'}
+ if(value==='preparing'){$('#state').textContent='Ses hazırlanıyor…'}
+ if(value==='speaking')state(3,'Sesli yanıt')
+ if(value==='idle')state(navigator.onLine?0:8)
+}
 window.anitaGeminiStatus=(on,configured,label)=>{
  const changed=geminiModelLabel&&label&&geminiModelLabel!==label
  geminiModelLabel=label||geminiModelLabel
  geminiOn=Boolean(on)
  if(!geminiOn||changed){geminiFailed='';geminiRetry.hidden=true}
  geminiButton.textContent=geminiOn?(geminiModelLabel||'Gemini açık')+' · Ayarlar':configured?'Gemini kapalı · Ayarlar':'Gemini kapalı · Ayarla'
- geminiButton.setAttribute('aria-pressed',String(geminiOn))
+ geminiButton.setAttribute('aria-pressed',String(geminiOn));paintVoiceButton()
 }
 window.anitaGeminiResult=(ok,message,retryable)=>{
- const previous=geminiPending
+ const previous=geminiPending, previousVoice=geminiPendingVoice
  geminiBusy=false;geminiPending='';geminiSend.disabled=false;geminiButton.disabled=false;geminiWait.hidden=true
  geminiFailed=!ok&&retryable&&geminiOn?previous:''
+ geminiFailedVoice=Boolean(geminiFailed)&&previousVoice
  geminiRetry.hidden=!(geminiFailed)
- if(ok){say(message);run([3],700)}
+ if(ok){say(message);if(!previousVoice)run([3],700)}
  else say(message)
 }
-function askGemini(value){
+function askGemini(value,spoken=false){
  if(!geminiOn||!geminiBridge||geminiBusy||!value)return
- geminiBusy=true;geminiPending=value;geminiFailed='';geminiRetry.hidden=true
+ geminiBusy=true;geminiPending=value;geminiPendingVoice=spoken;geminiFailed='';geminiRetry.hidden=true
  geminiSend.disabled=true;geminiButton.disabled=true;geminiWait.hidden=false
- try{geminiBridge.send(value)}catch(ex){window.anitaGeminiResult(false,'Gemini isteği gönderilemedi.',true)}
+ try{geminiBridge.send(value,spoken)}catch(ex){window.anitaGeminiResult(false,'Gemini isteği gönderilemedi.',true)}
 }
-geminiRetry.onclick=()=>askGemini(geminiFailed)
+geminiRetry.onclick=()=>askGemini(geminiFailed,geminiFailedVoice)
 if(geminiBridge){
  geminiButton.hidden=false
  geminiButton.onclick=()=>geminiBridge.configure()
  geminiBridge.status()
 }
 $('form').onsubmit=e=>{
- e.preventDefault();let value=$('#entry').value.trim();if(!value||geminiBusy)return
- $('#entry').value='';say(value,true)
+ e.preventDefault()
+ if(submitChat($('#entry').value,false))$('#entry').value=''
+}
+function submitChat(raw,spoken){
+ const value=String(raw||'').trim()
+ if(!value||geminiBusy||voicePhase==='starting'||voicePhase==='listening'||voicePhase==='processing')return false
+ if(!spoken&&voicePhase!=='idle')return false
+ say(value,true)
  let m=value.match(/^(görev ekle|not al)[: ]+(.+)/iu)
- if(m){let list=/^g/i.test(m[1])?tasks:memory;list.push(m[2]);say('Bu sekmedeki '+(list===tasks?'görevlere':'notlara')+' ekledim.');run([5,6],950);return}
+ if(m){let list=/^g/i.test(m[1])?tasks:memory;list.push(m[2]);say('Bu sekmedeki '+(list===tasks?'görevlere':'notlara')+' ekledim.');run([5,6],950);return true}
  let feeling=sentiment(value)
  if(feeling){
   stop();reactTo(feeling)
-  if(!geminiOn){say(feeling>0?'Beğenmene sevindim.':'Anladım. En çok hangi kısmı değiştirmemi istersin?');return}
+  if(!geminiOn){say(feeling>0?'Beğenmene sevindim.':'Anladım. En çok hangi kısmı değiştirmemi istersin?');return true}
  }
  if(geminiOn&&geminiBridge){
-  askGemini(value)
-  return
+  askGemini(value,spoken)
+  return true
  }
  let search=/araştır|internet/iu.test(value)
  run(search?[2,4,3]:[2,3],1350,()=>say(search?'Arama animasyonunu izledin. İnternete sorgu göndermedim.':'Bu bir hareket denemesi. “Not al” veya “Görev ekle” ile geçici kayıt oluşturabilirsin.'))
+ return true
 }
 on('float',()=>{let f=panel.classList.toggle('float');requestAnimationFrame(()=>$('#log').scrollTop=$('#log').scrollHeight);$('#min').hidden=!f;$('#float').innerHTML=icon(f?'full':'float');$('#float').ariaLabel=f?'Büyüt':'Yüzen panel'})
 on('min',()=>{stop();mini=true;panel.hidden=true;bubble.hidden=false})

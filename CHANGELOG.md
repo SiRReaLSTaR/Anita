@@ -1,5 +1,11 @@
 # ANITA changelog
 
+## 0.4.6 (development)
+- Add explicit Turkish push-to-talk and Android Turkish speech output to Gemini Android chat without changing the text or offline prototype behavior.
+- Prefer Android on-device recognition. Offer the system activity separately when needed; only transcript text is submitted to Gemini.
+- Use only installed offline Turkish TTS voices, and return a readable error if no such voice is available. Stop local listening and output when the app leaves foreground.
+- Keep the same app identity and test signer; increase version code to 10. No Gemini Live, continuous microphone, or new paid service.
+
 ## 0.4.5 (development)
 - Allow manual selection between Gemini 3.1 Flash-Lite and Gemini 3.5 Flash-Lite using the same user-provided key.
 - Display the selected model and an in-progress indicator. Increase the provider idle read timeout to 55 seconds.

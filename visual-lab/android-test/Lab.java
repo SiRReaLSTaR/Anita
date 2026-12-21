@@ -17,6 +17,9 @@ public final class Lab extends Activity {
  private ValueCallback<Uri[]> files;
  private boolean requesting;
  private GeminiKeyStore geminiKeys;
+ private AnitaVoice voice;
+ private boolean foreground,systemRecognition,voicePermissionPending,voiceNoticeSeen;
+ private static final int VOICE_MIC=12,VOICE_SYSTEM=13;
  private GeminiChat.Model geminiModel;
  private android.content.SharedPreferences geminiConfig;
  private final java.util.concurrent.ExecutorService geminiWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
@@ -25,13 +28,55 @@ public final class Lab extends Activity {
  private android.app.AlertDialog geminiDialog;
  private static final String GEMINI_CONSENT=
     "Yalnızca Gemini açıkken yazıp gönderdiğin metinler ve en son Gemini mesajları Google’a gider. " +
-    "Mikrofon, yerel notlar ve dosyalar gönderilmez. Ücret oluşmaması için faturalandırması kapalı bir Google AI Studio projesinin anahtarını kullan. " +
+    "Gemini'ye mikrofon kaydı, yerel notlar ve dosyalar gönderilmez; sesli sohbette tanınan metin gönderilir. Ücret oluşmaması için faturalandırması kapalı bir Google AI Studio projesinin anahtarını kullan. " +
     "ANITA hesabının faturalandırma durumunu göremez veya değiştiremez. Gizli bilgileri Gemini’ye gönderme.";
 
  public final class GeminiBridge {
   @JavascriptInterface public void configure(){runOnUiThread(()->openGeminiSettings());}
-  @JavascriptInterface public void send(String text){runOnUiThread(()->sendGemini(text));}
+  @JavascriptInterface public void send(String text,boolean spoken){runOnUiThread(()->sendGemini(text,spoken));}
+  @JavascriptInterface public void voice(){runOnUiThread(()->voicePressed());}
   @JavascriptInterface public void status(){runOnUiThread(()->showGeminiStatus());}
+ }
+ private String jsText(String value){
+  return org.json.JSONObject.quote(value).replace("\u2028","\\u2028").replace("\u2029","\\u2029");
+ }
+ private void voiceEvent(String type,String value){
+  if(!closed&&page!=null)page.evaluateJavascript("window.anitaVoiceEvent&&window.anitaVoiceEvent("+jsText(type)+","+jsText(value)+")",null);
+ }
+ private void voicePressed(){
+  if(closed||!foreground||!geminiOn||geminiBusy||systemRecognition||voicePermissionPending||geminiDialog!=null)return;
+  if(voice.isSpeaking()){voice.stopSpeech();return;}
+  if(voice.isListening()){voice.cancelListening();return;}
+  if(!voiceNoticeSeen){
+   showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Türkçe sesli sohbet")
+    .setMessage("Konuş’a dokunduğunda ANITA bir cümle dinler. Tanınan metin seçtiğin Gemini modeline gönderilir. Yanıt Android’in cihazdaki Türkçe sesiyle okunur. Arka planda dinleme yapılmaz.")
+    .setNegativeButton("Vazgeç",null)
+    .setPositiveButton("Konuş",(d,w)->{voiceNoticeSeen=true;startVoice();}).create());
+   return;
+  }
+  startVoice();
+ }
+ private void startVoice(){
+  if(closed||!foreground||!geminiOn||geminiBusy||systemRecognition)return;
+  if(!voice.canListenOnDevice()){offerSystemVoice();return;}
+  if(checkSelfPermission(MIC)!=PackageManager.PERMISSION_GRANTED){
+   voicePermissionPending=true;requestPermissions(new String[]{MIC},VOICE_MIC);return;
+  }
+  voice.listenOnDevice();
+ }
+ private void offerSystemVoice(){
+  if(closed||!foreground||!geminiOn||geminiBusy)return;
+  showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Sistem konuşma tanıma")
+   .setMessage("Cihaz içi Türkçe tanıma kullanılamadı. Android’in konuşma hizmetini seçersen hizmet, sesi işlemek için internete gönderebilir. ANITA, çıkan metni Gemini’ye gönderir.")
+   .setNegativeButton("Vazgeç",null).setPositiveButton("Sistemle dene",(d,w)->{
+    try{
+     systemRecognition=true;
+     startActivityForResult(AnitaVoice.recognizerIntent(),VOICE_SYSTEM);
+    }catch(android.content.ActivityNotFoundException|SecurityException ex){
+     systemRecognition=false;
+     voiceEvent("problem","Android konuşma tanıma hizmeti bulunamadı. Yazılı sohbeti kullanabilirsin.");
+    }
+   }).create());
  }
  private void showGeminiStatus(){
   if(!closed&&page!=null)page.evaluateJavascript("window.anitaGeminiStatus&&window.anitaGeminiStatus("+geminiOn+","+geminiKeys.hasKey()+","+org.json.JSONObject.quote(geminiModel.label)+")",null);
@@ -45,6 +90,7 @@ public final class Lab extends Activity {
  }
  private void resetGeminiSession(){
   geminiOn=false;
+  if(voice!=null){voice.cancelListening();voice.stopSpeech();}
   while(geminiHistory.length()>0)geminiHistory.remove(geminiHistory.length()-1);
  }
  private void showGeminiDialog(android.app.AlertDialog dialog){
@@ -53,7 +99,7 @@ public final class Lab extends Activity {
   dialog.show();
  }
  private void openGeminiSettings(){
-  if(closed||geminiBusy||geminiDialog!=null)return;
+  if(closed||geminiBusy||geminiDialog!=null||voice.isListening()||systemRecognition)return;
   if(!geminiKeys.hasKey()){askGeminiKey();return;}
   String[] items={geminiOn?"Gemini’yi kapat":"Gemini’yi bu oturumda aç","Model seç · "+geminiModel.label,"API anahtarını değiştir","API anahtarını sil"};
   showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Gemini metin sohbeti")
@@ -116,7 +162,7 @@ public final class Lab extends Activity {
    }catch(Exception ex){field.setError("Anahtar güvenli olarak kaydedilemedi.");}
   });
  }
- private void sendGemini(String raw){
+ private void sendGemini(String raw,boolean spoken){
   if(closed)return;
   if(!geminiOn){geminiResult(false,"Gemini kapalı. Ayarlardan etkinleştir.");return;}
   if(geminiBusy){geminiResult(false,"Önceki Gemini yanıtı bekleniyor.");return;}
@@ -148,12 +194,19 @@ public final class Lab extends Activity {
      while(geminiHistory.length()>GeminiChat.HISTORY){geminiHistory.remove(0);geminiHistory.remove(0);}
     }catch(org.json.JSONException ex){resetGeminiSession();showGeminiStatus();}
     geminiResult(true,result.text);
+    if(spoken&&foreground&&geminiOn)voice.speak(result.text);
    });
   });
  }
 
  @Override public void onCreate(Bundle b){
   super.onCreate(b);
+  voice=new AnitaVoice(this,new AnitaVoice.Listener(){
+   @Override public void state(String state){voiceEvent("state",state);}
+   @Override public void transcript(String text){if(geminiOn&&!geminiBusy)voiceEvent("transcript",text);}
+   @Override public void problem(String message){voiceEvent("problem",message);}
+   @Override public void systemFallback(){offerSystemVoice();}
+  });
   geminiKeys=new GeminiKeyStore(this);
   geminiConfig=getSharedPreferences("gemini_settings",MODE_PRIVATE);
   geminiModel=GeminiChat.Model.saved(geminiConfig.getString("selected_model",null));
@@ -202,24 +255,39 @@ public final class Lab extends Activity {
   setContentView(root);page.loadUrl(HOME+"index.html");
  }
  @Override public void onRequestPermissionsResult(int code,String[] names,int[] result){
+  if(code==VOICE_MIC){
+   voicePermissionPending=false;
+   if(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED)startVoice();
+   else voiceEvent("problem","Mikrofon izni verilmedi. Yazılı sohbet açık.");
+   return;
+  }
   if(code!=10)return;
   requesting=false;PermissionRequest r=mic;mic=null;
   if(r==null)return;
   if(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED)r.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else r.deny();
  }
  @Override protected void onActivityResult(int code,int status,Intent data){
+  if(code==VOICE_SYSTEM){
+   if(!systemRecognition)return;
+   systemRecognition=false;
+   if(status==RESULT_OK&&data!=null&&geminiOn)
+    voice.reportText(data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS));
+   return;
+  }
   if(code!=11||files==null)return;
   Uri u=status==RESULT_OK&&data!=null?data.getData():null;
   ValueCallback<Uri[]> cb=files;files=null;
   cb.onReceiveValue(u!=null&&"content".equals(u.getScheme())?new Uri[]{u}:null);
  }
  @Override public void onBackPressed(){
+  if(voice.isListening()){voice.cancelListening();return;}
+  if(voice.isSpeaking()){voice.stopSpeech();return;}
   page.evaluateJavascript("(function(){if(typeof stop!=='function'||typeof panel==='undefined')return false;if(dlg.open)dlg.close();else if(mode)stop();else if(!document.getElementById('resetview').hidden)document.getElementById('resetview').click();else if(panel.classList.contains('focus'))document.getElementById('expand').click();else if(mini)restore();else if(panel.classList.contains('float'))document.getElementById('float').click();else return false;return true})()",value->{if(!"true".equals(value))finish();});
  }
- @Override protected void onStop(){page.evaluateJavascript("if(typeof mode!=='undefined')stop()",null);page.onPause();super.onStop();}
- @Override protected void onStart(){super.onStart();page.onResume();}
+ @Override protected void onStop(){foreground=false;voice.cancelListening();voice.stopSpeech();page.evaluateJavascript("if(typeof mode!=='undefined')stop()",null);page.onPause();super.onStop();}
+ @Override protected void onStart(){super.onStart();foreground=true;page.onResume();}
  @Override protected void onDestroy(){
-  closed=true;geminiWorker.shutdownNow();
+  closed=true;voice.close();geminiWorker.shutdownNow();
   if(geminiDialog!=null)geminiDialog.dismiss();
   page.removeJavascriptInterface("AnitaNative");
   if(mic!=null)mic.deny();if(files!=null)files.onReceiveValue(null);
