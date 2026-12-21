@@ -38,7 +38,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     private String motion="idle";
     private AnitaVoice voice;
     private AnitaWake wake;
-    private boolean wakeTurn;
+    private boolean wakeTurn,manualPending;
     private Notification.Builder persistentNotification;
     private GeminiKeyStore keys;
     private GeminiChat.Model model;
@@ -97,7 +97,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                     if(!wakeEligible())return;
                     wakeTurn=true;
                     stateUi("Adımı duydum, mikrofon hazırlanıyor",0xffffcf89);
-                    main.postDelayed(wakeCommand,350);
+                    main.postDelayed(wakeCommand,MicHandoff.FROM_WAKE_MS);
                 }
                 @Override public void stopped(String reason){
                     if(persistentNotification!=null&&!closed){
@@ -274,6 +274,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         if(avatar==null||closed)return;
         main.removeCallbacks(hold);
         if(labVisible){
+            main.removeCallbacks(manualCommand);manualPending=false;
             main.removeCallbacks(wakeCommand);wakeTurn=false;
             if(wake!=null)wake.pause();
             if(AnitaScreen.active!=null)AnitaScreen.active.cancel();
@@ -301,7 +302,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         if(wake!=null)wake.arm();
     }
     private boolean wakeEligible(){
-        return !closed&&!labVisible&&!captureHidden&&!busy&&!wakeTurn&&avatar!=null&&voice!=null
+        return !closed&&!labVisible&&!captureHidden&&!busy&&!wakeTurn&&!manualPending&&avatar!=null&&voice!=null
             &&avatar.isShown()&&avatar.getWindowVisibility()==View.VISIBLE
             &&!voice.isListening()&&!voice.isSpeaking()
             &&(AnitaScreen.active==null||!AnitaScreen.active.running())
@@ -318,29 +319,45 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     private void toast(String s){
         if(!closed)Toast.makeText(this,s,Toast.LENGTH_SHORT).show();
     }
-    private void tap(){
-        if(closed||labVisible||!Settings.canDrawOverlays(this))return;
-        main.removeCallbacks(wakeCommand);wakeTurn=false;
-        if(wake!=null)wake.pause();
-        if(AnitaScreen.active!=null&&AnitaScreen.active.running()){AnitaScreen.active.cancel();return;}
-        if(voice.isListening()){voice.cancelListening();return;}
-        if(voice.isSpeaking()){voice.stopSpeech();return;}
-        if(busy){toast("ANITA yanıt hazırlıyor.");return;}
-        if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){stopSelf();return;}
+    private final Runnable manualCommand=this::startManual;
+    private void startManual(){
+        manualPending=false;
+        if(closed||labVisible||captureHidden||avatar==null||!avatar.isShown()||
+            !Settings.canDrawOverlays(this)||getSystemService(KeyguardManager.class).isKeyguardLocked()){idle();return;}
         if(!systemOnly&&voice.canListenOnDevice()){voice.listenOnDevice();return;}
         if(allowSystem&&SpeechRecognizer.isRecognitionAvailable(this)){systemOnly=true;voice.listen(false);return;}
         problem("Cihaz içi Türkçe tanıma yok. ANITA’da ses ayarını kontrol et.");
     }
+    private void tap(){
+        if(closed||labVisible||!Settings.canDrawOverlays(this))return;
+        MicHandoff.Tap action=MicHandoff.route(manualPending,voice.isListening(),wakeTurn);
+        if(action==MicHandoff.Tap.KEEP_PENDING)return;
+        main.removeCallbacks(wakeCommand);
+        if(wake!=null)wake.pause();
+        if(AnitaScreen.active!=null&&AnitaScreen.active.running()){AnitaScreen.active.cancel();return;}
+        if(action==MicHandoff.Tap.STOP){voice.cancelListening();return;}
+        if(busy){toast("ANITA yanıt hazırlıyor.");return;}
+        if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){stopSelf();return;}
+        // Claim the microphone before releasing the previous recognizer. Any idle callback
+        // during release sees the pending manual turn and cannot schedule background wake.
+        manualPending=true;
+        wakeTurn=false;
+        if(voice.isListening())voice.cancelListening();
+        if(voice.isSpeaking())voice.stopSpeech();
+        stateUi("Mikrofon hazırlanıyor",0xffffcf89);
+        if(wake!=null||action==MicHandoff.Tap.TAKE_OVER)main.postDelayed(manualCommand,MicHandoff.FROM_WAKE_MS);
+        else startManual();
+    }
     @Override public void state(String s){
         if(!"idle".equals(s)&&wake!=null)wake.pause();
-        if("idle".equals(s))wakeTurn=false;
+        if("idle".equals(s)&&!voice.isListening())wakeTurn=false;
         motion=s;avatarEvent("voice",s);
         switch(s){
             case "starting":stateUi("Mikrofon hazırlanıyor",0xffffcf89);break;
             case "listening":stateUi("Dinliyorum",0xff65f6ba);break;
             case "processing":stateUi("İşliyorum",0xffffcf89);break;
             case "speaking":stateUi("Konuşuyorum",0xffcbb5ff);break;
-            case "idle":if(!busy)idle();break;
+            case "idle":if(!busy&&!manualPending&&!voice.isListening())idle();break;
         }
     }
     @Override public void problem(String s){if(!busy)idle();toast(s);}

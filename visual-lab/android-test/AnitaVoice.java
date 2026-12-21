@@ -20,6 +20,7 @@ final class AnitaVoice {
     private final Listener ui;
     private final Handler main=new Handler(Looper.getMainLooper());
     private SpeechRecognizer recognizer;
+    private Runnable busyRetry;
     private TextToSpeech tts;
     private Voice turkishVoice;
     private boolean ttsInitializing,closed,quietListening;
@@ -55,15 +56,16 @@ final class AnitaVoice {
     boolean canListenOnDevice(){
         return Build.VERSION.SDK_INT>=31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(activity);
     }
-    boolean isListening(){return recognizer!=null;}
+    boolean isListening(){return recognizer!=null||busyRetry!=null;}
     boolean isSpeaking(){return pendingSpeech!=null||utterance!=null;}
 
     void listenOnDevice(){listen(true,false);}
     void listenOnDeviceQuiet(){listen(true,true);}
     void listen(boolean offline){listen(offline,false);}
 
-    private void listen(boolean offline,boolean quiet){
-        if(closed||recognizer!=null)return;
+    private void listen(boolean offline,boolean quiet){listen(offline,quiet,true);}
+    private void listen(boolean offline,boolean quiet,boolean mayRetryBusy){
+        if(closed||isListening())return;
         stopSpeech();
         quietListening=quiet;
         final int ticket=++recognitionGeneration;
@@ -86,6 +88,12 @@ final class AnitaVoice {
                 }
                 @Override public void onError(int error){
                     if(ticket!=recognitionGeneration)return;
+                    if(error==SpeechRecognizer.ERROR_RECOGNIZER_BUSY&&mayRetryBusy){
+                        busyRetry=()->{busyRetry=null;listen(offline,quiet,false);};
+                        finishListening(true);
+                        if(busyRetry!=null){ui.state("starting");main.postDelayed(busyRetry,MicHandoff.RETRY_BUSY_MS);}
+                        return;
+                    }
                     finishListening(false);
                     if(quiet)return;
                     if(error==SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED||
@@ -94,6 +102,8 @@ final class AnitaVoice {
                         ui.systemFallback();
                     }else if(error==SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS){
                         ui.problem("Mikrofon izni yok. İstersen uygulama izinlerinden aç.");
+                    }else if(error==SpeechRecognizer.ERROR_RECOGNIZER_BUSY){
+                        ui.problem("Mikrofon meşgul kaldı. Tül’e yeniden dokun.");
                     }else if(error==SpeechRecognizer.ERROR_NO_MATCH||error==SpeechRecognizer.ERROR_SPEECH_TIMEOUT){
                         ui.problem("Söylemek istediğini anlayamadım. Bir daha dener misin?");
                     }else{
@@ -120,7 +130,12 @@ final class AnitaVoice {
         ui.transcript(text);
     }
 
-    void cancelListening(){if(recognizer!=null)finishListening(true);}
+    void cancelListening(){
+        Runnable waiting=busyRetry;
+        if(waiting!=null){main.removeCallbacks(waiting);busyRetry=null;}
+        if(recognizer!=null)finishListening(true);
+        else if(waiting!=null&&!closed)ui.state("idle");
+    }
     private void finishListening(boolean cancel){
         recognitionGeneration++;
         quietListening=false;
