@@ -307,9 +307,11 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         VoiceCommand command=VoiceCommand.parse(value);
         if(command!=null){
             TabletActions.Result result=TabletActions.run(this,command);
-            if(result.success){idle();}
-            else{problem(result.message);voice.speak(result.message);}
-            return;
+            if(result!=null){
+                if(result.success){idle();}
+                else{problem(result.message);voice.speak("Uygulamayı açamadım. ANITA’daki Uygulamalar listesine bak.");}
+                return;
+            }
         }
         if(!geminiOn){problem("Uygulama açabilirim. Sohbet için ANITA’da Gemini’yi aç.");return;}
         avatarEvent("heard",value);motion="processing";avatarEvent("voice",motion);

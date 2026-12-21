@@ -34,6 +34,7 @@ public final class Lab extends Activity {
  public final class GeminiBridge {
   @JavascriptInterface public void configure(){runOnUiThread(()->openGeminiSettings());}
   @JavascriptInterface public void send(String text,boolean spoken){runOnUiThread(()->sendGemini(text,spoken));}
+  @JavascriptInterface public void apps(){runOnUiThread(()->openAppCatalog());}
   @JavascriptInterface public void floating(){runOnUiThread(()->floatPressed());}
   @JavascriptInterface public void voice(){runOnUiThread(()->voicePressed());}
   @JavascriptInterface public void status(){runOnUiThread(()->showGeminiStatus());}
@@ -41,6 +42,54 @@ public final class Lab extends Activity {
  private boolean floatSystem;
  private void floatNotice(String message){android.widget.Toast.makeText(this,message,android.widget.Toast.LENGTH_LONG).show();}
  private void stopFloat(){stopService(new Intent(this,AnitaFloat.class));}
+ private void openAppCatalog(){
+  if(!foreground||closed||geminiDialog!=null)return;
+  java.util.List<TabletActions.App> all=TabletActions.installed(this);
+  android.widget.LinearLayout box=new android.widget.LinearLayout(this);
+  box.setOrientation(android.widget.LinearLayout.VERTICAL);
+  float density=getResources().getDisplayMetrics().density;
+  int pad=(int)(18*density);
+  box.setPadding(pad,0,pad,0);
+  android.widget.EditText search=new android.widget.EditText(this);
+  search.setHint("Uygulama ara");search.setSingleLine(true);
+  search.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+  box.addView(search,new android.widget.LinearLayout.LayoutParams(-1,-2));
+  android.widget.ListView list=new android.widget.ListView(this);
+  int height=Math.min(Math.round(430*density),getResources().getDisplayMetrics().heightPixels/2);
+  box.addView(list,new android.widget.LinearLayout.LayoutParams(-1,height));
+  java.util.Map<String,Integer> count=new java.util.HashMap<>();
+  for(TabletActions.App app:all){String k=VoiceCommand.key(app.label);count.put(k,count.getOrDefault(k,0)+1);}
+  java.util.List<TabletActions.App> visible=new java.util.ArrayList<>();
+  android.widget.ArrayAdapter<String> adapter=new android.widget.ArrayAdapter<>(this,android.R.layout.simple_list_item_1);
+  adapter.setNotifyOnChange(false);
+  list.setAdapter(adapter);
+  java.util.function.Consumer<String> filter=text->{
+   String key=VoiceCommand.key(text);visible.clear();adapter.clear();
+   for(TabletActions.App app:all){
+    String name=VoiceCommand.key(app.label);
+    if(!name.contains(key)&&!name.contains(AppNames.canonical(key)))continue;
+    visible.add(app);
+    adapter.add(count.getOrDefault(name,0)>1?app.label+"  ("+app.pkg+")":app.label);
+   }
+   adapter.notifyDataSetChanged();
+  };
+  filter.accept("");
+  search.addTextChangedListener(new android.text.TextWatcher(){
+   @Override public void beforeTextChanged(CharSequence t,int a,int c,int f){}
+   @Override public void onTextChanged(CharSequence t,int a,int b,int c){filter.accept(t.toString());}
+   @Override public void afterTextChanged(android.text.Editable e){}
+  });
+  android.app.AlertDialog d=new android.app.AlertDialog.Builder(this).setTitle("Uygulamalar")
+   .setMessage("Listeden dokunarak aç veya Tül’e uygulamanın adını söyle.")
+   .setView(box).setNegativeButton("Kapat",null).create();
+  d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+  list.setOnItemClickListener((parent,row,pos,id)->{
+   if(pos>=visible.size())return;
+   TabletActions.Result result=TabletActions.open(this,visible.get(pos));
+   if(result.success)d.dismiss();else floatNotice(result.message);
+  });
+  showGeminiDialog(d);
+ }
  private void floatPressed(){
   if(!foreground||closed||geminiDialog!=null)return;
   if(AnitaFloat.active!=null){

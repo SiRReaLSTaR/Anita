@@ -19,55 +19,90 @@ final class TabletActions {
         Result(boolean success,String message){this.success=success;this.message=message;}
     }
 
+    static final class App {
+        final String label,pkg,activity;
+        App(String label,String pkg,String activity){this.label=label;this.pkg=pkg;this.activity=activity;}
+        @Override public String toString(){return label;}
+    }
+
+    static List<App> installed(Context context){
+        PackageManager pm=context.getPackageManager();
+        Intent launcher=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+        Map<String,App> unique=new HashMap<>();
+        for(ResolveInfo item:pm.queryIntentActivities(launcher,0)){
+            ActivityInfo a=item.activityInfo;
+            if(a==null||!a.exported||!a.enabled)continue;
+            CharSequence label=item.loadLabel(pm);
+            if(label==null||label.toString().trim().isEmpty())continue;
+            App next=new App(label.toString(),a.packageName,a.name);
+            String slot=a.packageName+"|"+VoiceCommand.key(next.label);
+            App earlier=unique.get(slot);
+            if(earlier==null||next.activity.compareTo(earlier.activity)<0)unique.put(slot,next);
+        }
+        List<App> apps=new ArrayList<>(unique.values());
+        java.text.Collator order=java.text.Collator.getInstance(Locale.forLanguageTag("tr-TR"));
+        apps.sort((l,r)->{
+            int compare=order.compare(l.label,r.label);
+            return compare==0?l.pkg.compareTo(r.pkg):compare;
+        });
+        return apps;
+    }
+
+    static Result open(Context c,App app){
+        Intent target=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            .setComponent(new ComponentName(app.pkg,app.activity));
+        return launch(c,target,app.label+" açılıyor.");
+    }
+
     static Result run(Context context,VoiceCommand command){
         if(command.kind==VoiceCommand.Kind.YOUTUBE_SEARCH)return youtube(context,command.text);
-        String key=VoiceCommand.appKey(command.text),base=VoiceCommand.baseKey(command.text);
-        PackageManager pm=context.getPackageManager();
-        String[] known=null;
-        String label=command.text;
-        if(key.equals("youtube")||base.equals("youtube")||base.equals("yutub")||key.equals("yutub")){
-            known=new String[]{YOUTUBE};label="YouTube";
-        }else if(key.equals("instagram")||base.equals("instagram")){
-            known=new String[]{INSTAGRAM};label="Instagram";
-        }else if(key.equals("tiktok")||base.equals("tiktok")){
-            known=new String[]{TIKTOK,TIKTOK_ALT,TIKTOK_LITE};label="TikTok";
-        }else if(key.equals("tiktoklite")||base.equals("tiktoklite")){
-            known=new String[]{TIKTOK_LITE};label="TikTok Lite";
+        List<App> installed=installed(context);
+        boolean explicit=command.kind==VoiceCommand.Kind.OPEN;
+        List<String> keys=AppNames.keys(command.text,explicit);
+        // The spoken exact label wins; suffix removal and named aliases never override it.
+        for(String key:keys){
+            Result hit=match(context,installed,key);
+            if(hit!=null)return hit;
         }
-        if(known!=null){
-            for(String pkg:known){
-                Intent launch=pm.getLaunchIntentForPackage(pkg);
-                if(launch!=null)return launch(context,launch,label+" açılıyor.");
+        for(String key:keys){
+            String canonical=AppNames.canonical(key);
+            String[] ids=knownPackages(canonical);
+            if(ids!=null){
+                for(String pkg:ids){
+                    Intent launch=context.getPackageManager().getLaunchIntentForPackage(pkg);
+                    if(launch!=null)return launch(context,launch,"Uygulama açılıyor.");
+                }
             }
-            return new Result(false,label+" tablette yüklü değil veya başlatılamıyor.");
+            if(!canonical.equals(key)){
+                Result hit=match(context,installed,canonical);
+                if(hit!=null)return hit;
+            }
         }
-        Intent launcher=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-        List<ResolveInfo> apps=pm.queryIntentActivities(launcher,0);
-        Result exact=match(context,pm,apps,key);
-        if(exact!=null)return exact;
-        if(!base.equals(key)){
-            Result inflected=match(context,pm,apps,base);
-            if(inflected!=null)return inflected;
-        }
-        return new Result(false,"Bu uygulamayı bulamadım. Ana ekrandaki adıyla tekrar söyle.");
+        return explicit?new Result(false,"“"+command.text+"” eşleşmedi. ANITA’daki Uygulamalar listesine bak."):null;
     }
-    private static Result match(Context c,PackageManager pm,List<ResolveInfo> apps,String key){
-        ResolveInfo hit=null;
-        Set<String> matched=new HashSet<>();
-        for(ResolveInfo item:apps){
-            ActivityInfo a=item.activityInfo;
-            if(a==null||!a.exported||!a.enabled||c.getPackageName().equals(a.packageName))continue;
-            CharSequence label=item.loadLabel(pm);
-            if(label==null||!VoiceCommand.key(label.toString()).equals(key))continue;
-            matched.add(a.packageName);
-            if(hit==null)hit=item;
+
+    private static String[] knownPackages(String name){
+        switch(name){
+            case "youtube": return new String[]{YOUTUBE};
+            case "instagram": return new String[]{INSTAGRAM};
+            case "tiktok": return new String[]{TIKTOK,TIKTOK_ALT,TIKTOK_LITE};
+            case "tiktoklite": return new String[]{TIKTOK_LITE};
+            case "gemini": return new String[]{"com.google.android.apps.bard"};
+            default: return null;
         }
-        if(hit==null)return null;
-        if(matched.size()>1)return new Result(false,"Bu ad birden fazla uygulamada var; tam adını söyle.");
-        Intent target=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-            .setComponent(new ComponentName(hit.activityInfo.packageName,hit.activityInfo.name));
-        return launch(c,target,hit.loadLabel(pm)+" açılıyor.");
     }
+
+    private static Result match(Context c,List<App> apps,String key){
+        App hit=null;
+        for(App app:apps){
+            if(!VoiceCommand.key(app.label).equals(key))continue;
+            if(hit!=null&&!hit.pkg.equals(app.pkg))
+                return new Result(false,"Bu ad birden fazla uygulamada var. Uygulamalar listesinden seç.");
+            hit=app;
+        }
+        return hit==null?null:open(c,hit);
+    }
+
     private static Result youtube(Context c,String query){
         PackageManager pm=c.getPackageManager();
         Intent nativeSearch=new Intent(Intent.ACTION_SEARCH)

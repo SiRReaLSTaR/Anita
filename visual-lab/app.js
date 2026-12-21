@@ -214,3 +214,5 @@ function screens(){
 on('resetview',()=>{vp.removeAttribute('style');if(mini)restore();if(panel.classList.contains('float'))$('#float').click();$('#resetview').hidden=true})
 
 if(window.AnitaNative&&typeof window.AnitaNative.floating==="function"){const floating=$("#nativeFloat");floating.hidden=false;floating.onclick=()=>window.AnitaNative.floating()}
+
+if(window.AnitaNative&&typeof window.AnitaNative.apps==="function"){const apps=$("#apps");apps.hidden=false;apps.onclick=()=>window.AnitaNative.apps()}
