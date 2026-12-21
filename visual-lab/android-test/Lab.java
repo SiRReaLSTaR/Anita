@@ -34,10 +34,11 @@ public final class Lab extends Activity {
  private void showGeminiStatus(){
   if(!closed&&page!=null)page.evaluateJavascript("window.anitaGeminiStatus&&window.anitaGeminiStatus("+geminiOn+","+geminiKeys.hasKey()+")",null);
  }
- private void geminiResult(boolean ok,String message){
+ private void geminiResult(boolean ok,String message){geminiResult(ok,message,false);}
+ private void geminiResult(boolean ok,String message,boolean retryable){
   if(!closed&&page!=null){
    String quoted=org.json.JSONObject.quote(message).replace("\u2028","\\u2028").replace("\u2029","\\u2029");
-   page.evaluateJavascript("window.anitaGeminiResult&&window.anitaGeminiResult("+ok+","+quoted+")",null);
+   page.evaluateJavascript("window.anitaGeminiResult&&window.anitaGeminiResult("+ok+","+quoted+","+retryable+")",null);
   }
  }
  private void resetGeminiSession(){
@@ -103,24 +104,28 @@ public final class Lab extends Activity {
   String history=geminiHistory.toString();
   geminiBusy=true;
   geminiWorker.execute(()->{
-   String answer=null,error=null;
+   GeminiChat.Reply answer=null;
+   String error=null;
+   boolean retryable=false;
    try{
     String key=geminiKeys.read();
     if(key==null)throw new GeminiChat.ChatException("API anahtarını Gemini ayarlarında yeniden kaydet.");
     answer=GeminiChat.send(key,new org.json.JSONArray(history),text);
-   }catch(GeminiChat.ChatException ex){error=ex.getMessage();}
-   catch(java.io.IOException ex){error="Gemini bağlantısı kurulamadı. İnterneti kontrol et.";}
+   }catch(GeminiChat.ChatException ex){error=ex.getMessage();retryable=ex.retryable;}
+   catch(java.io.IOException ex){error="Gemini bağlantısı kurulamadı. İnterneti kontrol et.";retryable=true;}
    catch(Exception ex){error="Gemini yanıtı işlenemedi. Anahtarı veya bağlantıyı kontrol et.";}
-   final String result=answer, failure=error;
+   final GeminiChat.Reply result=answer;
+   final String failure=error;
+   final boolean offerRetry=retryable;
    runOnUiThread(()->{
     if(closed)return;
     geminiBusy=false;
-    if(failure!=null){geminiResult(false,failure);return;}
+    if(failure!=null){geminiResult(false,failure,offerRetry);return;}
     try{
-     geminiHistory.put(GeminiChat.turn("user",text));geminiHistory.put(GeminiChat.turn("model",result));
+     geminiHistory.put(GeminiChat.turn("user",text));geminiHistory.put(result.modelTurn);
      while(geminiHistory.length()>GeminiChat.HISTORY){geminiHistory.remove(0);geminiHistory.remove(0);}
     }catch(org.json.JSONException ex){resetGeminiSession();showGeminiStatus();}
-    geminiResult(true,result);
+    geminiResult(true,result.text);
    });
   });
  }

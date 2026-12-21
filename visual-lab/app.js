@@ -106,18 +106,29 @@ on('attach',()=>$('#file').click())
 $('#file').onchange=e=>{let f=e.target.files[0];if(f)show('Belge seçildi',f.name+' · Yalnızca dosya adı gösteriliyor. İçerik okunmadı veya yüklenmedi.');e.target.value=''}
 on('write',()=>$('#entry').focus())
 const geminiBridge=window.AnitaNative
-let geminiOn=false,geminiBusy=false
-const geminiButton=$('#gemini'), geminiSend=$('#send')
+let geminiOn=false,geminiBusy=false,geminiPending='',geminiFailed=''
+const geminiButton=$('#gemini'), geminiSend=$('#send'),geminiRetry=$('#geminiRetry')
 window.anitaGeminiStatus=(on,configured)=>{
  geminiOn=Boolean(on)
+ if(!geminiOn){geminiFailed='';geminiRetry.hidden=true}
  geminiButton.textContent=geminiOn?'Gemini açık · Ayarlar':configured?'Gemini kapalı · Aç':'Gemini kapalı · Ayarla'
  geminiButton.setAttribute('aria-pressed',String(geminiOn))
 }
-window.anitaGeminiResult=(ok,message)=>{
- geminiBusy=false;geminiSend.disabled=false;geminiButton.disabled=false
+window.anitaGeminiResult=(ok,message,retryable)=>{
+ const previous=geminiPending
+ geminiBusy=false;geminiPending='';geminiSend.disabled=false;geminiButton.disabled=false
+ geminiFailed=!ok&&retryable&&geminiOn?previous:''
+ geminiRetry.hidden=!(geminiFailed)
  if(ok){say(message);run([3],700)}
  else say(message)
 }
+function askGemini(value){
+ if(!geminiOn||!geminiBridge||geminiBusy||!value)return
+ geminiBusy=true;geminiPending=value;geminiFailed='';geminiRetry.hidden=true
+ geminiSend.disabled=true;geminiButton.disabled=true
+ try{geminiBridge.send(value)}catch(ex){window.anitaGeminiResult(false,'Gemini isteği gönderilemedi.',true)}
+}
+geminiRetry.onclick=()=>askGemini(geminiFailed)
 if(geminiBridge){
  geminiButton.hidden=false
  geminiButton.onclick=()=>geminiBridge.configure()
@@ -134,8 +145,7 @@ $('form').onsubmit=e=>{
   if(!geminiOn){say(feeling>0?'Beğenmene sevindim.':'Anladım. En çok hangi kısmı değiştirmemi istersin?');return}
  }
  if(geminiOn&&geminiBridge){
-  geminiBusy=true;geminiSend.disabled=true;geminiButton.disabled=true
-  try{geminiBridge.send(value)}catch(ex){window.anitaGeminiResult(false,'Gemini isteği gönderilemedi.')}
+  askGemini(value)
   return
  }
  let search=/araştır|internet/iu.test(value)

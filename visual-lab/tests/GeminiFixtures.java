@@ -12,11 +12,14 @@ public final class GeminiFixtures {
   yes(content.getJSONObject(8).getJSONArray("parts").getJSONObject(0).getString("text").equals("Merhaba Tül"));
   yes(request.getJSONObject("generationConfig").getInt("maxOutputTokens")==700&&!request.has("tools"));
   JSONObject fixture=new JSONObject("{\"candidates\":[{\"content\":{\"parts\":[{\"thought\":true,\"text\":\"hidden\"},{\"text\":\"Merhaba ortak.\"}]}}]}");
-  yes(GeminiChat.answer(fixture).equals("Merhaba ortak."));
+  yes(GeminiChat.answer(fixture).text.equals("Merhaba ortak."));
   try{GeminiChat.answer(new JSONObject("{\"promptFeedback\":{\"blockReason\":\"SAFETY\"}}"));throw new AssertionError();}
   catch(GeminiChat.ChatException expected){yes(expected.getMessage().contains("yanıt veremedi"));}
   try{GeminiChat.answer(new JSONObject("{}"));throw new AssertionError();}
   catch(GeminiChat.ChatException expected){yes(expected.getMessage().contains("metin döndürmedi"));}
+  JSONObject replay=new JSONObject("{\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Yanıt\",\"thoughtSignature\":\"fixture-signature\"}]}}]}");
+  yes(GeminiChat.answer(replay).modelTurn.getJSONArray("parts").getJSONObject(0).getString("thoughtSignature").equals("fixture-signature"));
+  yes(GeminiChat.mayRetry(503)&&GeminiChat.mayRetry(500)&&!GeminiChat.mayRetry(401)&&!GeminiChat.mayRetry(404));
   yes(GeminiChat.statusMessage(429).contains("kota"));yes(GeminiChat.statusMessage(401).contains("erişimi"));
   System.out.println("PASS: bounded multi-turn payload, text-only parsing, thought filtering, safety, empty, quota, denied");
  }

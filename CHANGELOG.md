@@ -1,5 +1,11 @@
 # ANITA changelog
 
+## 0.4.4 (development)
+- Keep the original Gemini model turn, including continuation metadata, in recent chat history without displaying hidden thoughts.
+- Show HTTP status on provider errors and allow a manual retry without adding a duplicate user bubble or changing models.
+- Test artifact uses the existing signing key and version code 8. The owner’s 0.4.3 screenshot showed one live response followed by a generic provider error; 0.4.4 needs a live follow-up test.
+
+
 ## 0.4.3 (development)
 - Add opt-in Gemini 3.1 Flash-Lite text chat in Android with bounded recent turns, no automatic retry, provider or model fallback.
 - Store the user's credential with Android Keystore-backed encryption and keep it out of the WebView. Keep the WebView itself offline.

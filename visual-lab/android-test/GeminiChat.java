@@ -28,7 +28,13 @@ final class GeminiChat {
             .put("thinkingConfig", new JSONObject().put("thinkingLevel", "minimal")));
     }
 
-    static String answer(JSONObject data) throws JSONException, IOException {
+    static final class Reply {
+        final String text;
+        final JSONObject modelTurn;
+        Reply(String text, JSONObject modelTurn) { this.text=text; this.modelTurn=modelTurn; }
+    }
+
+    static Reply answer(JSONObject data) throws JSONException, IOException {
         JSONObject feedback = data.optJSONObject("promptFeedback");
         if (feedback != null && feedback.has("blockReason")) throw new ChatException("Gemini bu isteğe yanıt veremedi.");
         JSONArray candidates = data.optJSONArray("candidates");
@@ -43,7 +49,9 @@ final class GeminiChat {
         String result = text.toString().trim();
         if (result.isEmpty()) throw new ChatException("Gemini metin döndürmedi. Daha kısa bir mesajla tekrar dene.");
         if ("MAX_TOKENS".equals(candidate.optString("finishReason"))) result += "\n\n[Yanıt uzunluk sınırına ulaştı.]";
-        return result;
+        // Preserve the provider's text parts and opaque continuation metadata.
+        // Do not display hidden thinking parts or reconstruct the provider's turn from UI text.
+        return new Reply(result,new JSONObject().put("role","model").put("parts",parts));
     }
 
     static String statusMessage(int status) {
@@ -51,17 +59,24 @@ final class GeminiChat {
             case 400: return "Gemini isteği kabul etmedi. Anahtarını ve projenin Gemini erişimini kontrol et.";
             case 401: case 403: return "Gemini erişimi reddedildi. Anahtarı ve proje izinlerini kontrol et.";
             case 404: return "Bu Gemini modeli projende kullanılamıyor.";
+            case 408: case 504: return "Gemini zamanında yanıt vermedi.";
             case 429: return "Gemini kota sınırına ulaşıldı. Başka modele geçilmedi.";
-            default: return "Gemini şu anda yanıt veremiyor. Sonra tekrar dene.";
+            case 500: return "Gemini sunucusunda bir hata oluştu.";
+            case 502: case 503: return "Gemini geçici olarak kullanılamıyor.";
+            default: return "Gemini isteği tamamlanamadı.";
         }
     }
 
-    static String send(String apiKey, JSONArray history, String prompt) throws IOException, JSONException {
+    static boolean mayRetry(int status) {
+        return status==408||status==429||status==500||status==502||status==503||status==504;
+    }
+
+    static Reply send(String apiKey, JSONArray history, String prompt) throws IOException, JSONException {
         HttpsURLConnection c = (HttpsURLConnection) new URL(ENDPOINT).openConnection();
         try {
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(10000);
-            c.setReadTimeout(20000);
+            c.setReadTimeout(35000);
             c.setRequestMethod("POST");
             c.setDoOutput(true);
             c.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
@@ -71,7 +86,7 @@ final class GeminiChat {
             c.setFixedLengthStreamingMode(payload.length);
             try (OutputStream out = c.getOutputStream()) { out.write(payload); }
             int status = c.getResponseCode();
-            if (status != 200) throw new ChatException(statusMessage(status));
+            if (status != 200) throw new ChatException(statusMessage(status)+" (HTTP "+status+")",mayRetry(status));
             try (InputStream in = c.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
                 byte[] buffer = new byte[4096];
                 int count;
@@ -82,13 +97,15 @@ final class GeminiChat {
                 return answer(new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8)));
             }
         } catch (SocketTimeoutException e) {
-            throw new ChatException("Gemini zamanında yanıt vermedi. İstersen yeniden gönder.");
+            throw new ChatException("Gemini zamanında yanıt vermedi. (Zaman aşımı)",true);
         } finally {
             c.disconnect();
         }
     }
 
     static final class ChatException extends IOException {
-        ChatException(String message) { super(message); }
+        final boolean retryable;
+        ChatException(String message) { this(message,false); }
+        ChatException(String message,boolean retryable) { super(message); this.retryable=retryable; }
     }
 }
