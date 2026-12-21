@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 (cd .. && python3 build.py)
 B="$ANDROID_HOME/build-tools/35.0.0"
 J="$ANDROID_HOME/platforms/android-35/android.jar"
-OUT="${1:-$PWD/WHITE-Lab-0.4.apk}"
+OUT="${1:-$PWD/ANITA-Lab-0.4.apk}"
 D=$(mktemp -d)
 trap 'rm -rf "$D"' EXIT
 mkdir "$D"/{classes,assets}
@@ -16,7 +16,7 @@ java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -source 8 -target 
 (cd "$D";zip -q app.apk classes.dex)
 "$B/zipalign" -f 4 "$D/app.apk" "$D/aligned.apk"
 export PASS=$(openssl rand -hex 24)
-keytool -genkeypair -keystore "$D/test.p12" -storepass:env PASS -keypass:env PASS -alias lab -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=WHITE Lab Test" >/dev/null
+keytool -genkeypair -keystore "$D/test.p12" -storepass:env PASS -keypass:env PASS -alias lab -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=ANITA Lab Test" >/dev/null
 "$B/apksigner" sign --ks "$D/test.p12" --ks-pass env:PASS --out "$OUT" "$D/aligned.apk"
 "$B/apksigner" verify --verbose --print-certs "$OUT"
 "$B/zipalign" -c 4 "$OUT"

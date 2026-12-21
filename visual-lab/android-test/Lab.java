@@ -1,4 +1,4 @@
-package tr.white.hologram.mimic;
+package com.white.anita;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;

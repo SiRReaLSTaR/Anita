@@ -55,7 +55,7 @@ on('expand',()=>{
 })
 state(navigator.onLine?0:8)
 function say(txt,user=false){
- let p=document.createElement('p');if(user)p.className='me';else p.innerHTML='<strong>WHİTE</strong>'
+ let p=document.createElement('p');if(user)p.className='me';else p.innerHTML='<strong>ANITA</strong>'
  p.append(txt);$('#log').append(p);$('#log').scrollTop=$('#log').scrollHeight
 }
 function run(list,delay,end){
@@ -78,7 +78,7 @@ on('settings',()=>{
  option('Ses dosyası seç',()=>{dlg.close();$('#sound').click()})
  option('Ekran örnekleri',()=>{dlg.close();screens()});option('Tasarım panosu',()=>$('#gallery').click())
 })
-on('gallery',()=>{show('WHİTE • Konseptler','Bu sürümde sadece sol üstteki Tül üzerinde çalışıyoruz.');let im=new Image();im.src='concept.png';im.alt='Dört holografik görünüm';details.append(im)})
+on('gallery',()=>{show('ANITA • Konseptler','Bu sürümde sadece sol üstteki Tül üzerinde çalışıyoruz.');let im=new Image();im.src='concept.png';im.alt='Dört holografik görünüm';details.append(im)})
 on('speak',()=>{if(mode&&mode!=='demo'){stop();return} stop()
  show('Mikrofon denemesi','Mikrofon ses şiddetini ışığa dönüştürür. Konuşmayı metne çevirmez. Durdur’a dokunduğunda veya sekmeyi gizlediğinde kapanır.')
  option('Dinlemeyi başlat',()=>{dlg.close();listen()})})
