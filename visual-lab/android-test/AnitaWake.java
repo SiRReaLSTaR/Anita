@@ -8,7 +8,7 @@ import java.util.List;
 final class AnitaWake implements AutoCloseable {
     interface Client {
         boolean eligible();
-        void awake(String command);
+        void awake();
         void stopped(String reason);
     }
 
@@ -60,9 +60,9 @@ final class AnitaWake implements AutoCloseable {
                 @Override public void onResults(Bundle values){
                     if(version!=call)return;
                     List<String> matches=values==null?null:values.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    String command=matches==null||matches.isEmpty()?null:WakeWords.command(matches.get(0));
+                    boolean hotword=matches!=null&&!matches.isEmpty()&&WakeWords.heard(matches.get(0));
                     release();errors=0;
-                    if(command!=null&&enabled()&&client.eligible())client.awake(command);
+                    if(hotword&&enabled()&&client.eligible())client.awake();
                     else schedule(800);
                 }
                 @Override public void onError(int error){

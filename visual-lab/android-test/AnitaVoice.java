@@ -22,14 +22,15 @@ final class AnitaVoice {
     private SpeechRecognizer recognizer;
     private TextToSpeech tts;
     private Voice turkishVoice;
-    private boolean ttsInitializing,closed;
+    private boolean ttsInitializing,closed,quietListening;
     private int recognitionGeneration, speechGeneration, engineGeneration;
     private String pendingSpeech, utterance;
     private final Runnable listenTimeout=this::onListenTimeout;
     private void onListenTimeout(){
         if(recognizer!=null){
+            boolean quiet=quietListening;
             cancelListening();
-            ui.problem("Dinleme süresi doldu. Konuş’a tekrar dokun.");
+            if(!quiet)ui.problem("Dinleme süresi doldu. Konuş’a tekrar dokun.");
         }
     }
     private final Runnable ttsTimeout=this::onTtsTimeout;
@@ -57,11 +58,14 @@ final class AnitaVoice {
     boolean isListening(){return recognizer!=null;}
     boolean isSpeaking(){return pendingSpeech!=null||utterance!=null;}
 
-    void listenOnDevice(){listen(true);}
+    void listenOnDevice(){listen(true,false);}
+    void listenOnDeviceQuiet(){listen(true,true);}
+    void listen(boolean offline){listen(offline,false);}
 
-    void listen(boolean offline){
+    private void listen(boolean offline,boolean quiet){
         if(closed||recognizer!=null)return;
         stopSpeech();
+        quietListening=quiet;
         final int ticket=++recognitionGeneration;
         try{
             recognizer=offline ? SpeechRecognizer.createOnDeviceSpeechRecognizer(activity) : SpeechRecognizer.createSpeechRecognizer(activity);
@@ -77,11 +81,13 @@ final class AnitaVoice {
                     if(ticket!=recognitionGeneration)return;
                     ArrayList<String> matches=b==null?null:b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                     finishListening(false);
+                    if(quiet&&(matches==null||matches.isEmpty()||matches.get(0)==null||matches.get(0).trim().isEmpty()))return;
                     reportText(matches);
                 }
                 @Override public void onError(int error){
                     if(ticket!=recognitionGeneration)return;
                     finishListening(false);
+                    if(quiet)return;
                     if(error==SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED||
                        error==SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE||
                        error==SpeechRecognizer.ERROR_CLIENT){
@@ -97,10 +103,10 @@ final class AnitaVoice {
             });
             ui.state("starting");
             recognizer.startListening(recognizerIntent().putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,offline));
-            main.postDelayed(listenTimeout,16000);
+            main.postDelayed(listenTimeout,quiet?7200:16000);
         }catch(RuntimeException ex){
             finishListening(true);
-            ui.systemFallback();
+            if(!quiet)ui.systemFallback();
         }
     }
 
@@ -117,6 +123,7 @@ final class AnitaVoice {
     void cancelListening(){if(recognizer!=null)finishListening(true);}
     private void finishListening(boolean cancel){
         recognitionGeneration++;
+        quietListening=false;
         main.removeCallbacks(listenTimeout);
         SpeechRecognizer active=recognizer;recognizer=null;
         if(active!=null){
