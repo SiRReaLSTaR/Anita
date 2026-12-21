@@ -10,7 +10,7 @@
   <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH"/></intent>
   <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
  </queries>
- <application android:label="ANITA Lab 0.4.8" android:allowBackup="false" android:usesCleartextTraffic="false" android:hardwareAccelerated="true" android:icon="@drawable/mark" android:theme="@android:style/Theme.Material.NoActionBar">
+ <application android:label="ANITA Lab 0.4.9" android:allowBackup="false" android:usesCleartextTraffic="false" android:hardwareAccelerated="true" android:icon="@drawable/mark" android:theme="@android:style/Theme.Material.NoActionBar">
   <service android:name=".AnitaFloat" android:exported="false" android:foregroundServiceType="microphone"/>
   <activity android:name=".Lab" android:exported="true" android:resizeableActivity="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
