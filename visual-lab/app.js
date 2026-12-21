@@ -71,7 +71,7 @@ function show(title,txt){
 function option(txt,cb){let el=document.createElement('button');el.textContent=txt;el.onclick=cb;details.append(el)}
 on('close',()=>dlg.close())
 on('settings',()=>{
- show('Ayarlar','Görsel deneme. Yapay zekâ, cihaz görevleri ve kalıcı kayıt bağlı değil. Bakış için parmağını portrede gezdir. Konuş yalnızca mikrofon düzeyini ölçer. Ses dene yerel kaydın şiddetini ışığa ve çeneye aktarır. Ses kaydedilmez ve gönderilmez.')
+ show('Ayarlar','Gemini metin modu isteğe bağlıdır. Cihaz görevleri ve kalıcı notlar bağlı değil. Bakış için parmağını portrede gezdir. Konuş yalnızca mikrofon düzeyini ölçer. Ses dene yerel kaydın şiddetini ışığa ve çeneye aktarır. Ses kaydedilmez ve gönderilmez.')
  option('Görevler',()=>show('Geçici görevler',tasks.join(' • ')||'“Görev ekle markete git” yazabilirsin. Bildirim kurulmaz.'))
  option('Hafıza',()=>show('Geçici hafıza',memory.join(' • ')||'“Not al mavi klasör” yazabilirsin. Sekme kapandığında silinir.'))
  option(low?'Hareketi artır':'Hareketi azalt',()=>{low=!low;dlg.close()})
@@ -105,15 +105,37 @@ async function listen(file){
 on('attach',()=>$('#file').click())
 $('#file').onchange=e=>{let f=e.target.files[0];if(f)show('Belge seçildi',f.name+' · Yalnızca dosya adı gösteriliyor. İçerik okunmadı veya yüklenmedi.');e.target.value=''}
 on('write',()=>$('#entry').focus())
+const geminiBridge=window.AnitaNative
+let geminiOn=false,geminiBusy=false
+const geminiButton=$('#gemini'), geminiSend=$('#send')
+window.anitaGeminiStatus=(on,configured)=>{
+ geminiOn=Boolean(on)
+ geminiButton.textContent=geminiOn?'Gemini açık · Ayarlar':configured?'Gemini kapalı · Aç':'Gemini kapalı · Ayarla'
+ geminiButton.setAttribute('aria-pressed',String(geminiOn))
+}
+window.anitaGeminiResult=(ok,message)=>{
+ geminiBusy=false;geminiSend.disabled=false;geminiButton.disabled=false
+ if(ok){say(message);run([3],700)}
+ else say(message)
+}
+if(geminiBridge){
+ geminiButton.hidden=false
+ geminiButton.onclick=()=>geminiBridge.configure()
+ geminiBridge.status()
+}
 $('form').onsubmit=e=>{
- e.preventDefault();let value=$('#entry').value.trim();if(!value)return
+ e.preventDefault();let value=$('#entry').value.trim();if(!value||geminiBusy)return
  $('#entry').value='';say(value,true)
  let m=value.match(/^(görev ekle|not al)[: ]+(.+)/iu)
  if(m){let list=/^g/i.test(m[1])?tasks:memory;list.push(m[2]);say('Bu sekmedeki '+(list===tasks?'görevlere':'notlara')+' ekledim.');run([5,6],950);return}
  let feeling=sentiment(value)
  if(feeling){
   stop();reactTo(feeling)
-  say(feeling>0?'Beğenmene sevindim.':'Anladım. En çok hangi kısmı değiştirmemi istersin?')
+  if(!geminiOn){say(feeling>0?'Beğenmene sevindim.':'Anladım. En çok hangi kısmı değiştirmemi istersin?');return}
+ }
+ if(geminiOn&&geminiBridge){
+  geminiBusy=true;geminiSend.disabled=true;geminiButton.disabled=true
+  try{geminiBridge.send(value)}catch(ex){window.anitaGeminiResult(false,'Gemini isteği gönderilemedi.')}
   return
  }
  let search=/araştır|internet/iu.test(value)

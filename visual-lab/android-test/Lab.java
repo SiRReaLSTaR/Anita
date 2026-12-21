@@ -16,8 +16,118 @@ public final class Lab extends Activity {
  private PermissionRequest mic;
  private ValueCallback<Uri[]> files;
  private boolean requesting;
+ private GeminiKeyStore geminiKeys;
+ private final java.util.concurrent.ExecutorService geminiWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
+ private final org.json.JSONArray geminiHistory=new org.json.JSONArray();
+ private boolean geminiOn,geminiBusy,closed;
+ private android.app.AlertDialog geminiDialog;
+ private static final String GEMINI_CONSENT=
+    "Yalnızca Gemini açıkken yazıp gönderdiğin metinler ve en son Gemini mesajları Google’a gider. " +
+    "Mikrofon, yerel notlar ve dosyalar gönderilmez. Ücret oluşmaması için faturalandırması kapalı bir Google AI Studio projesinin anahtarını kullan. " +
+    "ANITA hesabının faturalandırma durumunu göremez veya değiştiremez.";
+
+ public final class GeminiBridge {
+  @JavascriptInterface public void configure(){runOnUiThread(()->openGeminiSettings());}
+  @JavascriptInterface public void send(String text){runOnUiThread(()->sendGemini(text));}
+  @JavascriptInterface public void status(){runOnUiThread(()->showGeminiStatus());}
+ }
+ private void showGeminiStatus(){
+  if(!closed&&page!=null)page.evaluateJavascript("window.anitaGeminiStatus&&window.anitaGeminiStatus("+geminiOn+","+geminiKeys.hasKey()+")",null);
+ }
+ private void geminiResult(boolean ok,String message){
+  if(!closed&&page!=null){
+   String quoted=org.json.JSONObject.quote(message).replace("\u2028","\\u2028").replace("\u2029","\\u2029");
+   page.evaluateJavascript("window.anitaGeminiResult&&window.anitaGeminiResult("+ok+","+quoted+")",null);
+  }
+ }
+ private void resetGeminiSession(){
+  geminiOn=false;
+  while(geminiHistory.length()>0)geminiHistory.remove(geminiHistory.length()-1);
+ }
+ private void showGeminiDialog(android.app.AlertDialog dialog){
+  geminiDialog=dialog;
+  dialog.setOnDismissListener(d->{if(geminiDialog==dialog)geminiDialog=null;});
+  dialog.show();
+ }
+ private void openGeminiSettings(){
+  if(closed||geminiBusy||geminiDialog!=null)return;
+  if(!geminiKeys.hasKey()){askGeminiKey();return;}
+  String[] items={geminiOn?"Gemini’yi kapat":"Gemini’yi bu oturumda aç","API anahtarını değiştir","API anahtarını sil"};
+  showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Gemini metin sohbeti")
+   .setItems(items,(d,which)->{
+    if(which==0){
+     if(geminiOn){resetGeminiSession();showGeminiStatus();}
+     else {d.dismiss();showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Gemini’yi aç")
+        .setMessage(GEMINI_CONSENT).setNegativeButton("Vazgeç",null)
+        .setPositiveButton("Etkinleştir",(a,b)->{geminiOn=true;showGeminiStatus();}).create());}
+    }
+    if(which==1){d.dismiss();askGeminiKey();}
+    if(which==2){
+     resetGeminiSession();
+     if(!geminiKeys.clear())android.widget.Toast.makeText(this,"Anahtar silinemedi.",android.widget.Toast.LENGTH_SHORT).show();
+     showGeminiStatus();
+    }
+   }).setNegativeButton("Kapat",null).create());
+ }
+ private void askGeminiKey(){
+  android.widget.EditText field=new android.widget.EditText(this);
+  field.setSingleLine(true);
+  field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+  field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(512)});
+  field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+  field.setHint("Google AI Studio API anahtarı");
+  android.widget.FrameLayout box=new android.widget.FrameLayout(this);
+  int pad=(int)(24*getResources().getDisplayMetrics().density);
+  box.setPadding(pad,0,pad,0); box.addView(field);
+  android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("Gemini API anahtarı")
+    .setMessage(GEMINI_CONSENT).setView(box).setNegativeButton("Vazgeç",null)
+    .setPositiveButton("Kaydet ve aç",null).create();
+  dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+  showGeminiDialog(dialog);
+  dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+   String key=field.getText().toString().trim();
+   if(!key.matches("[A-Za-z0-9._-]{16,512}")){field.setError("API anahtarını kontrol et.");return;}
+   try{
+    geminiKeys.save(key);
+    resetGeminiSession();geminiOn=true;
+    field.getText().clear();dialog.dismiss();showGeminiStatus();
+   }catch(Exception ex){field.setError("Anahtar güvenli olarak kaydedilemedi.");}
+  });
+ }
+ private void sendGemini(String raw){
+  if(closed)return;
+  if(!geminiOn){geminiResult(false,"Gemini kapalı. Ayarlardan etkinleştir.");return;}
+  if(geminiBusy){geminiResult(false,"Önceki Gemini yanıtı bekleniyor.");return;}
+  String text=raw==null?"":raw.trim();
+  if(text.isEmpty()||text.length()>400){geminiResult(false,"Bir iletide en fazla 400 karakter gönderebilirsin.");return;}
+  String history=geminiHistory.toString();
+  geminiBusy=true;
+  geminiWorker.execute(()->{
+   String answer=null,error=null;
+   try{
+    String key=geminiKeys.read();
+    if(key==null)throw new GeminiChat.ChatException("API anahtarını Gemini ayarlarında yeniden kaydet.");
+    answer=GeminiChat.send(key,new org.json.JSONArray(history),text);
+   }catch(GeminiChat.ChatException ex){error=ex.getMessage();}
+   catch(java.io.IOException ex){error="Gemini bağlantısı kurulamadı. İnterneti kontrol et.";}
+   catch(Exception ex){error="Gemini yanıtı işlenemedi. Anahtarı veya bağlantıyı kontrol et.";}
+   final String result=answer, failure=error;
+   runOnUiThread(()->{
+    if(closed)return;
+    geminiBusy=false;
+    if(failure!=null){geminiResult(false,failure);return;}
+    try{
+     geminiHistory.put(GeminiChat.turn("user",text));geminiHistory.put(GeminiChat.turn("model",result));
+     while(geminiHistory.length()>GeminiChat.HISTORY){geminiHistory.remove(0);geminiHistory.remove(0);}
+    }catch(org.json.JSONException ex){resetGeminiSession();showGeminiStatus();}
+    geminiResult(true,result);
+   });
+  });
+ }
+
  @Override public void onCreate(Bundle b){
   super.onCreate(b);
+  geminiKeys=new GeminiKeyStore(this);
   page=new WebView(this);
   page.setBackgroundColor(0xff050a15);
   android.widget.FrameLayout root=new android.widget.FrameLayout(this);root.addView(page);
@@ -32,6 +142,7 @@ public final class Lab extends Activity {
   WebSettings s=page.getSettings();
   s.setJavaScriptEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);
   s.setBlockNetworkLoads(true);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+  page.addJavascriptInterface(new GeminiBridge(),"AnitaNative");
   page.setWebViewClient(new WebViewClient(){
    @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return true;}
    @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
@@ -79,6 +190,9 @@ public final class Lab extends Activity {
  @Override protected void onStop(){page.evaluateJavascript("if(typeof mode!=='undefined')stop()",null);page.onPause();super.onStop();}
  @Override protected void onStart(){super.onStart();page.onResume();}
  @Override protected void onDestroy(){
+  closed=true;geminiWorker.shutdownNow();
+  if(geminiDialog!=null)geminiDialog.dismiss();
+  page.removeJavascriptInterface("AnitaNative");
   if(mic!=null)mic.deny();if(files!=null)files.onReceiveValue(null);
   if(page.getParent() instanceof ViewGroup)((ViewGroup)page.getParent()).removeView(page);page.destroy();super.onDestroy();
  }

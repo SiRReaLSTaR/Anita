@@ -1,0 +1,33 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const html=fs.readFileSync(process.argv[2]||'index.html','utf8');
+assert.match(html,/ANITA By WHİTE AI/);
+assert.match(html,/frame-src 'none'/);
+const scripts=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(x=>x[1]);
+for(const s of scripts)new vm.Script(s);
+const source=scripts.find(s=>s.includes('const geminiBridge='));
+const code=source.slice(source.indexOf('const geminiBridge='),source.indexOf("on('float'"));
+const sentiment=source.slice(source.indexOf('function sentiment('),source.indexOf('\n}',source.indexOf('function sentiment('))+2);
+function scenario(native){
+ const attrs={},form={},log=[],sent=[],em=[];
+ const nodes={'#gemini':{hidden:true,setAttribute:(k,v)=>attrs[k]=v},'#send':{},'#entry':{value:''},form};
+ const bridge=native?{send:x=>sent.push(x),status(){},configure(){}}:undefined;
+ const w={AnitaNative:bridge};
+ const context={window:w,$:id=>nodes[id],tasks:[],memory:[],say:(text,user)=>log.push([text,!!user]),stop(){},reactTo:x=>em.push(x),run:(a,b,c)=>c?.()};
+ vm.runInNewContext(sentiment+'\n'+code,context);
+ return {w,log,sent,em,nodes,submit(text){nodes['#entry'].value=text;form.onsubmit({preventDefault(){}});}};
+}
+const browser=scenario(false);
+assert(browser.nodes['#gemini'].hidden);
+browser.submit('Çok beğendim');
+assert.equal(browser.em[0],1);assert.equal(browser.sent.length,0);assert.equal(browser.log[1][0],'Beğenmene sevindim.');
+const app=scenario(true);
+app.submit('Bir soru');assert.equal(app.sent.length,0);
+app.w.anitaGeminiStatus(true,true);
+app.submit('Not al: yerel');assert.equal(app.sent.length,0);
+app.submit('Projeyi beğenmedim');assert.equal(app.em[0],-1);assert.deepEqual(app.sent,['Projeyi beğenmedim']);
+app.submit('İkinci istek');assert.equal(app.sent.length,1);
+app.w.anitaGeminiResult(false,'Kota');assert.equal(app.nodes['#send'].disabled,false);
+app.submit('Merhaba');assert.equal(app.sent.length,2);app.w.anitaGeminiResult(true,'Ben ANITA.');
+assert.equal(app.log.at(-1)[0],'Ben ANITA.');
+app.w.anitaGeminiStatus(false,true);app.submit('Soru');assert.equal(app.sent.length,2);
+console.log('PASS: offline by default, opt-in routing, no local-note upload, mimics, no duplicate send, errors and recovery');

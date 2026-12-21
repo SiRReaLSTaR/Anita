@@ -1,0 +1,23 @@
+package com.white.anita;
+import org.json.*;
+public final class GeminiFixtures {
+ static void yes(boolean value){if(!value)throw new AssertionError();}
+ public static void main(String[] args)throws Exception{
+  JSONArray history=new JSONArray();
+  for(int i=0;i<10;i++)history.put(GeminiChat.turn(i%2==0?"user":"model","item-"+i));
+  JSONObject request=GeminiChat.body(history,"Merhaba Tül");
+  JSONArray content=request.getJSONArray("contents");
+  yes(content.length()==9);
+  yes(content.getJSONObject(0).getJSONArray("parts").getJSONObject(0).getString("text").equals("item-2"));
+  yes(content.getJSONObject(8).getJSONArray("parts").getJSONObject(0).getString("text").equals("Merhaba Tül"));
+  yes(request.getJSONObject("generationConfig").getInt("maxOutputTokens")==700&&!request.has("tools"));
+  JSONObject fixture=new JSONObject("{\"candidates\":[{\"content\":{\"parts\":[{\"thought\":true,\"text\":\"hidden\"},{\"text\":\"Merhaba ortak.\"}]}}]}");
+  yes(GeminiChat.answer(fixture).equals("Merhaba ortak."));
+  try{GeminiChat.answer(new JSONObject("{\"promptFeedback\":{\"blockReason\":\"SAFETY\"}}"));throw new AssertionError();}
+  catch(GeminiChat.ChatException expected){yes(expected.getMessage().contains("yanıt veremedi"));}
+  try{GeminiChat.answer(new JSONObject("{}"));throw new AssertionError();}
+  catch(GeminiChat.ChatException expected){yes(expected.getMessage().contains("metin döndürmedi"));}
+  yes(GeminiChat.statusMessage(429).contains("kota"));yes(GeminiChat.statusMessage(401).contains("erişimi"));
+  System.out.println("PASS: bounded multi-turn payload, text-only parsing, thought filtering, safety, empty, quota, denied");
+ }
+}

@@ -1,5 +1,12 @@
 # ANITA changelog
 
+## 0.4.3 (development)
+- Add opt-in Gemini 3.1 Flash-Lite text chat in Android with bounded recent turns, no automatic retry, provider or model fallback.
+- Store the user's credential with Android Keystore-backed encryption and keep it out of the WebView. Keep the WebView itself offline.
+- Preserve the Tül animation code and existing offline note/task simulation. No live voice, tools or persistent conversation.
+- Use the product signature ANITA By WHİTE AI. Keep the existing dedicated test signer; bump Android version code to 7.
+- Build and fixture tests do not replace a live Gemini call or physical tablet installation.
+
 ## 0.4.2 (development)
 - Use ANITA for the product and WHİTE AI for the studio throughout the prototype UI.
 - Require the existing, dedicated test signing key for Android builds; never create a replacement key implicitly.
