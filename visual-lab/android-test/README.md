@@ -1,3 +1,14 @@
+# ANITA Lab Android test builds
+
+Use JDK 21, Android SDK platform 35, Build Tools 35.0.0, Python 3, Bash and zip. From the repository root run `bash visual-lab/android-test/build.sh`. Set `ANDROID_HOME` and provide the existing ANITA Lab PKCS12 keystore (`ANITA_TEST_KEYSTORE`, alias `anita-lab`) and the file containing its password (`ANITA_TEST_PASS_FILE`) as absolute paths.
+
+Keep the dedicated test keystore and password file access-controlled and out of Git, build outputs, and shared artifacts. Use the same key for each test update. The script refuses to build without it and does not replace it. Never use this test key for production distribution. A maintained, protected backup is required before moving signing to another machine.
+
+APK 0.4.2 uses `com.white.anita` and version code 6. An installed 0.4 or 0.4.1 signed with a temporary key must be removed once before installing the new test-signed build. Uninstalling erases local app data. For later updates keep the same package and signer and increase the version code.
+
+<details>
+<summary>Archived WHİTE visual prototype notes</summary>
+
 # WHİTE Lab 0.4 • Tül • 21 Aralık 2026
 
 Sınırlı sağ-sol dönüş, gülümseme ve üzülme için kaş, yanak, çene, baş ve dudak hareketleri eklendi. Geçişler yaklaşık 4,6 saniyede nötre yaklaşır. Yazılı Türkçe örnekler yerel kurallarla değerlendirilir. Ses tanıma veya genel duygu anlama bağlı değildir. G0 ve diğer portreler değişmedi.
@@ -37,3 +48,5 @@ Görsel deneme ayrı bir Android paketine alındı. G0 ve kayıtlarına erişmez
 Android SDK 35 ve JDK 21 ile ANDROID_HOME tanımlandıktan sonra bash build.sh çalıştırılır. Her derlemede geçici test sertifikası üretilir. Yeni test kurulumu gerekiyorsa sadece WHİTE Lab kaldırılmalıdır.
 
 İlk dağıtım 2.830.947 bayt. SHA-256 91525e67de28fb7ab23f724735b1ae80466f527c8e7ba0b31daf4786dbc7f37c. V2/V3 imzası, hizalama ve arşiv kontrol edildi. APK içinden alınan HTML ile Chromium WebGL denemesinde 390×844, 1280×800, 800×1280 ölçülerinde dört görünüm, simge ve panele dönüş denendi. Android kurulum, cihaz mikrofonu, dosya seçici, geri tuşu ve akıcılık henüz doğrulanmadı.
+
+</details>
