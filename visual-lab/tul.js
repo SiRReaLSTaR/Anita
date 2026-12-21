@@ -49,6 +49,7 @@ function startTul(){
  varying float rim;
  uniform sampler2D art;
  uniform vec4 face;
+ uniform vec2 eyes;
  uniform vec2 expression;
  float bell(float t){return exp(-t*t);}
  void main(){
@@ -63,7 +64,7 @@ function startTul(){
    float gaze=p.x-sign(p.x)*46.-face.x;
    float joy=max(expression.y,0.);
    float sad=max(-expression.y,0.);
-   float openness=face.z*(1.-.24*joy-.36*sad);
+   float openness=(p.x<0.?eyes.x:eyes.y)*(1.-.24*joy-.36*sad);
    float u=dx/19.;
    float arch=max(0.,1.-u*u);
    float cy=p.y-face.y-.045*dx+joy*(2.3*arch+.09*dx)-sad*(.18*dx+1.3);
@@ -127,8 +128,8 @@ function startTul(){
  for(let p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE)
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img)
- const [H,F,E]=['head','face','expression'].map(k=>gl.getUniformLocation(P,k))
- let last=0,blink=0,next=1.8,yaw=0,pitch=0,gx=0,gy=0,tap=0,x=0,y=0,jaw=0,smile=0,manual=0
+ const [H,F,E,eyes]=['head','face','expression','eyes'].map(k=>gl.getUniformLocation(P,k))
+ let last=0,blink=-Infinity,wink=-Infinity,next=1.8,yaw=0,pitch=0,gx=0,gy=0,tap=0,x=0,y=0,jaw=0,smile=0,manual=0
  const time=()=>performance.now()*.001
  next+=time()
  function aim(e){
@@ -138,7 +139,14 @@ function startTul(){
  }
  field.addEventListener('pointerdown',aim)
  field.addEventListener('pointermove',e=>{if(e.buttons)aim(e)})
- $('#wink').onclick=()=>{blink=time()+.05;next=blink+3}
+ function eyeOpening(elapsed,close,hold,end){
+  if(elapsed<0||elapsed>=end)return 1
+  if(elapsed<close)return 1-elapsed/close
+  if(elapsed<hold)return 0
+  return (elapsed-hold)/(end-hold)
+ }
+ // Keep spontaneous blinks symmetrical. The button winks on screen-left.
+ $('#wink').onclick=()=>{wink=time();blink=-Infinity;next=wink+3}
  $('#look').onclick=()=>{manual=time()+4.2;tap=0;emotion.until=0}
  function draw(ms){
   if(gl.isContextLost())return
@@ -147,7 +155,8 @@ function startTul(){
    let size=min(1100,Math.round(cv.clientWidth*min(2,devicePixelRatio)))
    if(cv.width!==size){cv.width=cv.height=size;gl.viewport(0,0,size,size)}
    if(t>next&&!low){blink=t;next=t+2.8+Math.random()*2.9}
-   let b=t-blink,open=b<0||b>.26?1:b<.09?1-b/.09:b<.13?0:(b-.13)/.13
+   const open=eyeOpening(t-blink,.09,.13,.26)
+   const winkOpen=eyeOpening(t-wink,.12,.27,.48)
    let auto=low?0:1
    let left=emotion.until-t
    let em=left>0?emotion.val*min(1,left/.92):0
@@ -164,7 +173,8 @@ function startTul(){
    smile+=((em|| (s===6?.9:s===3?.13:0))-smile)*(1-exp(-dt*(em<0?3:4.4)))
    let nod=happy*.042*bell((phase-1.12)/.66)*sin(phase*13)-sad*.065*bell((phase-.8)/.45)
    gl.uniform4f(H,yaw,pitch+auto*nod+auto*(s===6?.036*sin(t*5):.009*sin(1.42*t)),yaw*.09+smile*.061*auto,auto*1.35*sin(t*1.4))
-   gl.uniform4f(F,gx,gy,open,jaw)
+   gl.uniform4f(F,gx,gy,0,jaw)
+   gl.uniform2f(eyes,min(open,winkOpen),open)
    gl.uniform2f(E,jaw*(.5+.5*cos(t*8)),smile)
    gl.clearColor(.018,.04,.08,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
    gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0)

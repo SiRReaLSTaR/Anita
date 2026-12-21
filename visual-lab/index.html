@@ -1,4 +1,4 @@
-<!doctype html><html lang="tr"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><title>ANITA by WHİTE AI</title>
+<!doctype html><html lang="tr"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><title>WHİTE • GENESIS</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#050a15;color:#eef6ff;font:16px system-ui,sans-serif;color-scheme:dark}button,input{font:inherit;color:inherit;background:none;border:0;min-width:0}button{cursor:pointer;border-radius:30px;padding:0 14px;display:inline-flex;justify-content:center;align-items:center;gap:8px;min-height:44px;font-size:14px}button:hover,button:focus-visible{background:#93ceff20}svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.55}i{display:inline-flex}
 #desk{position:fixed;inset:0;display:grid;place-content:center;background:radial-gradient(ellipse at 5% 96%,#45639b,transparent 53%),radial-gradient(ellipse at 93% 28%,#504079,transparent 65%),#091321;color:#d5e7ff}
@@ -85,17 +85,17 @@ article{background:linear-gradient(140deg,#102036b0,#080e1fab);box-shadow:inset 
 </style>
 <button hidden id="resetview">Önizlemeyi kapat</button><div id="viewport"><div id="desk">Yüzen pencere denemesi</div>
 <div id="app">
-<header><b><i data-i="mark"></i>ANITA</b><small>LAB 0.4</small><nav>
+<header><b><i data-i="mark"></i>WHİTE</b><small>LAB 0.4</small><nav>
 <button id="expand" aria-label="Portreyi büyüt" data-i="full"></button><button id="gallery" aria-label="Konseptler" data-i="gallery"></button><button id="settings" aria-label="Ayarlar" data-i="settings"></button><button id="float" aria-label="Yüzen panel" data-i="float"></button><button hidden id="min" aria-label="Simgeye küçült" data-i="min"></button>
 </nav></header>
 <main><section id="hero"><div id="field"><div id="art"><img id="portrait" src="concept.png" alt="Tül" draggable="false"><canvas id="bust" aria-label="Tül"></canvas><canvas id="light" aria-hidden="true"></canvas></div></div>
 <div id="state" aria-live="polite">Hazırım</div><small id="caption">Görsel prototip · Simülasyon</small>
 <div id="variants" aria-label="Tül hareketleri"><button id="wink">Göz kırp</button><button id="look">Sağ / sol</button><button id="happy">Gülümse</button><button id="sad">Üzül</button><button id="talk">Konuşma</button></div></section>
 <article><div class="bar"><h2>Sohbet</h2><button id="demo"><i data-i="play"></i>Akışı izle</button></div>
-<div id="log" aria-live="polite"><p><strong>ANITA</strong>“Çok beğendim” veya “Projeyi beğenmedim” yazıp yüzümdeki değişimi izle.</p></div>
+<div id="log" aria-live="polite"><p><strong>WHİTE</strong>“Çok beğendim” veya “Projeyi beğenmedim” yazıp yüzümdeki değişimi izle.</p></div>
 <div class="row"><button id="speak"><i data-i="mic"></i>Konuş</button><button class="glass" id="audio"><i data-i="audio"></i>Ses dene</button><button id="write"><i data-i="pen"></i>Yaz</button></div>
 <form><button type="button" aria-label="Belge seç" id="attach" data-i="clip"></button><input id="entry" placeholder="Mesaj yaz" autocomplete="off" maxlength="400" aria-label="Mesaj"><button aria-label="Gönder" id="send" data-i="send"></button></form>
-<small id="info">ANITA Lab 0.4 · Görsel deneme · Yapay zekâ bağlı değil</small></article>
+<small id="info">WHİTE Lab 0.4 · Görsel deneme · Yapay zekâ bağlı değil</small></article>
 </main></div>
 <button hidden id="bubble" data-i="mark" aria-label="Paneli aç"></button>
 </div><dialog><div class="bar"><h2></h2><button id="close" aria-label="Kapat" data-i="close"></button></div><div id="details"></div></dialog>
@@ -215,6 +215,7 @@ function startTul(){
  varying float rim;
  uniform sampler2D art;
  uniform vec4 face;
+ uniform vec2 eyes;
  uniform vec2 expression;
  float bell(float t){return exp(-t*t);}
  void main(){
@@ -229,7 +230,7 @@ function startTul(){
    float gaze=p.x-sign(p.x)*46.-face.x;
    float joy=max(expression.y,0.);
    float sad=max(-expression.y,0.);
-   float openness=face.z*(1.-.24*joy-.36*sad);
+   float openness=(p.x<0.?eyes.x:eyes.y)*(1.-.24*joy-.36*sad);
    float u=dx/19.;
    float arch=max(0.,1.-u*u);
    float cy=p.y-face.y-.045*dx+joy*(2.3*arch+.09*dx)-sad*(.18*dx+1.3);
@@ -293,8 +294,8 @@ function startTul(){
  for(let p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE)
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img)
- const [H,F,E]=['head','face','expression'].map(k=>gl.getUniformLocation(P,k))
- let last=0,blink=0,next=1.8,yaw=0,pitch=0,gx=0,gy=0,tap=0,x=0,y=0,jaw=0,smile=0,manual=0
+ const [H,F,E,eyes]=['head','face','expression','eyes'].map(k=>gl.getUniformLocation(P,k))
+ let last=0,blink=-Infinity,wink=-Infinity,next=1.8,yaw=0,pitch=0,gx=0,gy=0,tap=0,x=0,y=0,jaw=0,smile=0,manual=0
  const time=()=>performance.now()*.001
  next+=time()
  function aim(e){
@@ -304,7 +305,14 @@ function startTul(){
  }
  field.addEventListener('pointerdown',aim)
  field.addEventListener('pointermove',e=>{if(e.buttons)aim(e)})
- $('#wink').onclick=()=>{blink=time()+.05;next=blink+3}
+ function eyeOpening(elapsed,close,hold,end){
+  if(elapsed<0||elapsed>=end)return 1
+  if(elapsed<close)return 1-elapsed/close
+  if(elapsed<hold)return 0
+  return (elapsed-hold)/(end-hold)
+ }
+ // Keep spontaneous blinks symmetrical. The button winks on screen-left.
+ $('#wink').onclick=()=>{wink=time();blink=-Infinity;next=wink+3}
  $('#look').onclick=()=>{manual=time()+4.2;tap=0;emotion.until=0}
  function draw(ms){
   if(gl.isContextLost())return
@@ -313,7 +321,8 @@ function startTul(){
    let size=min(1100,Math.round(cv.clientWidth*min(2,devicePixelRatio)))
    if(cv.width!==size){cv.width=cv.height=size;gl.viewport(0,0,size,size)}
    if(t>next&&!low){blink=t;next=t+2.8+Math.random()*2.9}
-   let b=t-blink,open=b<0||b>.26?1:b<.09?1-b/.09:b<.13?0:(b-.13)/.13
+   const open=eyeOpening(t-blink,.09,.13,.26)
+   const winkOpen=eyeOpening(t-wink,.12,.27,.48)
    let auto=low?0:1
    let left=emotion.until-t
    let em=left>0?emotion.val*min(1,left/.92):0
@@ -330,7 +339,8 @@ function startTul(){
    smile+=((em|| (s===6?.9:s===3?.13:0))-smile)*(1-exp(-dt*(em<0?3:4.4)))
    let nod=happy*.042*bell((phase-1.12)/.66)*sin(phase*13)-sad*.065*bell((phase-.8)/.45)
    gl.uniform4f(H,yaw,pitch+auto*nod+auto*(s===6?.036*sin(t*5):.009*sin(1.42*t)),yaw*.09+smile*.061*auto,auto*1.35*sin(t*1.4))
-   gl.uniform4f(F,gx,gy,open,jaw)
+   gl.uniform4f(F,gx,gy,0,jaw)
+   gl.uniform2f(eyes,min(open,winkOpen),open)
    gl.uniform2f(E,jaw*(.5+.5*cos(t*8)),smile)
    gl.clearColor(.018,.04,.08,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
    gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0)
