@@ -1,4 +1,4 @@
-<!doctype html><html lang="tr"><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob: data:; frame-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><title>ANITA Lab 0.4.21</title>
+<!doctype html><html lang="tr"><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob: data:; frame-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><title>ANITA Lab 0.4.24</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#050a15;color:#eef6ff;font:16px system-ui,sans-serif;color-scheme:dark}button,input{font:inherit;color:inherit;background:none;border:0;min-width:0}button{cursor:pointer;border-radius:30px;padding:0 14px;display:inline-flex;justify-content:center;align-items:center;gap:8px;min-height:44px;font-size:14px}button:hover,button:focus-visible{background:#93ceff20}svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.55}i{display:inline-flex}
 #desk{position:fixed;inset:0;display:grid;place-content:center;background:radial-gradient(ellipse at 5% 96%,#45639b,transparent 53%),radial-gradient(ellipse at 93% 28%,#504079,transparent 65%),#091321;color:#d5e7ff}
@@ -42,13 +42,117 @@ form{background:#03091399;border:1px solid #aacdff44;border-radius:29px;padding:
 @container (max-width:420px){#variants button{padding-inline:10px}.row{gap:3px}.row button{padding-inline:9px}#speak{padding-inline:12px}}
 
 .chat-mode{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}.chat-mode #screenSettings,.chat-mode #apps,.chat-mode #nativeFloat,.chat-mode #gemini,.chat-mode #geminiRetry{min-height:27px;padding:3px 9px;font-size:11px;white-space:nowrap}.chat-mode #screenSettings[hidden],.chat-mode #apps[hidden],.chat-mode #nativeFloat[hidden],.chat-mode #gemini[hidden],.chat-mode #geminiRetry[hidden]{display:none}.chat-mode #gemini[aria-pressed="true"]{color:#bffbfa;border-color:#8eeefa}
+
+/* Optional Red & White Glass theme. Classic layout and color rules above remain unchanged. */
+body[data-theme="redwhite"] #app{background:radial-gradient(ellipse at 76% 12%,#75202f 0,transparent 58%),linear-gradient(130deg,#18080c,#410e19 55%,#5b1928);color:#fff6f6}
+body[data-theme="redwhite"] #desk{background:#40151b;color:#ffe8e8}
+body[data-theme="redwhite"] #app header b svg,body[data-theme="redwhite"] #app svg{stroke:#ffdadc}
+body[data-theme="redwhite"] #app #field{background:radial-gradient(ellipse closest-side,#f9cdd522,#ff667619 69%,transparent)}
+body[data-theme="redwhite"] #app #log strong,body[data-theme="redwhite"] #app small{color:#f6d4d9}
+body[data-theme="redwhite"] #app article{background:linear-gradient(145deg,#ffffff0d,#29070d50);border-color:#fedbdf55}
+body[data-theme="redwhite"] #app #variants,body[data-theme="redwhite"] #app form{border-color:#efc0c355;background:#3d141bcc}
+body[data-theme="redwhite"] #app #log .me{background:#9d424d77;border-color:#ffd7da44}
+body[data-theme="redwhite"] #app .glass,body[data-theme="redwhite"] #app .bar button{background:#8e34464a;border-color:#f4bdc54f;color:#fff2f3}
+body[data-theme="redwhite"] #speak,body[data-theme="redwhite"] #send{background:linear-gradient(135deg,#fff9f9,#f7d5d9);color:#641a26}
+body[data-theme="redwhite"] #app #send svg,body[data-theme="redwhite"] #app #speak svg{stroke:#641a26}
+body[data-theme="redwhite"] dialog{background:#4c2228;color:#fff4f5;border-color:#d18a91}
+body[data-theme="redwhite"] dialog button{background:#783940;color:#fff4f5}
+#controlCenter{position:fixed;inset:0;z-index:10;display:grid;grid-template-columns:clamp(170px,20vw,270px) minmax(0,1fr);background:radial-gradient(ellipse at 100% 0%,#b72a35,#5b111a 55%,#320d12 100%);color:#fff4f6;overflow:hidden;user-select:none;}
+#controlCenter .ccSide{padding:clamp(14px,2vw,25px);background:linear-gradient(155deg,#50252bcf,#451b20e8);border-right:1px solid #f1b5bc55;display:flex;flex-direction:column;gap:8px;overflow:auto}
+#controlCenter .ccBrand{display:flex;gap:11px;align-items:center;margin:4px 0 25px}.ccLogo{display:grid;place-items:center;width:46px;height:46px;background:#fff5f5;color:#7f232f;border-radius:14px;flex:none}.ccLogo svg{width:28px;height:28px}
+#controlCenter .ccBrand strong{display:block;font-size:clamp(17px,2.4vw,26px);letter-spacing:.06em}.ccBrand small{display:block;font-size:11px;color:#f0cbd1}
+#controlCenter .ccSide button{width:100%;justify-content:flex-start;text-align:left;padding:11px 12px;border:1px solid transparent;border-radius:11px;font-size:clamp(11px,1.45vw,16px);color:#f4d8dd;min-height:39px;gap:10px}
+#controlCenter .ccSide button svg{flex:none;width:19px;height:19px}.ccSide button.active{background:linear-gradient(135deg,#ad4c5666,#6d2b35);border-color:#ffd7dc80;box-shadow:inset 0 1px #fff5f580!important;color:white!important}
+#controlCenter .ccProfile{margin-top:auto;display:flex;align-items:center;gap:10px;border-top:1px solid #ffcbcf40;padding-top:12px}.ccProfile img{width:54px;height:54px;object-fit:contain;background:#ffffff14;border-radius:12px}.ccProfile b{font-size:14px}.ccProfile small{display:block;color:#e2bdc4;font-size:11px;margin-top:3px}
+#controlCenter .ccBody{min-height:0;overflow:auto;padding:clamp(18px,3vw,40px);display:flex;flex-direction:column;gap:17px}.ccTop{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;font-size:12px;color:#f8cdd3}.ccTop button{border:1px solid #ffd5da80;border-radius:10px;min-height:34px;padding:0 11px;color:white}
+#controlCenter .ccTitle{position:relative;display:flex;justify-content:space-between;align-items:center;gap:12px}.ccTitle h1{font-size:clamp(25px,4vw,40px);line-height:1.1;margin:0}.ccTitle p{margin:9px 0 0;color:#f5c7cd;font-size:clamp(12px,1.55vw,16px)}.ccTrace{width:min(30%,300px);height:70px;color:#f7d4d8;flex:none;opacity:.7}
+#controlCenter .ccBanner{padding:13px 16px;background:linear-gradient(120deg,#ffffff18,#ffffff07);border:1px solid #ffe3e390;border-radius:14px;box-shadow:inset 0 1px #fff7;display:flex;justify-content:space-between;gap:10px;align-items:center}.ccBanner strong{font-size:clamp(14px,1.8vw,18px);display:block}.ccBanner small{color:#fadee1;display:block;margin:4px 0 0;font-size:12px}.ccBadge{white-space:nowrap;font-size:11px;padding:5px 8px;border:1px solid #f6cad05f;background:#fff2;border-radius:7px;color:#fff4f4}
+#controlCenter .ccGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.ccCard{position:relative;padding:15px;border:1px solid #f4d0d499;border-radius:15px;background:linear-gradient(135deg,#7e30398c,#42191eaa);box-shadow:inset 0 1px #fff7,0 7px 18px #18050744;min-width:0}
+#controlCenter .ccCard:before{content:"";position:absolute;right:8px;top:8px;width:16px;height:16px;border-right:1px solid #fff3;border-top:1px solid #fff3;border-radius:0 5px 0 0;pointer-events:none}
+#controlCenter .ccCardHead{display:flex;align-items:center;gap:11px;margin-bottom:9px}.ccIcon{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#ffb6bd3b;border:1px solid #ffd5dd66;flex:none}.ccIcon svg{width:22px;height:22px}.ccCardHead h2{font-size:clamp(16px,2vw,20px);font-weight:650}.ccCardHead small{color:#e9c4ca;font-size:10px;letter-spacing:.08em;display:block;margin-top:3px}
+#controlCenter .ccRow{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid #fcbac63b;padding:10px 0 8px}.ccRow strong{display:block;font-size:clamp(12px,1.6vw,16px)}.ccRow small{display:block;font-size:11px;color:#eac6cb;margin-top:4px}.ccRow button{border:1px solid #f5b2be77;border-radius:9px;padding:5px 8px;min-height:30px;white-space:nowrap;font-size:11px;background:#cf657351;color:white}.ccRow button:disabled{opacity:.5}.ccDetails{grid-column:1/-1;white-space:pre-line;font-size:14px;line-height:1.7;padding:15px;border:1px solid #e7a9b16c;border-radius:13px;background:#4c2029b0}.ccDetails h2{font-size:19px;margin-bottom:10px}.ccBottom{color:#f3ccd1;font-size:11px;letter-spacing:.06em}
+@media(max-width:700px){#controlCenter{grid-template-columns:1fr;grid-template-rows:auto 1fr}.ccSide{padding:10px!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px!important;border-right:0!important;border-bottom:1px solid #f1b5bc55}.ccSide .ccBrand{grid-column:1/-1;margin:0 0 3px!important}.ccSide .ccBrand small{display:none}.ccSide button{font-size:10px!important;padding:5px!important;justify-content:center!important;min-height:34px!important;gap:4px!important}.ccSide button svg{width:14px!important;height:14px!important}.ccSide .ccProfile{display:none}.ccGrid{grid-template-columns:1fr!important}.ccTitle .ccTrace{display:none}.ccBody{padding:14px!important}}
+@media(max-height:560px) and (min-width:701px){.ccSide .ccBrand{margin-bottom:5px!important}.ccSide button{min-height:31px!important;padding:7px!important}.ccProfile{display:none!important}.ccBody{gap:10px!important;padding:14px!important}}
+
+/* Compact control center: don't touch the classic home layout or the red/white palette. */
+#controlCenter{grid-template-columns:clamp(147px,18vw,216px) minmax(0,1fr)}
+#controlCenter .ccSide{padding:14px 12px;gap:4px}
+#controlCenter .ccBrand{gap:9px;margin:4px 0 13px}
+#controlCenter .ccLogo{width:35px;height:35px;border-radius:10px}
+#controlCenter .ccLogo svg{width:22px;height:22px}
+#controlCenter .ccBrand strong{font-size:21px}
+#controlCenter .ccBrand small{font-size:10px}
+#controlCenter .ccSide button{font-size:12px;min-height:33px;padding:7px 9px;gap:7px}
+#controlCenter .ccSide button svg{width:16px;height:16px}
+#controlCenter .ccProfile img{width:42px;height:42px}
+#controlCenter .ccProfile{padding-top:9px}
+#controlCenter .ccBody{padding:14px 19px;gap:9px}
+#controlCenter .ccTop{font-size:10px;gap:6px}
+#controlCenter .ccTop button{min-height:29px;padding:0 9px;font-size:11px}
+#controlCenter .ccTitle h1{font-size:clamp(22px,2.8vw,30px)}
+#controlCenter .ccTitle p{font-size:12px;margin:4px 0 0}
+#controlCenter .ccTrace{height:45px;width:min(29%,248px)}
+#controlCenter .ccBanner{padding:8px 11px;border-radius:11px}
+#controlCenter .ccBanner strong{font-size:14px}
+#controlCenter .ccBanner small{font-size:10px;margin-top:2px}
+#controlCenter .ccBadge{font-size:10px;padding:3px 6px}
+#controlCenter .ccGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#controlCenter .ccCard{padding:9px 12px;border-radius:11px}
+#controlCenter .ccCardHead{gap:8px;margin-bottom:5px}
+#controlCenter .ccIcon{width:29px;height:29px;border-radius:8px}
+#controlCenter .ccIcon svg{width:17px;height:17px}
+#controlCenter .ccCardHead h2{font-size:15px;line-height:1.15}
+#controlCenter .ccCardHead small{font-size:8px;margin-top:2px}
+#controlCenter .ccRow{padding:5px 0 4px;gap:5px;min-height:36px}
+#controlCenter .ccRow strong{font-size:12px;line-height:1.2}
+#controlCenter .ccRow small{font-size:10px;margin-top:2px;line-height:1.2}
+#controlCenter .ccRow button{min-height:25px;padding:3px 6px;font-size:10px;border-radius:6px}
+#controlCenter .ccBottom{font-size:9px}
+#controlCenter .ccDetails{padding:9px 12px;font-size:12px;line-height:1.5}
+#controlCenter .ccDetails h2{font-size:15px;margin:0 0 5px}
+#controlCenter[data-view="all"] .ccCard .ccRow:nth-child(n+4){display:none}
+#controlCenter[data-view="all"] .ccCardHead{cursor:pointer}
+#controlCenter[data-view="all"] .ccCardHead h2:after{content:" ›";opacity:.75}
+@media (min-width:1050px) and (min-height:650px){
+ #controlCenter .ccBody{padding:18px 25px;gap:12px}
+ #controlCenter .ccGrid{gap:10px}
+ #controlCenter .ccCard{padding:11px 14px}
+ #controlCenter .ccRow{padding:7px 0 5px}
+}
+@media(max-width:760px){
+ #controlCenter{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+ #controlCenter .ccSide{display:flex!important;flex-direction:row!important;gap:4px!important;padding:7px 9px!important;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+ #controlCenter .ccSide .ccBrand{flex:none;margin:0 6px 0 0!important;gap:5px;height:32px}
+ #controlCenter .ccBrand strong{font-size:15px}
+ #controlCenter .ccLogo{width:29px;height:29px}
+ #controlCenter .ccLogo svg{width:17px;height:17px}
+ #controlCenter .ccSide button{flex:0 0 auto;width:auto!important;min-height:32px!important;font-size:10px!important;padding:5px 8px!important}
+ #controlCenter .ccSide .ccProfile{display:none}
+ #controlCenter .ccBody{padding:12px!important}
+ #controlCenter .ccGrid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #controlCenter .ccTitle h1{font-size:23px}
+}
+@media(max-width:450px){
+ #controlCenter .ccGrid{grid-template-columns:1fr!important}
+ #controlCenter .ccTop span{font-size:9px;max-width:60%}
+ #controlCenter .ccCardHead h2{font-size:14px}
+}
+@media(max-height:480px) and (min-width:761px){
+ #controlCenter .ccBody{padding:8px 12px!important;gap:6px}
+ #controlCenter .ccTitle p,#controlCenter[data-view="all"] .ccRow small{display:none}
+ #controlCenter .ccTitle h1{font-size:21px}
+ #controlCenter .ccTrace{height:31px}
+ #controlCenter .ccBanner{padding:6px 10px}
+ #controlCenter .ccCard{padding:7px 9px}
+ #controlCenter .ccRow{min-height:26px;padding:3px 0}
+}
 </style>
 <button hidden id="resetview">Önizlemeyi kapat</button><div id="viewport"><div id="desk">Yüzen pencere denemesi</div>
 <div id="app">
-<header><b><i data-i="mark"></i>ANITA</b><small>LAB 0.4.21</small><nav>
+<header><b><i data-i="mark"></i>ANITA</b><small>LAB 0.4.24</small><nav>
 <button id="expand" aria-label="Portreyi büyüt" data-i="full"></button><button id="gallery" aria-label="Konseptler" data-i="gallery"></button><button id="settings" aria-label="Ayarlar" data-i="settings"></button><button id="float" aria-label="Yüzen panel" data-i="float"></button><button hidden id="min" aria-label="Simgeye küçült" data-i="min"></button>
 </nav></header>
-<main><section id="hero"><div id="field"><div id="art"><img id="portrait" src="concept.png" alt="Tül" draggable="false"><canvas id="bust" aria-label="Tül"></canvas><canvas id="light" aria-hidden="true"></canvas></div></div>
+<main><section id="hero"><div id="field"><div id="art"><img id="portrait" src="tul-overlay.webp" alt="ANITA" draggable="false"><canvas id="bust" aria-label="Tül"></canvas><canvas id="light" aria-hidden="true"></canvas></div></div>
 <div id="state" aria-live="polite">Hazırım</div><small id="caption">Görsel prototip · Simülasyon</small>
 <div id="variants" aria-label="Tül hareketleri"><button id="wink">Göz kırp</button><button id="look">Sağ / sol</button><button id="happy">Gülümse</button><button id="sad">Üzül</button><button id="talk">Konuşma</button></div></section>
 <article><div class="bar"><h2>Sohbet</h2><button id="demo"><i data-i="play"></i>Akışı izle</button></div>
@@ -59,5 +163,39 @@ form{background:#03091399;border:1px solid #aacdff44;border-radius:29px;padding:
 </main></div>
 <button hidden id="bubble" data-i="mark" aria-label="Paneli aç"></button>
 </div><dialog><div class="bar"><h2></h2><button id="close" aria-label="Kapat" data-i="close"></button></div><div id="details"></div></dialog>
+
+<section id="controlCenter" hidden aria-label="Red & White Glass kontrol merkezi">
+ <div class="ccSide">
+  <div class="ccBrand"><div class="ccLogo" data-i="mark"></div><div><strong>ANITA</strong><small>By WHİTE AI</small></div></div>
+  <button data-tab="all" class="active"><i data-i="settings"></i>Genel</button>
+  <button data-tab="voice"><i data-i="audio"></i>Ses ve uyandırma</button>
+  <button data-tab="ai"><i data-i="mic"></i>Yapay zekâ</button>
+  <button data-tab="tablet"><i data-i="float"></i>Tablet kontrolü</button>
+  <button data-tab="routines"><i data-i="play"></i>Kestirmeler</button>
+  <button data-tab="privacy"><i data-i="settings"></i>Gizlilik ve izinler</button>
+  <button data-tab="about"><i data-i="mark"></i>Hakkında</button>
+  <div class="ccProfile"><img src="tul-overlay.webp" alt="ANITA"><div><b>ANITA</b><small>Kişisel asistan</small></div></div>
+ </div>
+ <div class="ccBody">
+  <div class="ccTop"><span>ANITA | Advanced Neural Intelligence &amp; Task Assistant</span><button id="ccClose" type="button">Ana ekrana dön ×</button></div>
+  <div class="ccTitle"><div><h1>Kontrol merkezi</h1><p>Asistanını, sesini ve tabletini tek yerden yönet.</p></div><svg class="ccTrace" viewBox="0 0 320 95" aria-hidden="true"><path d="M4 15h92l25 25h100l30 25h65M40 33h57l26 25h70l29 24h60M15 51h82l25 25h62l18 16h54" stroke="currentColor" fill="none" stroke-width="1"/><circle cx="4" cy="15" r="3"/><circle cx="40" cy="33" r="3"/><circle cx="15" cy="51" r="3"/><circle cx="316" cy="65" r="3"/><circle cx="282" cy="82" r="3"/></svg></div>
+  <div class="ccBanner"><div><strong>Yerel komutlar, güvenli kontrol</strong><small>Tablet yönetimi cihazında • Ayrı yapay zekâ sohbeti</small></div><span class="ccBadge">Yerel motor</span></div>
+  <div class="ccGrid" id="ccGrid">
+   <div class="ccCard" data-card="voice"><div class="ccCardHead"><div class="ccIcon" data-i="audio"></div><div><h2>Ses ve uyandırma</h2><small>CİHAZ İÇİ</small></div></div><div class="ccRow"><div><strong>Yüzen ANITA</strong><small id="ccFloatState">Durum bekleniyor</small></div><button data-action="floating">Yönet</button></div><div class="ccRow"><div><strong>Anita deyince dinle</strong><small>Yüzen ANITA açılırken seçilir</small></div><span class="ccBadge">Yerel</span></div></div>
+   <div class="ccCard" data-card="ai"><div class="ccCardHead"><div class="ccIcon" data-i="mic"></div><div><h2>Yapay zekâ motoru</h2><small>SOHBET</small></div></div><div class="ccRow"><div><strong>Gemini sohbet</strong><small id="ccGeminiState">Durum bekleniyor</small></div><button data-action="gemini">Ayarla</button></div><div class="ccRow"><div><strong>Gemini Live</strong><small>Karşılıklı sesli sohbet</small></div><span class="ccBadge">Planlanan</span></div><div class="ccRow"><div><strong>API anahtarı</strong><small>Cihazda şifreli saklama</small></div><span id="ccKey" class="ccBadge">Kontrol</span></div></div>
+   <div class="ccCard" data-card="tablet"><div class="ccCardHead"><div class="ccIcon" data-i="float"></div><div><h2>Tablet kontrolü</h2><small>TEMEL KONTROLLER</small></div></div><div class="ccRow"><div><strong>Sistem ve ekran komutları</strong><small id="ccScreenState">İzin kontrol ediliyor</small></div><button data-action="screen">İzinler</button></div><div class="ccRow"><div><strong>Sesli komut listesi</strong><small>Ses, parlaklık, uygulamalar</small></div><button data-action="commands">Göster</button></div><div class="ccRow"><div><strong>Uygulamalar</strong><small>Tabletteki yüklü uygulamalar</small></div><button data-action="apps">Liste</button></div></div>
+   <div class="ccCard" data-card="routines"><div class="ccCardHead"><div class="ccIcon" data-i="play"></div><div><h2>Kestirmeler</h2><small>YOL HARİTASI</small></div></div><div class="ccRow"><div><strong>Video modu</strong><small>YouTube · ses · parlaklık</small></div><span class="ccBadge">Planlanan</span></div><div class="ccRow"><div><strong>Kişisel rutinler</strong><small>Tek komut, birden fazla işlem</small></div><span class="ccBadge">Planlanan</span></div></div>
+   <div class="ccCard" data-card="privacy"><div class="ccCardHead"><div class="ccIcon" data-i="settings"></div><div><h2>Gizlilik ve izinler</h2><small>KONTROL SENDE</small></div></div><div class="ccRow"><div><strong>Mikrofon</strong><small id="ccMic">İzin kontrol ediliyor</small></div><button data-action="floating">Yönet</button></div><div class="ccRow"><div><strong>Parlaklık ve erişilebilirlik</strong><small id="ccBrightness">İzin kontrol ediliyor</small></div><button data-action="screen">Ayarla</button></div><div class="ccRow"><div><strong>Yerel uyandırma</strong><small>Ortam sesi kaydedilmez</small></div><span class="ccBadge">Cihaz içi</span></div></div>
+   <div class="ccCard" data-card="about"><div class="ccCardHead"><div class="ccIcon" data-i="mark"></div><div><h2>Sistem bilgisi</h2><small>WHİTE AI</small></div></div><div class="ccRow"><div><strong>ANITA sürümü</strong><small>Tablet teması test sürümü</small></div><span class="ccBadge">0.4.24</span></div><div class="ccRow"><div><strong>Görünüm</strong><small>Red &amp; White Glass</small></div><button data-action="classic">Klasik tema</button></div><div class="ccRow"><div><strong>Donanım</strong><small id="ccDevice">Android</small></div></div></div>
+   <div class="ccDetails" id="ccCommands" hidden><h2>Sesli komutlar</h2>Uygulamalar: “YouTube’u aç”, “Instagram’ı aç”, “YouTube’da Galatasaray maç özetini bul”.
+Tablet: “Ana ekrana dön”, “Geri git”, “Son uygulamaları göster”, “Bildirim panelini aç/kapat”, “Hızlı ayarları aç”, “Ekranı kilitle”.
+Ses: “Sesi artır”, “Sesi azalt”, “Sesi kapat”, “Sesi aç”, “Sesi yüzde 50 yap”.
+Ekran: “Parlaklığı yüzde 70 yap”, “Ekranı karart”, “Ekranı parlat”, “Otomatik parlaklığı aç”.
+Ekran görüntüsü: “Ekran resmi al”, “Ekranı paylaş”.
+Bilgi: “Şarjım yüzde kaç?”, “Wi-Fi ayarlarını aç”, “Bluetooth ayarlarını aç”, “Ne kadar boş depolama alanım var?”.</div>
+  </div>
+  <div class="ccBottom">ANITA By WHİTE AI • RED &amp; WHITE GLASS · TEST</div>
+ </div>
+</section>
 <input type="file" hidden id="sound" accept="audio/*"><input type="file" hidden id="file">
 <script>

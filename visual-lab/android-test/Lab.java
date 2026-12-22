@@ -39,6 +39,12 @@ public final class Lab extends Activity {
   @JavascriptInterface public void floating(){runOnUiThread(()->floatPressed());}
   @JavascriptInterface public void voice(){runOnUiThread(()->voicePressed());}
   @JavascriptInterface public void status(){runOnUiThread(()->showGeminiStatus());}
+  @JavascriptInterface public void setTheme(String theme){runOnUiThread(()->{
+   if(closed||!foreground||!("classic".equals(theme)||"redwhite".equals(theme)))return;
+   getSharedPreferences("anita_appearance",MODE_PRIVATE).edit().putString("theme",theme).apply();
+  });}
+  @JavascriptInterface public void controlStatus(){runOnUiThread(()->showControlStatus());}
+
  }
  private boolean floatSystem,floatWake;
  private void floatNotice(String message){android.widget.Toast.makeText(this,message,android.widget.Toast.LENGTH_LONG).show();}
@@ -179,6 +185,22 @@ public final class Lab extends Activity {
     }
    }).create());
  }
+ private void showControlStatus(){
+  if(closed||page==null)return;
+  try{
+   org.json.JSONObject state=new org.json.JSONObject();
+   state.put("theme",getSharedPreferences("anita_appearance",MODE_PRIVATE).getString("theme","classic"));
+   state.put("floating",AnitaFloat.active!=null);
+   state.put("gemini",geminiOn);
+   state.put("key",geminiKeys.hasKey());
+   state.put("model",geminiModel.label);
+   state.put("screen",AnitaScreen.active!=null);
+   state.put("mic",checkSelfPermission(MIC)==PackageManager.PERMISSION_GRANTED);
+   state.put("brightness",android.provider.Settings.System.canWrite(this));
+   state.put("device",android.os.Build.MODEL+" • Android");
+   page.evaluateJavascript("window.anitaControlStatus&&window.anitaControlStatus("+state.toString()+")",null);
+  }catch(org.json.JSONException ignored){}
+ }
  private void showGeminiStatus(){
   if(!closed&&page!=null)page.evaluateJavascript("window.anitaGeminiStatus&&window.anitaGeminiStatus("+geminiOn+","+geminiKeys.hasKey()+","+org.json.JSONObject.quote(geminiModel.label)+")",null);
  }
@@ -196,7 +218,7 @@ public final class Lab extends Activity {
  }
  private void showGeminiDialog(android.app.AlertDialog dialog){
   geminiDialog=dialog;
-  dialog.setOnDismissListener(d->{if(geminiDialog==dialog)geminiDialog=null;});
+  dialog.setOnDismissListener(d->{if(geminiDialog==dialog)geminiDialog=null;showControlStatus();});
   dialog.show();
  }
  private void openGeminiSettings(){
@@ -333,6 +355,7 @@ public final class Lab extends Activity {
     try{
      if(url.equals(HOME+"index.html"))return new WebResourceResponse("text/html","UTF-8",getAssets().open("index.html"));
      if(url.equals(HOME+"concept.png"))return new WebResourceResponse("image/png",null,getAssets().open("concept.png"));
+     if(url.equals(HOME+"tul-overlay.webp"))return new WebResourceResponse("image/webp",null,getAssets().open("tul-overlay.webp"));
     }catch(IOException ignored){}
     return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
    }
@@ -389,10 +412,10 @@ public final class Lab extends Activity {
  @Override public void onBackPressed(){
   if(voice.isListening()){voice.cancelListening();return;}
   if(voice.isSpeaking()){voice.stopSpeech();return;}
-  page.evaluateJavascript("(function(){if(typeof stop!=='function'||typeof panel==='undefined')return false;if(dlg.open)dlg.close();else if(mode)stop();else if(!document.getElementById('resetview').hidden)document.getElementById('resetview').click();else if(panel.classList.contains('focus'))document.getElementById('expand').click();else if(mini)restore();else if(panel.classList.contains('float'))document.getElementById('float').click();else return false;return true})()",value->{if(!"true".equals(value))finish();});
+  page.evaluateJavascript("(function(){if(typeof stop!=='function'||typeof panel==='undefined')return false;if(typeof closeControlCenter==='function'&&closeControlCenter())return true;if(dlg.open)dlg.close();else if(mode)stop();else if(!document.getElementById('resetview').hidden)document.getElementById('resetview').click();else if(panel.classList.contains('focus'))document.getElementById('expand').click();else if(mini)restore();else if(panel.classList.contains('float'))document.getElementById('float').click();else return false;return true})()",value->{if(!"true".equals(value))finish();});
  }
  @Override protected void onStop(){foreground=false;AnitaFloat.inLab(false);voice.cancelListening();voice.stopSpeech();page.evaluateJavascript("if(typeof mode!=='undefined')stop()",null);page.onPause();super.onStop();}
- @Override protected void onStart(){super.onStart();foreground=true;AnitaFloat.inLab(true);page.onResume();}
+ @Override protected void onStart(){super.onStart();foreground=true;AnitaFloat.inLab(true);page.onResume();showControlStatus();}
  @Override protected void onDestroy(){
   closed=true;voice.close();geminiWorker.shutdownNow();
   if(geminiDialog!=null)geminiDialog.dismiss();

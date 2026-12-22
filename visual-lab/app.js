@@ -7,6 +7,7 @@ let n=0,s=0,a=0,low=matchMedia('(prefers-reduced-motion:reduce)').matches,mini=f
 const caption=$('#caption'),panel=$('#app'),bubble=$('#bubble'),dlg=$('dialog'),details=$('#details')
 function state(i,txt='Simülasyon'){
  s=i;$('#state').textContent=names[i];caption.textContent=txt+' · '+renderer
+ $('#portrait').style.visibility=renderer==='Tül 3B'?'hidden':'visible'
 }
 function stop(){
  serial++;clearTimeout(timer);mode='';meter=null
@@ -42,7 +43,7 @@ function sentiment(msg){
  return 0
 }
 function readyTul(){
- try{startTul()}catch(err){console.warn(err);renderer='Sabit portre';state(s)}
+ try{startTul(true)}catch(err){console.warn(err);renderer='Sabit portre';state(s)}
 }
 if($('#portrait').complete)readyTul()
 else $('#portrait').addEventListener('load',readyTul,{once:true})
@@ -71,7 +72,9 @@ function show(title,txt){
 function option(txt,cb){let el=document.createElement('button');el.textContent=txt;el.onclick=cb;details.append(el)}
 on('close',()=>dlg.close())
 on('settings',()=>{
+ if(document.body.dataset.theme==='redwhite'){openControlCenter();return}
  show('Ayarlar','Gemini metin modu isteğe bağlıdır. Cihaz görevleri ve kalıcı notlar bağlı değil. Bakış için parmağını portrede gezdir. Gemini açıksa Konuş düğmesi Türkçe bas-konuş içindir. Kapalıysa Mikrofon dene yalnızca ses şiddetini ölçer. Ses dene yerel kaydın şiddetini ışığa ve çeneye aktarır. Ses kaydedilmez ve gönderilmez.')
+ option('Red & White Glass · Yeni kontrol merkezi',()=>{dlg.close();selectControlTheme('redwhite');openControlCenter()})
  option('Görevler',()=>show('Geçici görevler',tasks.join(' • ')||'“Görev ekle markete git” yazabilirsin. Bildirim kurulmaz.'))
  option('Hafıza',()=>show('Geçici hafıza',memory.join(' • ')||'“Not al mavi klasör” yazabilirsin. Sekme kapandığında silinir.'))
  option(low?'Hareketi artır':'Hareketi azalt',()=>{low=!low;dlg.close()})
@@ -218,3 +221,46 @@ if(window.AnitaNative&&typeof window.AnitaNative.floating==="function"){const fl
 if(window.AnitaNative&&typeof window.AnitaNative.apps==="function"){const apps=$("#apps");apps.hidden=false;apps.onclick=()=>window.AnitaNative.apps()}
 
 if(window.AnitaNative&&typeof window.AnitaNative.screenSettings==="function"){const screen=$("#screenSettings");screen.hidden=false;screen.onclick=()=>window.AnitaNative.screenSettings()}
+
+const ccRoot=$('#controlCenter');
+function selectControlTheme(theme){
+ if(theme!=='redwhite'&&theme!=='classic')return;
+ document.body.dataset.theme=theme;
+ if(geminiBridge&&typeof geminiBridge.setTheme==='function')geminiBridge.setTheme(theme);
+}
+window.anitaControlStatus=(data)=>{
+ if(!data||typeof data!=='object')return;
+ if(data.theme==='redwhite'||data.theme==='classic')document.body.dataset.theme=data.theme;
+ const val=(id,text)=>{const el=$(id);if(el)el.textContent=text};
+ val('#ccFloatState',data.floating?'Yüzen ANITA açık (uygulamada gizli)':'Yüzen ANITA kapalı');
+ val('#ccGeminiState',data.gemini?(data.model||'Gemini')+' · açık':'Gemini kapalı');
+ val('#ccKey',data.key?'Kayıtlı':'Eklenmedi');
+ val('#ccScreenState',data.screen?'Erişilebilirlik izni açık':'İzin gerekli');
+ val('#ccMic',data.mic?'İzin açık':'İzin gerekli');
+ val('#ccBrightness',data.brightness?'Parlaklık izni açık':'Parlaklık izni gerekli');
+ val('#ccDevice',data.device||'Android');
+};
+function refreshControlStatus(){if(geminiBridge&&typeof geminiBridge.controlStatus==='function')geminiBridge.controlStatus();}
+function ccTab(key){
+ ccRoot.dataset.view=key;
+ ccRoot.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===key));
+ ccRoot.querySelectorAll('[data-card]').forEach(c=>c.hidden=key!=='all'&&c.dataset.card!==key);
+ $('#ccCommands').hidden=key!=='tablet';
+}
+function openControlCenter(){if(dlg.open)dlg.close();if(mode)stop();ccRoot.hidden=false;ccTab('all');refreshControlStatus();}
+window.closeControlCenter=()=>{if(ccRoot.hidden)return false;ccRoot.hidden=true;return true;}
+$('#ccClose').onclick=window.closeControlCenter;
+ccRoot.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>ccTab(b.dataset.tab));
+ccRoot.querySelectorAll('.ccCardHead').forEach(h=>h.onclick=()=>ccTab(h.closest('[data-card]').dataset.card));
+ccRoot.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>{
+ const k=b.dataset.action;
+ if(k==='classic'){selectControlTheme('classic');window.closeControlCenter();$('#settings').click();return;}
+ if(k==='commands'){ccTab('tablet');$('#ccCommands').scrollIntoView({block:'nearest'});return;}
+ if(!geminiBridge)return;
+ if(k==='gemini')geminiBridge.configure();
+ else if(k==='floating')geminiBridge.floating();
+ else if(k==='screen')geminiBridge.screenSettings();
+ else if(k==='apps')geminiBridge.apps();
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshControlStatus();});
+refreshControlStatus();

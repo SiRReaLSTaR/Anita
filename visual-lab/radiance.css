@@ -1,7 +1,7 @@
 #app{background:radial-gradient(ellipse at 33% 32%,#0c2038 0%,#040b16 54%,#050812)}
 #field{display:grid;place-items:center;container-type:size;isolation:isolate;touch-action:manipulation;overflow:hidden}
 #art{position:absolute;width:min(99cqw,99cqh);aspect-ratio:1;left:50%;top:50%;transform:translate(-50%,-50%);overflow:hidden;-webkit-mask-image:linear-gradient(transparent 0%,black 1%,black 88%,transparent 100%),linear-gradient(90deg,transparent,black 12%,black 88%,transparent);-webkit-mask-composite:source-in;mask-composite:intersect}
-#portrait{position:absolute;width:200%;height:200%;max-width:none;pointer-events:none;user-select:none}
+#portrait{position:absolute;width:100%;height:100%;object-fit:contain;max-width:none;pointer-events:none;user-select:none}
 #light{filter:none;mask-image:none;pointer-events:none}
 #state{font-weight:400;letter-spacing:.035em;font-size:clamp(19px,2vw,28px)}
 #caption{margin-bottom:9px}

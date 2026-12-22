@@ -12,4 +12,5 @@ Path('float.html').write_text(floating)
 
 if __name__ == '__main__' and '--standalone' in __import__('sys').argv:
     uri='data:image/png;base64,'+base64.b64encode(Path('concept.png').read_bytes()).decode()
-    Path('ANITA-Live.html').write_text(html.replace('concept.png',uri))
+    overlay='data:image/webp;base64,'+base64.b64encode(Path('tul-overlay.webp').read_bytes()).decode()
+    Path('ANITA-Live.html').write_text(html.replace('concept.png',uri).replace('tul-overlay.webp',overlay))
