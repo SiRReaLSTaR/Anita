@@ -1,0 +1,27 @@
+name: ANITA release certificate check
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify stored signing certificate
+        shell: bash
+        env:
+          ANITA_KS: ${{ secrets.ANITA_RELEASE_KEYSTORE_B64 }}
+          ANITA_PW: ${{ secrets.ANITA_RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          test -n "$ANITA_KS" && test -n "$ANITA_PW"
+          printf '%s' "$ANITA_KS" | base64 --decode > "$tmp/release.p12"
+          printf '%s\n' "$ANITA_PW" > "$tmp/password"
+          unset ANITA_KS ANITA_PW
+          actual="$(keytool -exportcert -alias anita-lab -storetype PKCS12 -keystore "$tmp/release.p12" -storepass:file "$tmp/password" | sha256sum | cut -d ' ' -f1)"
+          test "$actual" = "17a1d3aab745788bd51c8529cad25d328d663187b40a865d1547849e6babe2db"
+          echo "ANITA release certificate verified."
