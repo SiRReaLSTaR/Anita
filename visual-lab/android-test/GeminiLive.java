@@ -39,7 +39,9 @@ final class GeminiLive implements AutoCloseable {
  private static final int MAX_MS=30*60*1000, FRAME=640;
  interface Listener {void state(String state,String detail);void ended(String message);default void ended(String message,boolean retryable){ended(message);}default void userTurn(String text){} default void researchSources(String detail){} }
  private final boolean floating,research;
- private final String model;
+ private final String model,resumeHandle;
+ private volatile String latestResumeHandle;
+ String resumeHandle(){return latestResumeHandle;}
  private final long limitMs;
  private volatile boolean explicitlyStopped;
  private boolean deferredSearch(){return research&&MODEL.equals(model);}
@@ -75,7 +77,8 @@ final class GeminiLive implements AutoCloseable {
  GeminiLive(Listener l){this(l,false);}
  GeminiLive(Listener l,boolean floating){this(l,floating,false);}
  GeminiLive(Listener l,boolean floating,boolean research){this(l,floating,research,MODEL,MAX_MS);}
- GeminiLive(Listener l,boolean floating,boolean research,String model,long limitMs){listener=l;this.floating=floating;this.research=research;this.model=savedModel(model);this.limitMs=Math.max(1000,Math.min(MAX_MS,limitMs));}
+ GeminiLive(Listener l,boolean floating,boolean research,String model,long limitMs){this(l,floating,research,model,limitMs,null);}
+ GeminiLive(Listener l,boolean floating,boolean research,String model,long limitMs,String resumeHandle){listener=l;this.floating=floating;this.research=research;this.model=savedModel(model);this.limitMs=Math.max(1000,Math.min(MAX_MS,limitMs));this.resumeHandle=resumeHandle;}
  static JSONObject setup() throws JSONException {return setup(false);}
  static JSONObject setup(boolean floating) throws JSONException {return setup(floating,false);}
  static JSONObject setup(boolean floating,boolean research) throws JSONException {return setup(floating,research,MODEL);}
@@ -96,13 +99,18 @@ final class GeminiLive implements AutoCloseable {
   return new JSONObject().put("realtimeInput",new JSONObject().put("audio",new JSONObject()
       .put("mimeType","audio/pcm;rate=16000").put("data",Base64.encodeToString(frame,0,size,Base64.NO_WRAP))));
  }
+ private JSONObject sessionSetup() throws JSONException {
+  JSONObject start=setup(floating,research&&!deferredSearch(),model);
+  if(floating){JSONObject resumption=new JSONObject();if(resumeHandle!=null&&!resumeHandle.isEmpty())resumption.put("handle",resumeHandle);start.getJSONObject("setup").put("sessionResumption",resumption);}
+  return start;
+ }
  void start(String key){
   if(closed.get())return;
   state("starting",modelLabel(model)+" bağlanıyor…");
   // Personal BYOK. No key embedded in APK, no query-string key, no third-party proxy.
   Request request=new Request.Builder().url(ENDPOINT).header("x-goog-api-key",key).build();
   socket=client.newWebSocket(request,new WebSocketListener(){
-   @Override public void onOpen(WebSocket ws,Response response){try{if(closed.get()||!ws.send(setup(floating,research&&!deferredSearch(),model).toString()))end("Gemini Live başlatılamadı.");}catch(Exception ex){end("Gemini Live başlatılamadı.");}}
+   @Override public void onOpen(WebSocket ws,Response response){try{if(closed.get()||!ws.send(sessionSetup().toString()))end("Gemini Live başlatılamadı.");}catch(Exception ex){end("Gemini Live başlatılamadı.");}}
    @Override public void onMessage(WebSocket ws,String message){receive(message);}
    @Override public void onMessage(WebSocket ws,ByteString message){receive(message.utf8());}
    @Override public void onClosing(WebSocket ws,int code,String reason){end(closedDetail(code,reason),retryCode(code));}
@@ -117,6 +125,8 @@ final class GeminiLive implements AutoCloseable {
   try{
    JSONObject json=new JSONObject(message);
    if(json.has("error")){JSONObject err=json.optJSONObject("error");int code=err==null?0:err.optInt("code",0);String detail=err==null?"":err.optString("status","")+" "+err.optString("message","");end(closedDetail(code,detail),retryCode(code));return;}
+   JSONObject resume=json.optJSONObject("sessionResumptionUpdate");
+   if(resume!=null&&floating){String handle=resume.optString("newHandle","");latestResumeHandle=resume.optBoolean("resumable")&&!handle.isEmpty()&&handle.length()<16000?handle:null;}
    if(json.has("setupComplete")){
     if(ready.compareAndSet(false,true))main.post(()->{if(!closed.get()){if(deferredSearch()&&!enableSearchAfterSetup())return;startAudio();}});
     return;

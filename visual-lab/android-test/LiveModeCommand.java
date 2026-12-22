@@ -13,6 +13,7 @@ final class LiveModeCommand {
         String s=normalized(raw).replaceFirst("^(?:hey )?anita +","");
         return s.matches("(?:(?:gemini|geminay|cemini|ceminay|cemina|gemina) )?(?:live|layv|layf)(?: ?i| ?yi)? (?:ac|baslat)|(?:canli|dogal) (?:sesli )?(?:sohbet|sohbeti|sohbet modunu|modu) (?:ac|baslat)|(?:canli|dogal) (?:sesli )?(?:sohbete|sohbet moduna|moda) (?:gec|basla)|canli (?:mod|sohbet)");
     }
+    static boolean pause(String raw){String s=normalized(raw).replaceFirst("^(?:hey )?anita +","");return raw!=null&&!raw.trim().endsWith("?")&&s.matches("(?:dur|duraklat|canli sohbeti duraklat|dinlemeyi durdur)");}
     static final class Input {
         private String text="",last="";
         private boolean overflow;
@@ -47,6 +48,8 @@ final class LiveModeCommand {
         // Only genuine user transcription enters here. Sensitive screen actions still require explicit addressing.
         String user=raw.trim().replaceFirst("(?iu)^(?:hey +)?anita[\\s,.:!]+","").replaceFirst("(?iu)^komut[ ,:]+","");
         if(punctuationQuestion){
+            SystemCommand info=SystemCommand.parse(user);
+            if(info!=null&&(info.kind==SystemCommand.Kind.BATTERY||info.kind==SystemCommand.Kind.STORAGE))return user;
             // ASR sometimes supplies question punctuation to a plainly imperative app launch.
             // No screen, system, stop, or indirect conversational question is authorized here.
             String bare=user.replaceFirst("[?]+$","").trim();

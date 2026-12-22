@@ -41,8 +41,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     }
     private static final int ID=47;
     private final Handler main=new Handler(Looper.getMainLooper());
-    private final java.util.concurrent.ExecutorService worker=java.util.concurrent.Executors.newSingleThreadExecutor();
-    private final org.json.JSONArray history=new org.json.JSONArray();
+    
     private WindowManager window;
     private WindowManager.LayoutParams lp;
     private FrameLayout avatar;
@@ -60,7 +59,9 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     private Notification.Builder notificationBuilder;
     private GeminiKeyStore keys;
     private GeminiLive live;
-    private boolean liveAllowed,liveStarting,liveResearch,liveFallback;
+    private boolean liveAllowed,liveStarting,liveResearch,liveFallback,livePaused,resumePending;
+    private String resumeHandle;
+    private boolean localFeedbackSpeech;
     private String liveModel=GeminiLive.MODEL,attemptModel=GeminiLive.MODEL;
     private boolean attemptFallback;
     private long liveDeadline;
@@ -68,7 +69,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     private long liveAddressUntil;
     private int liveGeneration;
 
-    private GeminiChat.Model model;
+    
     private boolean allowSystem,systemOnly,geminiOn,busy,registered,closed;
     private int generation,side,startX,startY,slop;
     private float downX,downY;
@@ -115,11 +116,11 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                 stopSelf();return START_NOT_STICKY;
             }
             allowSystem=intent.getBooleanExtra("system",false);
-            geminiOn=intent.getBooleanExtra("gemini",false);
+            
             liveAllowed=intent.getBooleanExtra("live",false);
             liveResearch=liveAllowed&&intent.getBooleanExtra("research",false);
             liveModel=GeminiLive.savedModel(intent.getStringExtra("liveModel"));liveFallback=liveAllowed&&intent.getBooleanExtra("liveFallback",false)&&GeminiLive.MODEL.equals(liveModel);
-            model=GeminiChat.Model.saved(intent.getStringExtra("model"));
+            
             keys=new GeminiKeyStore(this);
             voice=new AnitaVoice(this,this);
             if(wakeOn)configureWake();
@@ -307,7 +308,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         handoff=new WakeHandoff(new WakeHandoff.Host(){
             public void startWake(int id){wake.arm(id);}
             public void stopWake(int id){wake.disarm(id);}
-            public void startCommand(boolean auto){startCommandRecognition(auto);}
+            public void startCommand(boolean auto){if(liveAllowed){handoff.commandFinished();beginLive();}else startCommandRecognition(auto);}
             public void stopCommand(){voice.cancelListening();}
             public void schedule(long ms,Runnable r){main.postDelayed(r,ms);}
             public void wakeUnavailable(){
@@ -361,14 +362,15 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         }
         avatar.setContentDescription("ANITA · "+label);
     }
-    private void idle(){motion="idle";avatarEvent("voice",motion);stateUi("Dokun ve konuş. Taşımak için sürükle, kapatmak için basılı tut.",0xffa6d7fa);}
+    private void idle(){motion="idle";avatarEvent("voice",motion);if(livePaused)stateUi("Canlı sohbet duraklatıldı · devam etmek için Anita de veya dokun",0xffb0b8c5);else stateUi(liveAllowed?"Canlı sohbet için Anita de veya dokun":"Dokun ve yerel komut ver",0xffa6d7fa);}
     private void toast(String s){
         if(!closed)Toast.makeText(this,s,Toast.LENGTH_SHORT).show();
     }
     private void tap(){
         if(closed||labVisible||captureHidden||avatar==null||!avatar.isAttachedToWindow()||
             !Settings.canDrawOverlays(this))return;
-        if(live!=null||liveStarting){stopLive();return;}
+        if(live!=null){if(livePaused){resumePending=true;toast("Canlı sohbet yeniden bağlanacak.");}else pauseLive();return;}
+        if(liveStarting){stopLive();return;}
         if(AnitaScreen.active!=null&&AnitaScreen.active.running()){AnitaScreen.active.cancel();return;}
         if(voice.isListening()){voice.cancelListening();return;}
         if(voice.isSpeaking()){voice.stopSpeech();return;}
@@ -376,7 +378,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){stopSelf();return;}
         // A received tap proves that the surface is visible, even if the window callback lagged.
         if(handoff!=null){handoff.tapFromSurface();return;}
-        startCommandRecognition(false);
+        if(liveAllowed)beginLive();else startCommandRecognition(false);
     }
     private void startCommandRecognition(boolean auto){
         KeyguardManager keyguard=getSystemService(KeyguardManager.class);
@@ -395,11 +397,11 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
             case "listening":stateUi("Dinliyorum",0xff65f6ba);break;
             case "processing":stateUi("İşliyorum",0xffffcf89);break;
             case "speaking":stateUi("Konuşuyorum",0xffcbb5ff);break;
-            case "idle":if(handoff!=null)handoff.commandFinished();if(!busy&&live==null&&!liveStarting)idle();break;
+            case "idle":finishLocalFeedback();if(handoff!=null)handoff.commandFinished();if(!busy&&live==null&&!liveStarting)idle();break;
         }
         refreshWake();
     }
-    @Override public void problem(String s){if(!busy)idle();refreshWake();toast(s);}
+    @Override public void problem(String s){finishLocalFeedback();if(!busy)idle();refreshWake();toast(s);}
     @Override public void systemFallback(){
         if(allowSystem&&!systemOnly&&SpeechRecognizer.isRecognitionAvailable(this)){
             systemOnly=true;
@@ -461,32 +463,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         String reaction=LocalReaction.reply(value);
         if(reaction!=null){voice.speak(reaction);return;}
         if(SystemCommand.looksLikeLocal(value)){problem("Komutu tam anlayamadım. Örneğin ekran parlaklığını yüzde yirmi yap diyebilirsin.");return;}
-        if(!geminiOn){problem("Uygulama açabilirim. Sohbet için ANITA’da Gemini’yi aç.");return;}
-        motion="processing";avatarEvent("voice",motion);
-        busy=true;refreshWake();stateUi("Yanıt hazırlanıyor",0xffffcf89);
-        final int ticket=++generation;
-        final String snapshot=history.toString();
-        worker.execute(()->{
-            GeminiChat.Reply result=null;String error=null;
-            try{
-                String key=keys.read();
-                if(key==null)throw new GeminiChat.ChatException("Gemini anahtarını ANITA’da kaydet.");
-                result=GeminiChat.send(model,key,new org.json.JSONArray(snapshot),value);
-            }catch(GeminiChat.ChatException e){error=e.getMessage();}
-            catch(Exception e){error="Yanıt alınamadı. Bağlantıyı kontrol et ve yeniden konuş.";}
-            final GeminiChat.Reply reply=result;final String issue=error;
-            main.post(()->{
-                if(closed||ticket!=generation||labVisible)return;
-                busy=false;
-                if(issue!=null){problem(issue);return;}
-                try{
-                    history.put(GeminiChat.turn("user",value));history.put(reply.modelTurn);
-                    while(history.length()>GeminiChat.HISTORY){history.remove(0);history.remove(0);}
-                }catch(org.json.JSONException e){while(history.length()>0)history.remove(history.length()-1);}
-                stateUi("Yanıt seslendiriliyor",0xffcbb5ff);
-                voice.speak(reply.text);
-            });
-        });
+        problem(liveAllowed?"Sohbet için avatara dokun veya Anita de.":"Yerel komut modu. Sohbet için Yüzen Gemini Live’ı aç.");
     }
     private boolean liveSurfaceVisible(){
         KeyguardManager lock=getSystemService(KeyguardManager.class);
@@ -498,17 +475,20 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     private void liveNotification(boolean active){
         if(notificationBuilder==null)return;
         try{getSystemService(NotificationManager.class).notify(ID,notificationBuilder.setContentText(active?
-          "Gemini Live · Mikrofon sesi Google'a gidiyor; durdurmak için avatara dokun.":
-          wakeOn?"Anita adı cihazda algılanıyor; kapatmak için basılı tut.":"Mikrofon yalnızca avatara dokununca açılır.").build());}catch(RuntimeException ignored){}
+          "Gemini Live · Ses Google’a gidiyor; duraklatmak için dur de veya dokun.":
+          livePaused?(wakeOn?"Canlı sohbet duraklatıldı · yalnızca yerel Anita uyandırması açık.":"Canlı sohbet duraklatıldı · mikrofon kapalı."):wakeOn?"Anita adı cihazda algılanıyor; kapatmak için basılı tut.":"Mikrofon yalnızca avatara dokununca açılır.").build());}catch(RuntimeException ignored){}
     }
     private void beginLive(){
         if(!liveAllowed){problem("ANITA’da Yüzen ANITA’yı yeniden açarken Yüzen Gemini Live seçeneğini işaretle.");return;}
         if(!liveSurfaceVisible()||busy||screenBusy||live!=null||liveStarting)return;
-        attemptModel=liveModel;attemptFallback=liveFallback;liveDeadline=android.os.SystemClock.elapsedRealtime()+30*60*1000;
+        boolean resume=livePaused&&android.os.SystemClock.elapsedRealtime()+20000<liveDeadline;
+        if(!resume){resumeHandle=null;attemptModel=liveModel;attemptFallback=liveFallback;liveDeadline=android.os.SystemClock.elapsedRealtime()+30*60*1000;}
+        if(livePaused&&resumeHandle==null)toast("Önceki bağlam kullanılamıyor; yeni sohbet açılıyor.");
+        livePaused=false;resumePending=false;
         liveStarting=true;commandAfterLive=null;liveAddressUntil=0;int token=++liveGeneration;
         voice.cancelListening();voice.stopSpeech();refreshWake();
         stateUi("Gemini Live hazırlanıyor",0xffe8b971);
-        toast("Canlı sohbet bağlanıyor. Yeşil ışığı bekle.");
+        toast(resumeHandle!=null?"Canlı sohbet devam ediyor. Yeşil ışığı bekle.":"Canlı sohbet bağlanıyor. Yeşil ışığı bekle.");
         main.postDelayed(()->startAfterMicReleased(token,0),800);
     }
     private void startAfterMicReleased(int token,int attempt){
@@ -521,9 +501,11 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         try{
             String key=keys.read();
             if(key==null){stopLive();problem("Gemini anahtarını ANITA’da kaydet.");return;}
+            final String thisHandle=resumeHandle;
             live=new GeminiLive(new GeminiLive.Listener(){
                 private boolean readyAnnounced;
                 @Override public void state(String phase,String detail){
+                    if(livePaused)return;
                     if(closed||!liveSurfaceVisible()){stopLive();return;}
                     if(!readyAnnounced&&"listening".equals(phase)){readyAnnounced=true;toast("Canlı sohbet hazır · uygulama adını ve aç komutunu söyle.");}
                     motion=phase;avatarEvent("voice",phase);
@@ -531,7 +513,8 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                 }
                 @Override public void researchSources(String detail){if(!closed&&live!=null&&liveSurfaceVisible())toast(detail);}
                 @Override public void userTurn(String text){
-                    if(closed||live==null||!liveSurfaceVisible())return;
+                    if(closed||live==null||livePaused||!liveSurfaceVisible())return;
+                    if(LiveModeCommand.pause(text)){pauseLive();return;}
                     if(screenBusy||captureHidden)return;
                     String normalized=LiveModeCommand.normalized(text);
                     long now=android.os.SystemClock.elapsedRealtime();
@@ -550,18 +533,20 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                 }
                 @Override public void ended(String message){ended(message,false);}
                 @Override public void ended(String message,boolean retryable){
-                    live=null;liveStarting=false;
+                    GeminiLive endedSession=live;live=null;liveStarting=false;
                     String cmd=commandAfterLive;commandAfterLive=null;
                     if(closed)return;
+                    if(livePaused&&token==liveGeneration){if(endedSession!=null&&endedSession.resumeHandle()!=null)resumeHandle=endedSession.resumeHandle();liveNotification(false);idle();refreshWake();if(resumePending&&liveSurfaceVisible()){resumePending=false;beginLive();}return;}
                     liveNotification(false);
                     if(!liveSurfaceVisible())return;
-                    if(retryable&&attemptFallback&&token==liveGeneration&&cmd==null&&android.os.SystemClock.elapsedRealtime()+20000<liveDeadline&&!screenBusy){attemptFallback=false;attemptModel=GeminiLive.FALLBACK;liveStarting=true;refreshWake();stateUi("3.8 Live bağlanıyor",0xffe8b971);toast("4 Live bağlantısı kesildi. 3.8 Live ile yeni oturum açılıyor.");main.postDelayed(()->startAfterMicReleased(token,0),800);return;}
+                    if(thisHandle!=null&&!readyAnnounced&&token==liveGeneration&&cmd==null&&!message.equals("Gemini Live kapandı.")&&android.os.SystemClock.elapsedRealtime()+20000<liveDeadline){resumeHandle=null;liveStarting=true;refreshWake();toast("Önceki sohbet geri yüklenemedi; yeni sohbet açılıyor.");main.postDelayed(()->startAfterMicReleased(token,0),800);return;}
+                    if(retryable&&attemptFallback&&token==liveGeneration&&cmd==null&&android.os.SystemClock.elapsedRealtime()+20000<liveDeadline&&!screenBusy){attemptFallback=false;attemptModel=GeminiLive.FALLBACK;resumeHandle=null;liveStarting=true;refreshWake();stateUi("3.8 Live bağlanıyor",0xffe8b971);toast("4 Live bağlantısı kesildi. 3.8 Live ile yeni oturum açılıyor.");main.postDelayed(()->startAfterMicReleased(token,0),800);return;}
                     idle();
                     if(cmd!=null&&!cmd.isEmpty()){transcript(cmd);refreshWake();}
                     else{refreshWake();toast(cmd==null?message:"Yerel komut modu hazır. Anita diyerek komut verebilirsin.");}
                 }
-            },true,liveResearch,attemptModel,liveDeadline-android.os.SystemClock.elapsedRealtime());
-            liveStarting=false;liveNotification(true);refreshWake();toast(GeminiLive.modelLabel(attemptModel)+" bağlanıyor · Ses Google’a gönderiliyor. Durdurmak için avatara dokun veya Anita Live'ı kapat de.");
+            },true,liveResearch,attemptModel,liveDeadline-android.os.SystemClock.elapsedRealtime(),thisHandle);
+            liveStarting=false;liveNotification(true);refreshWake();toast(GeminiLive.modelLabel(attemptModel)+" bağlanıyor · Ses Google’a gönderiliyor. Duraklatmak için dur de veya avatara dokun.");
             live.start(key);
         }catch(Exception e){stopLive();problem("Gemini Live başlatılamadı.");}
     }
@@ -599,7 +584,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         if(system!=null){
             if(system.kind==SystemCommand.Kind.LOCK||system.kind==SystemCommand.Kind.BRIGHT_PERMISSION||system.kind==SystemCommand.Kind.INVALID_PERCENT)return;
             TabletSystem.Result result=TabletSystem.run(this,system);
-            if(result.text!=null)toast(result.text);
+            if(result.text!=null){toast(result.text);if(result.speak&&(system.kind==SystemCommand.Kind.BATTERY||system.kind==SystemCommand.Kind.STORAGE)){localFeedbackSpeech=true;session.pauseForLocalScreenshot(true);voice.speak(result.text);}}
             return;
         }
         VoiceCommand app=VoiceCommand.parse(cmd);
@@ -608,15 +593,21 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
             if(result!=null&&result.message!=null)toast(result.message);
         }
     }
+    private void finishLocalFeedback(){if(!localFeedbackSpeech)return;localFeedbackSpeech=false;if(live!=null&&!livePaused&&!screenBusy)live.pauseForLocalScreenshot(false);}
+    private void pauseLive(){
+        if(live==null||livePaused)return;
+        livePaused=true;resumePending=false;resumeHandle=live.resumeHandle();commandAfterLive=null;
+        live.close();if(localFeedbackSpeech){localFeedbackSpeech=false;voice.stopSpeech();}idle();liveNotification(false);toast("Canlı sohbet duraklatıldı. Devam etmek için Anita de veya avatara dokun.");
+    }
     private void stopLive(){
-        liveGeneration++;liveStarting=false;commandAfterLive=null;
+        liveGeneration++;liveStarting=false;livePaused=false;resumePending=false;resumeHandle=null;commandAfterLive=null;if(localFeedbackSpeech){localFeedbackSpeech=false;voice.stopSpeech();}
         if(live!=null)live.close();else{liveNotification(false);if(!closed)idle();refreshWake();}
     }
     @Override public void onDestroy(){
         closed=true;stopLive();generation++;if(handoff!=null)handoff.close();if(wake!=null)wake.close();main.removeCallbacksAndMessages(null);
         if(AnitaScreen.active!=null)AnitaScreen.active.cancel();
         if(voice!=null)voice.close();
-        worker.shutdownNow();
+        
         if(registered)unregisterReceiver(off);
         removeAnimated();
         if(avatar!=null){try{window.removeViewImmediate(avatar);}catch(RuntimeException ignored){}avatar=null;}
