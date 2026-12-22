@@ -60,7 +60,10 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     private Notification.Builder notificationBuilder;
     private GeminiKeyStore keys;
     private GeminiLive live;
-    private boolean liveAllowed,liveStarting,liveResearch;
+    private boolean liveAllowed,liveStarting,liveResearch,liveFallback;
+    private String liveModel=GeminiLive.MODEL,attemptModel=GeminiLive.MODEL;
+    private boolean attemptFallback;
+    private long liveDeadline;
     private String commandAfterLive;
     private long liveAddressUntil;
     private int liveGeneration;
@@ -86,8 +89,8 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     };
 
     @Override public IBinder onBind(Intent i){return null;}
-    static Intent enable(Context c,GeminiChat.Model model,boolean system,boolean gemini,boolean wake,boolean live,boolean research){
-        return new Intent(c,AnitaFloat.class).putExtra("model",model.id).putExtra("system",system).putExtra("gemini",gemini).putExtra("wake",wake).putExtra("live",live).putExtra("research",live&&research);
+    static Intent enable(Context c,GeminiChat.Model model,boolean system,boolean gemini,boolean wake,boolean live,boolean research,String liveModel,boolean fallback){
+        return new Intent(c,AnitaFloat.class).putExtra("model",model.id).putExtra("system",system).putExtra("gemini",gemini).putExtra("wake",wake).putExtra("live",live).putExtra("research",live&&research).putExtra("liveModel",GeminiLive.savedModel(liveModel)).putExtra("liveFallback",live&&fallback);
     }
     @Override public int onStartCommand(Intent intent,int flags,int id){
         if(intent==null||STOP.equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
@@ -115,6 +118,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
             geminiOn=intent.getBooleanExtra("gemini",false);
             liveAllowed=intent.getBooleanExtra("live",false);
             liveResearch=liveAllowed&&intent.getBooleanExtra("research",false);
+            liveModel=GeminiLive.savedModel(intent.getStringExtra("liveModel"));liveFallback=liveAllowed&&intent.getBooleanExtra("liveFallback",false)&&GeminiLive.MODEL.equals(liveModel);
             model=GeminiChat.Model.saved(intent.getStringExtra("model"));
             keys=new GeminiKeyStore(this);
             voice=new AnitaVoice(this,this);
@@ -500,6 +504,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     private void beginLive(){
         if(!liveAllowed){problem("ANITA’da Yüzen ANITA’yı yeniden açarken Yüzen Gemini Live seçeneğini işaretle.");return;}
         if(!liveSurfaceVisible()||busy||screenBusy||live!=null||liveStarting)return;
+        attemptModel=liveModel;attemptFallback=liveFallback;liveDeadline=android.os.SystemClock.elapsedRealtime()+30*60*1000;
         liveStarting=true;commandAfterLive=null;liveAddressUntil=0;int token=++liveGeneration;
         voice.cancelListening();voice.stopSpeech();refreshWake();
         stateUi("Gemini Live hazırlanıyor",0xffe8b971);
@@ -543,18 +548,20 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                     if(cmd.isEmpty()){commandAfterLive="";live.close();return;}
                     toast("Yerel komut: "+cmd);executeLiveLocal(cmd);
                 }
-                @Override public void ended(String message){
+                @Override public void ended(String message){ended(message,false);}
+                @Override public void ended(String message,boolean retryable){
                     live=null;liveStarting=false;
                     String cmd=commandAfterLive;commandAfterLive=null;
                     if(closed)return;
                     liveNotification(false);
                     if(!liveSurfaceVisible())return;
+                    if(retryable&&attemptFallback&&token==liveGeneration&&cmd==null&&android.os.SystemClock.elapsedRealtime()+20000<liveDeadline&&!screenBusy){attemptFallback=false;attemptModel=GeminiLive.FALLBACK;liveStarting=true;refreshWake();stateUi("3.8 Live bağlanıyor",0xffe8b971);toast("4 Live bağlantısı kesildi. 3.8 Live ile yeni oturum açılıyor.");main.postDelayed(()->startAfterMicReleased(token,0),800);return;}
                     idle();
                     if(cmd!=null&&!cmd.isEmpty()){transcript(cmd);refreshWake();}
                     else{refreshWake();toast(cmd==null?message:"Yerel komut modu hazır. Anita diyerek komut verebilirsin.");}
                 }
-            },true,liveResearch);
-            liveStarting=false;liveNotification(true);refreshWake();toast("Gemini Live açık · Ses Google’a gönderiliyor. Durdurmak için avatara dokun veya Anita Live'ı kapat de.");
+            },true,liveResearch,attemptModel,liveDeadline-android.os.SystemClock.elapsedRealtime());
+            liveStarting=false;liveNotification(true);refreshWake();toast(GeminiLive.modelLabel(attemptModel)+" bağlanıyor · Ses Google’a gönderiliyor. Durdurmak için avatara dokun veya Anita Live'ı kapat de.");
             live.start(key);
         }catch(Exception e){stopLive();problem("Gemini Live başlatılamadı.");}
     }

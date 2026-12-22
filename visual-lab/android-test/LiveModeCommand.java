@@ -11,7 +11,7 @@ final class LiveModeCommand {
     }
     static boolean start(String raw) {
         String s=normalized(raw).replaceFirst("^(?:hey )?anita +","");
-        return s.matches("(?:(?:gemini|geminay|cemini|ceminay|cemina|gemina) )?(?:live|layv|layf)(?: ?i| ?yi)? (?:ac|baslat)|(?:canli|dogal) (?:sesli )?(?:sohbeti|sohbet modunu|modu) (?:ac|baslat)|(?:canli|dogal) (?:sesli )?(?:sohbete|sohbet moduna|moda) (?:gec|basla)|canli (?:mod|sohbet)");
+        return s.matches("(?:(?:gemini|geminay|cemini|ceminay|cemina|gemina) )?(?:live|layv|layf)(?: ?i| ?yi)? (?:ac|baslat)|(?:canli|dogal) (?:sesli )?(?:sohbet|sohbeti|sohbet modunu|modu) (?:ac|baslat)|(?:canli|dogal) (?:sesli )?(?:sohbete|sohbet moduna|moda) (?:gec|basla)|canli (?:mod|sohbet)");
     }
     static final class Input {
         private String text="",last="";

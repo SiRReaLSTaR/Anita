@@ -1,7 +1,7 @@
 package com.white.anita;
 final class LiveModeCommandFixtures {
  public static void main(String[] args){
-  for(String s:new String[]{"Gemini Live aç","Anita Gemini Live'ı aç","Anita canlı sesli sohbeti başlat","Anita canlı sohbete geç","Anita canlı sohbete başla","Anita canlı sohbet","canlı sohbeti aç","Canlı mod","canlı modu aç","Anita Cemina Live’ı aç","Anita Gemini liveı aç","Gemini layvı aç","Anita Ceminay layf aç"})
+  for(String s:new String[]{"Gemini Live aç","Anita Gemini Live'ı aç","Anita canlı sesli sohbeti başlat","Anita canlı sohbete geç","Anita canlı sohbete başla","Anita canlı sohbet","canlı sohbeti aç","canlı sohbet aç","Canlı mod","canlı modu aç","Anita Cemina Live’ı aç","Anita Gemini liveı aç","Gemini layvı aç","Anita Ceminay layf aç"})
    if(!LiveModeCommand.start(s))throw new AssertionError(s);
   for(String s:new String[]{"Gemini Live açma","Gemini Live hakkında anlat","Gemini’yi aç","YouTube’u aç","canlı sohbet açma","canlı sohbete geçme"})if(LiveModeCommand.start(s))throw new AssertionError(s);
   for(String s:new String[]{"Anita YouTube'u aç","Anita. YouTube’u aç.","YouTube’u aç","Instagram’ı aç","TikTok’u aç","Opera’yı aç","sesi kıs","parlaklığı yüzde yirmi yap","Anita ekran görüntüsü al","Anita ekran parlaklığını yüzde yirmi yap","Anita komut: sesi kıs"})

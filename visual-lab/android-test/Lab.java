@@ -53,7 +53,20 @@ public final class Lab extends Activity {
   @JavascriptInterface public void controlStatus(){runOnUiThread(()->showControlStatus());}
 
  }
- private boolean floatSystem,floatWake,floatLive,floatResearch;
+ private boolean floatSystem,floatWake,floatLive,floatResearch,floatFallback;
+ private String floatLiveModel=GeminiLive.MODEL;
+ private long liveDeadline;
+ private android.widget.Spinner liveModelPicker(){
+  android.widget.Spinner picker=new android.widget.Spinner(this);
+  android.widget.ArrayAdapter<String> adapter=new android.widget.ArrayAdapter<>(this,android.R.layout.simple_spinner_item,GeminiLive.MODEL_LABELS);
+  adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);picker.setAdapter(adapter);
+  String saved=GeminiLive.savedModel(geminiConfig.getString("selected_live_model",null));
+  for(int i=0;i<GeminiLive.MODEL_IDS.length;i++)if(GeminiLive.MODEL_IDS[i].equals(saved))picker.setSelection(i);
+  return picker;
+ }
+ private String selectedLive(android.widget.Spinner picker){return GeminiLive.MODEL_IDS[Math.max(0,picker.getSelectedItemPosition())];}
+ private android.widget.CheckBox liveFallbackOption(){android.widget.CheckBox option=new android.widget.CheckBox(this);option.setText("4 Live bağlantısı kesilirse 3.8 Live’a bir kez geç (yeni oturum)");option.setChecked(false);return option;}
+ private boolean saveLiveChoice(android.widget.Spinner picker,android.widget.CheckBox fallback){String model=selectedLive(picker);geminiConfig.edit().putString("selected_live_model",model).apply();return fallback.isChecked()&&GeminiLive.MODEL.equals(model);}
  private void floatNotice(String message){android.widget.Toast.makeText(this,message,android.widget.Toast.LENGTH_LONG).show();}
  private void stopFloat(){stopService(new Intent(this,AnitaFloat.class));}
  private void openScreenSettings(){
@@ -137,16 +150,17 @@ public final class Lab extends Activity {
   liveOpt.setText("Yüzen Gemini Live (ses Google’a gönderilir; en çok 30 dakika)");
   android.widget.CheckBox researchOpt=new android.widget.CheckBox(this);
   researchOpt.setText("Live internet araştırması (Google; yalnızca faturalandırması kapalı anahtar)");
-  researchOpt.setEnabled(false);
-  liveOpt.setOnCheckedChangeListener((button,checked)->{researchOpt.setEnabled(checked);if(!checked)researchOpt.setChecked(false);});
+  android.widget.Spinner picker=liveModelPicker();android.widget.CheckBox fallback=liveFallbackOption();
+  researchOpt.setEnabled(false);picker.setEnabled(false);fallback.setEnabled(false);
+  liveOpt.setOnCheckedChangeListener((button,checked)->{researchOpt.setEnabled(checked);picker.setEnabled(checked);fallback.setEnabled(checked);if(!checked){researchOpt.setChecked(false);fallback.setChecked(false);}});
   android.widget.LinearLayout opt=new android.widget.LinearLayout(this);opt.setOrientation(android.widget.LinearLayout.VERTICAL);
   int pad=(int)(20*getResources().getDisplayMetrics().density);
-  opt.setPadding(pad,0,pad,0);opt.addView(system);opt.addView(wake);opt.addView(liveOpt);opt.addView(researchOpt);
+  opt.setPadding(pad,0,pad,0);opt.addView(system);opt.addView(wake);opt.addView(liveOpt);opt.addView(picker);opt.addView(fallback);opt.addView(researchOpt);
   showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Yüzen ANITA’yı aç")
    .setMessage("Tül’e dokununca bir cümle dinler. Uygulama açma komutları cihazda işlenir; YouTube arama metni YouTube’a gider. Gemini açıksa sohbet metni Gemini’ye gider. Balonu basılı tutarak kapatabilirsin. İsteğe bağlı uyandırma yalnızca tablet içinde “Anita” sesini arar, kayıt tutmaz. Yeşil nokta yanınca komut ver. Sistem tanıma seçeneği yalnızca komut sesini işlemek için internete gönderebilir. Yüzen Gemini Live seçilirse sadece “Canlı sohbete geç” veya “Gemini Live aç” komutundan sonra ses Google’a gider; en çok 30 dakika. “Anita canlı sohbeti kapat” diyerek veya avatara dokunarak kapat. Faturalandırması kapalı kendi anahtarını kullan; Uzun sohbet kotanı daha fazla kullanabilir. İnternet araştırması seçilirse Google Search kullanılır; arama kotası ayrı olabilir. ANITA kotayı ve faturayı göremez.")
    .setView(opt)
    .setNegativeButton("Vazgeç",null).setPositiveButton("Aç",(d,w)->{
-    floatSystem=system.isChecked();floatWake=wake.isChecked();floatLive=liveOpt.isChecked();floatResearch=floatLive&&researchOpt.isChecked();
+    floatSystem=system.isChecked();floatWake=wake.isChecked();floatLive=liveOpt.isChecked();floatResearch=floatLive&&researchOpt.isChecked();floatLiveModel=selectedLive(picker);floatFallback=floatLive&&saveLiveChoice(picker,fallback);
     if(checkSelfPermission(MIC)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{MIC},FLOAT_MIC);
     else startFloat();
    }).create());
@@ -154,7 +168,7 @@ public final class Lab extends Activity {
  private void startFloat(){
   if(isFinishing()||closed||!foreground||!android.provider.Settings.canDrawOverlays(this))return;
   voice.stopSpeech();
-  try{startForegroundService(AnitaFloat.enable(this,geminiModel,floatSystem,geminiOn,floatWake,floatLive,floatResearch));}
+  try{startForegroundService(AnitaFloat.enable(this,geminiModel,floatSystem,geminiOn,floatWake,floatLive,floatResearch,floatLiveModel,floatFallback));}
   catch(RuntimeException e){floatNotice("Yüzen ANITA başlatılamadı. İzinleri kontrol edip tekrar dene.");}
  }
  private String jsText(String value){
@@ -173,11 +187,13 @@ public final class Lab extends Activity {
   }
   android.widget.CheckBox researchOpt=new android.widget.CheckBox(this);
   researchOpt.setText("Live internet araştırması (Google; yalnızca faturalandırması kapalı anahtar)");
+  android.widget.Spinner picker=liveModelPicker();android.widget.CheckBox fallback=liveFallbackOption();
+  android.widget.LinearLayout options=new android.widget.LinearLayout(this);options.setOrientation(android.widget.LinearLayout.VERTICAL);int pad=(int)(20*getResources().getDisplayMetrics().density);options.setPadding(pad,0,pad,0);options.addView(picker);options.addView(fallback);options.addView(researchOpt);
   showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Gemini Live · Ayrı sohbet modu")
-   .setMessage("Konuşmayı başlattığında mikrofon sesi Google Gemini Live’a gönderilir. Ana ekranda tablet komutları ve uyandırma bu oturumdan ayrıdır. En çok 30 dakika; durdurduğunda veya uygulamadan ayrıldığında bağlantı kapanır. Fatura oluşmaması için faturalandırması kapalı kendi Google AI Studio anahtarını kullan. Uzun sohbet kotanı daha fazla kullanabilir. İnternet araştırması seçilirse Google Search kullanılır; arama kotası ayrı olabilir. ANITA faturalandırma durumunu göremez; otomatik model veya ücretli plana geçiş yoktur.")
-   .setView(researchOpt).setNegativeButton("Vazgeç",null).setPositiveButton("Sesli sohbeti başlat",(d,w)->startLive(researchOpt.isChecked())).create());
+   .setMessage("Konuşmayı başlattığında mikrofon sesi Google Gemini Live’a gönderilir. Ana ekranda tablet komutları ve uyandırma bu oturumdan ayrıdır. En çok 30 dakika; durdurduğunda veya uygulamadan ayrıldığında bağlantı kapanır. Fatura oluşmaması için faturalandırması kapalı kendi Google AI Studio anahtarını kullan. Uzun sohbet kotanı daha fazla kullanabilir. İnternet araştırması seçilirse Google Search kullanılır; arama kotası ayrı olabilir. ANITA faturalandırma durumunu göremez; İsteğe bağlı yedek geçiş yalnızca seçili 4 Live’dan 3.8 Live’a, tek sefer yeni oturum açar; önceki sohbet korunmaz. Ücretli plana geçiş yoktur.")
+   .setView(options).setNegativeButton("Vazgeç",null).setPositiveButton("Sesli sohbeti başlat",(d,w)->{boolean allow=saveLiveChoice(picker,fallback);liveDeadline=android.os.SystemClock.elapsedRealtime()+30*60*1000;startLive(researchOpt.isChecked(),selectedLive(picker),allow);}).create());
  }
- private void startLive(boolean research){
+ private void startLive(boolean research,String model,boolean fallback){
   if(closed||!foreground||live!=null)return;
   try{
    String key=geminiKeys.read();
@@ -185,9 +201,13 @@ public final class Lab extends Activity {
    live=new GeminiLive(new GeminiLive.Listener(){
     @Override public void state(String phase,String detail){if(!closed&&live!=null){liveEvent(true,phase,detail);}}
     @Override public void researchSources(String detail){if(!closed&&live!=null)floatNotice(detail);}
-    @Override public void ended(String message){live=null;if(!closed){liveEvent(false,"idle",message);}}
-   },false,research);
-   liveEvent(true,"starting","Gemini Live bağlanıyor…");live.start(key);
+    @Override public void ended(String message){ended(message,false);}
+    @Override public void ended(String message,boolean retryable){live=null;if(closed)return;
+     if(retryable&&fallback&&foreground&&GeminiLive.MODEL.equals(model)&&android.os.SystemClock.elapsedRealtime()+20000<liveDeadline){floatNotice("4 Live bağlantısı kesildi. 3.8 Live ile yeni oturum açılıyor.");startLive(research,GeminiLive.FALLBACK,false);return;}
+     liveEvent(false,"idle",message);
+    }
+   },false,research,model,liveDeadline-android.os.SystemClock.elapsedRealtime());
+   liveEvent(true,"starting",GeminiLive.modelLabel(model)+" bağlanıyor…");live.start(key);
   }catch(Exception ex){if(live!=null)live.close();else floatNotice("Gemini Live başlatılamadı.");}
  }
  private void liveEvent(boolean active,String phase,String detail){
