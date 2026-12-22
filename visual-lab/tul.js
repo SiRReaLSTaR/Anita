@@ -17,6 +17,7 @@ function startTul(transparent=false){
  uniform vec4 head;
  uniform vec2 expression;
  uniform vec4 face;
+ uniform float humanMode;
  varying vec2 uv;
  varying float rim;
  void main(){
@@ -27,6 +28,7 @@ function startTul(transparent=false){
   float jaw=face.w*smoothstep(273.,307.,vertex.y)*(1.-smoothstep(341.,360.,vertex.y))*(1.-smoothstep(20.,75.,abs(p.x)));
   float happy=max(expression.y,0.);
   float sad=max(-expression.y,0.);
+  if(humanMode>.5){jaw*=.12;happy*=.26;sad*=.28;}
   float cheek=exp(-dot((uv-vec2(320.+sign(p.x)*53.,231.))/vec2(32.,29.),(uv-vec2(320.+sign(p.x)*53.,231.))/vec2(32.,29.)));
   vec2 mc=vec2((abs(p.x)-28.)/19.,(uv.y-291.)/17.);
   float corner=exp(-dot(mc,mc));
@@ -78,17 +80,41 @@ function startTul(transparent=false){
    base=mix(base,blinkColor,zone*(1.-open)*.96);
    float lash=bell(ep.y/1.25)*(1.-smoothstep(15.,24.,abs(ep.x)))*(1.-open);
    base=mix(base,vec3(.24,.105,.105),lash*.72);
-   vec2 lp=pos-vec2(313.,289.5);
-   float u=lp.x/36.;
-   float span=sqrt(max(0.,1.-u*u));
-   float happy=max(expression.y,0.),sad=max(-expression.y,0.);
-   float curve=lp.y+u*u*(happy*4.-sad*2.);
-   float jaw=clamp(face.w,0.,1.);
-   float opening=span*(.55+6.0*jaw);
-   float cavity=(1.-smoothstep(opening,opening+1.3,abs(curve)))*span*smoothstep(.12,.7,jaw);
-   base=mix(base,vec3(.19,.052,.068),cavity*.95);
-   float lipEdge=bell((abs(curve)-opening)/1.4)*span*jaw*.12;
-   base+=vec3(.14,.045,.045)*lipEdge;
+   // Inverse-warp the photograph's actual lips instead of painting over them.
+   // Landmarks measured on the retained 627 px human portrait.
+   float x=(pos.x-314.)/39.;
+   float ar=abs(x);
+   if(ar<1.12 && pos.y>268. && pos.y<319.){
+     float span=pow(max(0.,1.-x*x),.82);
+     float seam=292.0-6.4*min(1.,x*x);
+     float happy=max(expression.y,0.),sad=max(-expression.y,0.);
+     float emotionCurve=(happy*.9-sad*.8)*min(1.,x*x)*(1.-smoothstep(.85,1.12,ar));
+     float y=pos.y+emotionCurve;
+     float jaw=clamp(face.w,0.,1.);
+     float mouthOpen=smoothstep(.08,.97,jaw);
+     float up=mouthOpen*1.25*span;
+     float down=mouthOpen*4.4*span;
+     float top=seam-up, bottom=seam+down;
+     float sampleY=y;
+     if(y<top){
+       sampleY=y+up*(1.-smoothstep(0.,13.,top-y));
+     }else if(y>bottom){
+       sampleY=y-down*(1.-smoothstep(0.,17.,y-bottom));
+     }else sampleY=seam;
+     float region=(1.-smoothstep(.95,1.12,ar))*(1.-smoothstep(17.,25.,abs(pos.y-seam)));
+     vec3 lip=humanPixel(vec2(pos.x,sampleY)).rgb;
+     base=mix(base,lip,region);
+     float gap=smoothstep(.10,.85,y-top)*smoothstep(.10,.85,bottom-y)*span;
+     gap*=smoothstep(.14,.42,mouthOpen);
+     float inside=clamp((y-top)/max(.1,bottom-top),0.,1.);
+     vec3 seamColor=humanPixel(vec2(pos.x,seam)).rgb;
+     vec3 cavity=mix(seamColor*.61,vec3(.20,.075,.075),inside*.48);
+     // A restrained hint of upper teeth at the widest phonemes, never a flat painted bar.
+     float teeth=(1.-smoothstep(.50,.76,ar))*smoothstep(.68,.96,mouthOpen);
+     teeth*=smoothstep(.08,.28,inside)*(1.-smoothstep(.34,.55,inside));
+     cavity=mix(cavity,vec3(.72,.57,.50),teeth*.35);
+     base=mix(base,cavity,gap*.90);
+   }
    return base;
  }
  vec3 rubyColor(vec3 base,vec2 pos){
@@ -254,7 +280,9 @@ function startTul(transparent=false){
    yaw+=(ax*.323-yaw)*(1-exp(-dt*5));pitch+=(-ay*.136-pitch)*(1-exp(-dt*3.8))
    gx+=(ax*7-gx)*(1-exp(-dt*17));gy+=(ay*2.6-gy)*(1-exp(-dt*17))
    let laugh=happy*.33*bell((phase-1.1)/.58)*(.68+.32*sin(phase*16))
-   jaw+=(max(s===3?a:0,laugh)-jaw)*(1-exp(-dt*21))
+   const humanSelected=document.body.dataset.avatarPalette==="human"&&humanReady
+   const jawTarget=max(s===3?a:0,laugh)
+   jaw+=(jawTarget-jaw)*(1-exp(-dt*(humanSelected?10.5:21)))
    smile+=((em|| (s===6?.9:s===3?.13:0))-smile)*(1-exp(-dt*(em<0?3:4.4)))
    let nod=happy*.042*bell((phase-1.12)/.66)*sin(phase*13)-sad*.065*bell((phase-.8)/.45)
    gl.uniform4f(H,yaw,pitch+auto*nod+auto*(s===6?.036*sin(t*5):.009*sin(1.42*t)),yaw*.09+smile*.061*auto,auto*1.35*sin(t*1.4))
