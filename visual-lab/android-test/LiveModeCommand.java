@@ -57,7 +57,7 @@ final class LiveModeCommand {
         if(!punctuationQuestion&&s.matches("(?:(?:gemini|geminay|cemini|ceminay|cemina|gemina) )?(?:live|layv|layf)(?: ?i| ?yi)? (?:kapat|durdur|bitir)|(?:yerel )?komut moduna (?:gec|don)|(?:canli (?:sesli )?)?(?:sohbeti|sohbet modunu|modu) (?:kapat|bitir|durdur)"))return "";
         // In an explicitly started Live session, a complete imperative can be spoken without repeating the wake name.
         // Only genuine user transcription enters here. Sensitive screen actions still require explicit addressing.
-        String user=raw.trim().replaceFirst("(?iu)^(?:hey +)?anita[\\s,.:!]+","").replaceFirst("(?iu)^komut[ ,:]+","");
+        String user=raw.trim().replaceFirst("(?iu)^(?:hey +)?anita[\\s,.:!]+","").replaceFirst("(?iu)^komut[ ,:]+","").replaceFirst("(?iu)^(?:tamam|şimdi|simdi)[ ,:]+","");
         if(punctuationQuestion){
             SystemCommand info=SystemCommand.parse(user);
             if(info!=null&&info.kind==SystemCommand.Kind.LOCK&&addressed&&normalized(user).matches("(?:ekrani|tableti) kilitle"))return user.replaceFirst("[?]+$","").trim();
@@ -71,7 +71,8 @@ final class LiveModeCommand {
         }
         SystemCommand device=SystemCommand.parse(user);
         if(device!=null)return device.kind!=SystemCommand.Kind.INVALID_PERCENT&&(device.kind!=SystemCommand.Kind.LOCK||addressed)&&device.kind!=SystemCommand.Kind.BRIGHT_PERMISSION?user:null;
-        if(ScreenCommand.parse(user)!=null)return addressed?user:null;
+        ScreenCommand screen=ScreenCommand.parse(user);
+        if(screen!=null)return addressed||screen==ScreenCommand.SHOT&&normalized(user).matches("(?:ekran goruntusu(?:nu)?|ekranin goruntusunu|ekran resmi|ekran fotosu|screenshot|ss) (?:al|cek|kaydet)")?user:null;
         VoiceCommand app=VoiceCommand.parse(user);
         if(app!=null&&(app.kind==VoiceCommand.Kind.OPEN||app.kind==VoiceCommand.Kind.YOUTUBE_SEARCH))return user;
         return null;

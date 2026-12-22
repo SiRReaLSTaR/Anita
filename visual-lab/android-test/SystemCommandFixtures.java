@@ -41,6 +41,10 @@ public final class SystemCommandFixtures {
         expect("Wi-Fi ayarlarını aç",SystemCommand.Kind.WIFI_SETTINGS,-1);
         expect("Bluetooth ayarlarını aç",SystemCommand.Kind.BLUETOOTH_SETTINGS,-1);
         expect("Şarjım yüzde kaç?",SystemCommand.Kind.BATTERY,-1);
+        expect("Şarj",SystemCommand.Kind.BATTERY,-1);
+        expect("Şarj kaç?",SystemCommand.Kind.BATTERY,-1);
+        expect("Şarjım kaç?",SystemCommand.Kind.BATTERY,-1);
+        expect("Anita şarj",SystemCommand.Kind.BATTERY,-1);
         expect("Ne kadar boş depolama alanım var?",SystemCommand.Kind.STORAGE,-1);
         expect("Anita ekran parlaklığını yüzde yirmi yap",SystemCommand.Kind.BRIGHT_SET,20);
         expect("Ekranın parlaklığını yüzde yirmiye düşür",SystemCommand.Kind.BRIGHT_SET,20);

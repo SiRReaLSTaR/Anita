@@ -87,7 +87,7 @@ final class SystemCommand {
         }
         if(s.matches("(?:wi fi|wifi|vay fay|vayfay|kablosuz ag|internet) ayar(?:larini|ini) (?:ac|goster)"))return command(Kind.WIFI_SETTINGS);
         if(s.matches("bluetooth ayar(?:larini|ini) (?:ac|goster)"))return command(Kind.BLUETOOTH_SETTINGS);
-        if(s.matches("(?:sarjim|pilim|sarj|pil) yuzde kac|(?:sarjim|pilim|sarj|pil) (?:kac|ne kadar) (?:kaldi|kalmis)|(?:sarj|pil) durumunu (?:soyle|goster)|ne kadar sarjim var"))return command(Kind.BATTERY);
+        if(s.matches("(?:sarj|pil|sarjim|pilim)(?: kac| ne kadar)?|(?:sarjim|pilim|sarj|pil) yuzde kac|(?:sarjim|pilim|sarj|pil) (?:kac|ne kadar) (?:kaldi|kalmis)|(?:sarj|pil) durumunu (?:soyle|goster)|ne kadar sarjim var"))return command(Kind.BATTERY);
         if(s.matches("ne kadar bos (?:alanim|depolama alanim) var|bos depolama alanini (?:soyle|goster)|hafizamda ne kadar yer var"))return command(Kind.STORAGE);
         return null;
     }
