@@ -1,0 +1,644 @@
+package com.white.anita;
+
+import android.app.*;
+import android.content.*;
+import android.content.res.Configuration;
+import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
+import android.hardware.display.DisplayManager;
+import android.os.*;
+import android.provider.Settings;
+import android.speech.SpeechRecognizer;
+import android.view.*;
+import android.widget.ImageView;
+import android.widget.FrameLayout;
+import android.webkit.*;
+import android.widget.Toast;
+
+public final class AnitaFloat extends Service implements AnitaVoice.Listener {
+    private static final String STOP="com.white.anita.STOP_FLOAT";
+    static AnitaFloat active;
+    static boolean labVisible;
+    static void inLab(boolean shown){
+        labVisible=shown;
+        if(active!=null)active.visibility();
+    }
+    static void updateAvatarPalette(){
+        if(active!=null){
+            String palette=active.getSharedPreferences("anita_appearance",MODE_PRIVATE).getString("avatarPalette","white");
+            active.avatarEvent("palette",palette);
+            if(active.still!=null){
+                boolean human="human".equals(palette);
+                String asset=human?"tul-human.webp":"tul-overlay.webp";
+                if(!asset.equals(active.stillAsset)){
+                    try(java.io.InputStream source=active.getAssets().open(asset)){active.still.setImageBitmap(BitmapFactory.decodeStream(source));active.stillAsset=asset;}catch(java.io.IOException ignored){}
+                }
+                if("ruby".equals(palette))active.still.setColorFilter(new ColorMatrixColorFilter(new float[]{.2f,.2f,.65f,0,0,.06f,.06f,.17f,0,0,.06f,.07f,.23f,0,0,0,0,0,1,0}));
+                else if("red".equals(palette))active.still.setColorFilter(new ColorMatrixColorFilter(new float[]{.82f,.18f,.22f,0,5, .12f,.34f,.12f,0,2, .15f,.13f,.37f,0,3, 0,0,0,1,0}));
+                else active.still.clearColorFilter();
+            }
+        }
+    }
+    private static final int ID=47;
+    private final Handler main=new Handler(Looper.getMainLooper());
+    
+    private WindowManager window;
+    private WindowManager.LayoutParams lp;
+    private FrameLayout avatar;
+    private View promptCard;
+    private Context overlayContext;
+    private WebView animated;
+    private ImageView still;
+    private String stillAsset="tul-overlay.webp";
+    private View indicator;
+    private boolean animatedReady;
+    private boolean captureHidden;
+    private String motion="idle";
+    private AnitaVoice voice;
+    private AnitaWake wake;
+    private WakeHandoff handoff;
+    private boolean wakeOn,wakeFailure,wakeReadyOnce,screenBusy;
+    private Notification.Builder notificationBuilder;
+    private GeminiKeyStore keys;
+    private GeminiLive live;
+    private boolean liveAllowed,liveStarting,liveResearch,liveFallback,livePaused,resumePending,liveLocalProbe;
+    private final LocalCommandCrosscheck crosscheck=new LocalCommandCrosscheck();
+    private void showCrosscheck(Long delta){if(delta!=null)toast("Çift tanıma aynı komut · "+(delta>=0?"yerel "+delta:"Live "+(-delta))+" ms önce");}
+    private String resumeHandle;
+    private boolean localFeedbackSpeech;
+    private String liveModel=GeminiLive.MODEL,attemptModel=GeminiLive.MODEL;
+    private boolean attemptFallback;
+    private long liveDeadline;
+    private String commandAfterLive;
+    private long liveAddressUntil;
+    private int liveGeneration;
+
+    
+    private boolean allowSystem,systemOnly,geminiOn,busy,registered,closed;
+    private int generation,side,startX,startY,slop;
+    private float downX,downY;
+    private boolean moved,held;
+    private final Runnable permissionCheck=new Runnable(){
+        @Override public void run(){
+            if(closed)return;
+            if(!Settings.canDrawOverlays(AnitaFloat.this)){stopSelf();return;}
+            if((live!=null||liveStarting)&&!liveSurfaceVisible())stopLive();
+            main.postDelayed(this,6000);
+        }
+    };
+    private final Runnable hold=()->{
+        if(!moved&&avatar!=null&&avatar.isShown()){held=true;stopSelf();}
+    };
+    private final BroadcastReceiver off=new BroadcastReceiver(){
+        @Override public void onReceive(Context c,Intent i){if(Intent.ACTION_SCREEN_OFF.equals(i.getAction()))stopSelf();}
+    };
+
+    @Override public IBinder onBind(Intent i){return null;}
+    static Intent enable(Context c,GeminiChat.Model model,boolean system,boolean gemini,boolean wake,boolean live,boolean research,String liveModel,boolean fallback,boolean probe){
+        return new Intent(c,AnitaFloat.class).putExtra("model",model.id).putExtra("system",system).putExtra("gemini",gemini).putExtra("wake",wake).putExtra("live",live).putExtra("research",live&&research).putExtra("liveModel",GeminiLive.savedModel(liveModel)).putExtra("liveFallback",live&&fallback).putExtra("liveLocalProbe",live&&probe);
+    }
+    @Override public int onStartCommand(Intent intent,int flags,int id){
+        if(intent==null||STOP.equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
+        if(active==this)return START_NOT_STICKY;
+        String stage="Y01";
+        wakeOn=intent.getBooleanExtra("wake",false);
+        try{
+            NotificationManager manager=getSystemService(NotificationManager.class);
+            manager.createNotificationChannel(new NotificationChannel("anita_floating","Yüzen ANITA",NotificationManager.IMPORTANCE_LOW));
+            PendingIntent stop=PendingIntent.getService(this,0,new Intent(this,AnitaFloat.class).setAction(STOP),
+                PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+            PendingIntent open=PendingIntent.getActivity(this,1,new Intent(this,Lab.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+            notificationBuilder=new Notification.Builder(this,"anita_floating")
+                .setContentTitle("Yüzen ANITA açık").setContentText(wakeOn?"Anita adı cihazda algılanıyor; kapatmak için basılı tut.":"Mikrofon yalnızca avatara dokununca açılır.")
+                .setSmallIcon(R.drawable.mark).setOngoing(true).setContentIntent(open)
+                .addAction(new Notification.Action.Builder(null,"Kapat",stop).build());
+            Notification notification=notificationBuilder.build();
+            if(Build.VERSION.SDK_INT>=29)startForeground(ID,notification,android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+            else startForeground(ID,notification);
+            if(!Settings.canDrawOverlays(this)||checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+                stopSelf();return START_NOT_STICKY;
+            }
+            allowSystem=intent.getBooleanExtra("system",false);
+            
+            liveAllowed=intent.getBooleanExtra("live",false);
+            liveResearch=liveAllowed&&intent.getBooleanExtra("research",false);liveLocalProbe=liveAllowed&&intent.getBooleanExtra("liveLocalProbe",false);
+            liveModel=GeminiLive.savedModel(intent.getStringExtra("liveModel"));liveFallback=liveAllowed&&intent.getBooleanExtra("liveFallback",false)&&GeminiLive.MODEL.equals(liveModel);
+            
+            keys=new GeminiKeyStore(this);
+            voice=new AnitaVoice(this,this);
+            if(wakeOn)configureWake();
+            if(Build.VERSION.SDK_INT>=33)registerReceiver(off,new IntentFilter(Intent.ACTION_SCREEN_OFF),Context.RECEIVER_NOT_EXPORTED);
+            else registerReceiver(off,new IntentFilter(Intent.ACTION_SCREEN_OFF));
+            registered=true;
+            stage="Y02";
+            makeWindow();
+            active=this;
+            visibility();
+            main.postDelayed(permissionCheck,6000);
+            toast("Yüzen ANITA hazır. Ana ekrana dön veya YouTube’u aç.");
+        }catch(RuntimeException e){
+            android.util.Log.w("AnitaFloat","Floating window setup: "+stage+" ("+e.getClass().getSimpleName()+")");
+            toast("Yüzen ANITA açılamadı ("+stage+").");
+            stopSelf();
+        }
+        return START_NOT_STICKY;
+    }
+
+    private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
+    private void makeWindow(){
+        int type=WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+        Context ctx=this;
+        if(Build.VERSION.SDK_INT>=30){
+            DisplayManager displays=getSystemService(DisplayManager.class);
+            Display display=displays.getDisplay(Display.DEFAULT_DISPLAY);
+            if(display==null||!display.isValid())throw new IllegalStateException("Display unavailable");
+            ctx=createDisplayContext(display).createWindowContext(type,null);
+        }
+        overlayContext=ctx;
+        window=ctx.getSystemService(WindowManager.class);
+        avatar=new FrameLayout(ctx){
+            @Override public boolean onInterceptTouchEvent(MotionEvent e){return true;}
+            @Override protected void onWindowVisibilityChanged(int value){
+                super.onWindowVisibilityChanged(value);main.post(()->refreshWake());
+            }
+            @Override protected void onAttachedToWindow(){
+                super.onAttachedToWindow();main.post(()->refreshWake());
+            }
+            @Override protected void onDetachedFromWindow(){
+                super.onDetachedFromWindow();main.post(()->refreshWake());
+            }
+        };
+        side=dp(130);
+        still=new ImageView(ctx);
+        still.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        try(java.io.InputStream source=getAssets().open("tul-overlay.webp")){
+            still.setImageBitmap(BitmapFactory.decodeStream(source));
+        }catch(java.io.IOException e){throw new IllegalStateException("Tül texture unavailable",e);}
+        avatar.addView(still,new FrameLayout.LayoutParams(-1,-1));
+        updateAvatarPalette();
+        try{makeAnimatedView(ctx);}catch(RuntimeException e){removeAnimated();}
+        indicator=new View(ctx);
+        FrameLayout.LayoutParams dot=new FrameLayout.LayoutParams(dp(7),dp(7),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+        dot.bottomMargin=dp(6);
+        avatar.addView(indicator,dot);
+        indicator.setVisibility(View.GONE);
+        avatar.setFocusable(true);
+        avatar.setOnClickListener(v->tap());
+        avatar.setOnLongClickListener(v->{stopSelf();return true;});
+        avatar.setOnTouchListener(this::touch);
+        slop=ViewConfiguration.get(ctx).getScaledTouchSlop();
+        lp=new WindowManager.LayoutParams(side,side,type,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL|WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED|WindowManager.LayoutParams.FLAG_SECURE,PixelFormat.TRANSLUCENT);
+        lp.gravity=Gravity.TOP|Gravity.LEFT;
+        lp.setTitle("ANITA • Tül");
+        idle();
+        placeFromPrefs();
+        if(labVisible)avatar.setVisibility(View.GONE);
+        window.addView(avatar,lp);
+        postWakeRefresh();
+    }
+
+    private static final String WEB="https://appassets.androidplatform.net/";
+    private void makeAnimatedView(Context c){
+        animated=new WebView(c);
+        animated.setBackgroundColor(Color.TRANSPARENT);
+        animated.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        WebSettings prefs=animated.getSettings();
+        prefs.setJavaScriptEnabled(true);
+        prefs.setAllowFileAccess(false);
+        prefs.setAllowContentAccess(false);
+        prefs.setBlockNetworkLoads(true);
+        prefs.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        animated.setWebViewClient(new WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return true;}
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
+                String url=r.getUrl().toString();
+                try{
+                    if((WEB+"float.html").equals(url))return new WebResourceResponse("text/html","UTF-8",getAssets().open("float.html"));
+                    if((WEB+"tul-human.webp").equals(url))return new WebResourceResponse("image/webp",null,getAssets().open("tul-human.webp"));
+                    if((WEB+"tul-overlay.webp").equals(url))return new WebResourceResponse("image/webp",null,getAssets().open("tul-overlay.webp"));
+                }catch(java.io.IOException ignored){}
+                return new WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream(new byte[0]));
+            }
+            @Override public void onPageFinished(WebView v,String url){
+                if(v!=animated||!(WEB+"float.html").equals(url))return;
+                animatedReady=true;
+                if(still!=null)still.setVisibility(View.INVISIBLE);
+                avatarEvent("visible",Boolean.toString(!labVisible));
+                avatarEvent("voice",motion);
+                updateAvatarPalette();
+            }
+            @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail detail){
+                if(v==animated)removeAnimated();
+                return true;
+            }
+        });
+        avatar.addView(animated,new FrameLayout.LayoutParams(-1,-1));
+        animated.loadUrl(WEB+"float.html");
+    }
+    private void removeAnimated(){
+        animatedReady=false;
+        if(still!=null)still.setVisibility(View.VISIBLE);
+        if(animated!=null){
+            WebView v=animated;animated=null;
+            if(v.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)v.getParent()).removeView(v);
+            v.destroy();
+        }
+    }
+    private void avatarEvent(String kind,String value){
+        if(closed||!animatedReady||animated==null)return;
+        String safe=org.json.JSONObject.quote(value).replace("\u2028","\\u2028").replace("\u2029","\\u2029");
+        animated.evaluateJavascript("window.anitaAvatarEvent&&window.anitaAvatarEvent('"+kind+"',"+safe+")",null);
+    }
+
+    private int[] room(){
+        int w,h;
+        if(Build.VERSION.SDK_INT>=30){
+            WindowMetrics m=window.getCurrentWindowMetrics();
+            Insets i=m.getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+            w=m.getBounds().width()-i.left-i.right;h=m.getBounds().height()-i.top-i.bottom;
+            lp.setFitInsetsTypes(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+            lp.setFitInsetsIgnoringVisibility(true);
+        }else{
+            android.util.DisplayMetrics metrics=new android.util.DisplayMetrics();
+            window.getDefaultDisplay().getMetrics(metrics);
+            w=metrics.widthPixels;h=metrics.heightPixels;
+        }
+        return new int[]{Math.max(0,w-side),Math.max(0,h-side)};
+    }
+    private SharedPreferences prefs(){return getSharedPreferences("anita_float_position",MODE_PRIVATE);}
+    private void placeFromPrefs(){
+        int[] room=room();
+        lp.x=FloatPosition.offset(prefs().getFloat("x",.98f),room[0]);
+        lp.y=FloatPosition.offset(prefs().getFloat("y",.18f),room[1]);
+    }
+    @Override public void onConfigurationChanged(Configuration c){
+        super.onConfigurationChanged(c);closePromptCard();
+        if(avatar!=null)main.post(()->{if(avatar!=null){placeFromPrefs();position();}});
+    }
+    private void position(){try{window.updateViewLayout(avatar,lp);}catch(RuntimeException e){stopSelf();}}
+    private boolean touch(View v,MotionEvent e){
+        switch(e.getActionMasked()){
+            case MotionEvent.ACTION_DOWN:
+                downX=e.getRawX();downY=e.getRawY();startX=lp.x;startY=lp.y;moved=false;held=false;
+                main.postDelayed(hold,ViewConfiguration.getLongPressTimeout());return true;
+            case MotionEvent.ACTION_MOVE:
+                if(held)return true;
+                float x=e.getRawX()-downX,y=e.getRawY()-downY;
+                if(!moved&&x*x+y*y>slop*slop){moved=true;main.removeCallbacks(hold);}
+                if(moved){
+                    int[] r=room();lp.x=FloatPosition.limit(startX+Math.round(x),r[0]);lp.y=FloatPosition.limit(startY+Math.round(y),r[1]);position();
+                }
+                return true;
+            case MotionEvent.ACTION_UP:
+                main.removeCallbacks(hold);
+                if(moved){int[] r=room();prefs().edit().putFloat("x",FloatPosition.fraction(lp.x,r[0])).putFloat("y",FloatPosition.fraction(lp.y,r[1])).apply();}
+                else if(!held)v.performClick();
+                return true;
+            case MotionEvent.ACTION_POINTER_DOWN:
+                main.removeCallbacks(hold);held=true;return true;
+            case MotionEvent.ACTION_CANCEL:
+                main.removeCallbacks(hold);return true;
+            default:return true;
+        }
+    }
+    private void configureWake(){
+        wake=new AnitaWake(this,new AnitaWake.Listener(){
+            public void started(int id){if(!closed){handoff.started(id);if(!wakeReadyOnce&&wakeOn){wakeReadyOnce=true;toast("Anita diyerek uyandırabilirsin.");}}}
+            public void detected(int id){if(!closed)handoff.detected(id);}
+            public void stopped(int id){if(handoff!=null)handoff.stopped(id);}
+            public void failed(int id){if(!closed)handoff.failed(id);}
+        });
+        handoff=new WakeHandoff(new WakeHandoff.Host(){
+            public void startWake(int id){wake.arm(id);}
+            public void stopWake(int id){wake.disarm(id);}
+            public void startCommand(boolean auto){if(liveAllowed){handoff.commandFinished();beginLive();}else startCommandRecognition(auto);}
+            public void stopCommand(){voice.cancelListening();}
+            public void schedule(long ms,Runnable r){main.postDelayed(r,ms);}
+            public void wakeUnavailable(){
+                wakeOn=false;
+                if(notificationBuilder!=null){try{getSystemService(NotificationManager.class).notify(ID,notificationBuilder.setContentText("Mikrofon yalnızca avatara dokununca açılır.").build());}catch(RuntimeException ignored){}}
+                if(!wakeFailure&&!closed){wakeFailure=true;toast("Sesle uyandırma durdu. Dokunarak konuşmaya devam edebilirsin.");}
+            }
+        });
+        handoff.setEnabled(true);
+    }
+    private void refreshWake(){
+        if(handoff==null||closed)return;
+        KeyguardManager keyguard=getSystemService(KeyguardManager.class);
+        boolean visible=!labVisible&&!captureHidden&&avatar!=null&&avatar.isAttachedToWindow()&&
+            avatar.getVisibility()==View.VISIBLE&&avatar.getWindowVisibility()==View.VISIBLE&&
+            Settings.canDrawOverlays(this)&&(keyguard==null||!keyguard.isDeviceLocked());
+        // Stop before updating the busy flag when an overlay goes away.
+        if(!visible)handoff.setVisible(false);
+        handoff.setBusy(live!=null||liveStarting||busy||screenBusy||voice.isSpeaking()||(voice.isListening()&&!handoff.isCommand()));
+        if(visible)handoff.setVisible(true);
+    }
+    private void postWakeRefresh(){
+        if(handoff==null||closed||avatar==null)return;
+        avatar.post(()->refreshWake());
+        main.postDelayed(()->refreshWake(),250);
+        main.postDelayed(()->refreshWake(),1000);
+    }
+    private void closePromptCard(){if(promptCard!=null){try{window.removeViewImmediate(promptCard);}catch(RuntimeException ignored){}promptCard=null;}}
+    private void showPromptCard(String text){
+        if(!liveSurfaceVisible()||text==null||text.isEmpty()||captureHidden||screenBusy)return;
+        closePromptCard();
+        try{
+            promptCard=PromptCard.view(overlayContext,text,this::closePromptCard);
+            int[] space=room();int width=Math.min(dp(480),space[0]+side-dp(24));int height=Math.min(dp(320),Math.max(dp(140),space[1]+side-dp(36)));
+            WindowManager.LayoutParams cardLp=new WindowManager.LayoutParams(width,height,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL|WindowManager.LayoutParams.FLAG_SECURE,PixelFormat.TRANSLUCENT);
+            cardLp.gravity=Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL;cardLp.y=dp(16);cardLp.setTitle("ANITA Prompt");window.addView(promptCard,cardLp);
+        }catch(RuntimeException ex){closePromptCard();toast("Prompt kartı açılamadı.");}
+    }
+    private void visibility(){
+        if(avatar==null||closed)return;
+        main.removeCallbacks(hold);
+        if(labVisible&&handoff!=null)handoff.setVisible(false);
+        if(labVisible){
+            closePromptCard();stopLive();
+            if(AnitaScreen.active!=null)AnitaScreen.active.cancel();
+            generation++;busy=false;voice.cancelListening();voice.stopSpeech();
+        }
+        avatar.setVisibility(labVisible||captureHidden?View.GONE:View.VISIBLE);
+        if(animated!=null){
+            if(labVisible){avatarEvent("visible","false");animated.onPause();}
+            else{animated.onResume();avatarEvent("visible","true");}
+        }
+        idle();refreshWake();postWakeRefresh();
+    }
+    private void stateUi(String label,int tint){
+        if(avatar==null)return;
+        if(indicator!=null){
+            GradientDrawable dot=new GradientDrawable();
+            dot.setShape(GradientDrawable.OVAL);dot.setColor(tint);dot.setStroke(dp(1),0xff0f1828);
+            indicator.setBackground(dot);
+            indicator.setVisibility(tint==0xffa6d7fa?View.GONE:View.VISIBLE);
+        }
+        avatar.setContentDescription("ANITA · "+label);
+    }
+    private void idle(){motion="idle";avatarEvent("voice",motion);if(livePaused)stateUi("Canlı sohbet duraklatıldı · devam etmek için Anita de veya dokun",0xffb0b8c5);else stateUi(liveAllowed?"Canlı sohbet için Anita de veya dokun":"Dokun ve yerel komut ver",0xffa6d7fa);}
+    private void toast(String s){
+        if(!closed)Toast.makeText(this,s,Toast.LENGTH_SHORT).show();
+    }
+    private void tap(){
+        if(closed||labVisible||captureHidden||avatar==null||!avatar.isAttachedToWindow()||
+            !Settings.canDrawOverlays(this))return;
+        if(live!=null){if(livePaused){resumePending=true;toast("Canlı sohbet yeniden bağlanacak.");}else pauseLive();return;}
+        if(liveStarting){stopLive();return;}
+        if(AnitaScreen.active!=null&&AnitaScreen.active.running()){AnitaScreen.active.cancel();return;}
+        if(voice.isListening()){voice.cancelListening();return;}
+        if(voice.isSpeaking()){voice.stopSpeech();return;}
+        if(busy){toast("ANITA yanıt hazırlıyor.");return;}
+        if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){stopSelf();return;}
+        // A received tap proves that the surface is visible, even if the window callback lagged.
+        if(handoff!=null){handoff.tapFromSurface();return;}
+        if(liveAllowed)beginLive();else startCommandRecognition(false);
+    }
+    private void startCommandRecognition(boolean auto){
+        KeyguardManager keyguard=getSystemService(KeyguardManager.class);
+        if(closed||labVisible||busy||screenBusy||live!=null||liveStarting||!Settings.canDrawOverlays(this)||(auto&&keyguard!=null&&keyguard.isDeviceLocked())){
+            if(handoff!=null)handoff.commandFinished();return;
+        }
+        if(!systemOnly&&voice.canListenOnDevice()){voice.listen(true,auto);return;}
+        if(allowSystem&&SpeechRecognizer.isRecognitionAvailable(this)){systemOnly=true;voice.listen(false,auto);return;}
+        if(handoff!=null)handoff.commandFinished();
+        problem("Cihaz içi Türkçe tanıma yok. ANITA’da ses ayarını kontrol et.");
+    }
+    @Override public void state(String s){
+        motion=s;avatarEvent("voice",s);
+        switch(s){
+            case "starting":stateUi("Mikrofon hazırlanıyor",0xffffcf89);break;
+            case "listening":stateUi("Dinliyorum",0xff65f6ba);break;
+            case "processing":stateUi("İşliyorum",0xffffcf89);break;
+            case "speaking":stateUi("Konuşuyorum",0xffcbb5ff);break;
+            case "idle":finishLocalFeedback();if(handoff!=null)handoff.commandFinished();if(!busy&&live==null&&!liveStarting)idle();break;
+        }
+        refreshWake();
+    }
+    @Override public void problem(String s){finishLocalFeedback();if(!busy)idle();refreshWake();toast(s);}
+    @Override public void systemFallback(){
+        if(allowSystem&&!systemOnly&&SpeechRecognizer.isRecognitionAvailable(this)){
+            systemOnly=true;
+            // Require another deliberate tap; the on-device attempt might already have heard speech.
+            problem("Cihaz içi tanıma yok. Sistem sesiyle denemek için tekrar dokun.");
+        }else problem("Türkçe tanıma başlatılamadı. ANITA’da ses ayarını kontrol et.");
+    }
+    @Override public void transcript(String value){
+        if(closed||labVisible||busy||live!=null||liveStarting||avatar==null||avatar.getWindowVisibility()!=View.VISIBLE
+           ||!Settings.canDrawOverlays(this))return;
+        avatarEvent("heard",value);
+        if(LiveModeCommand.start(value)){beginLive();return;}
+        ScreenCommand screen=ScreenCommand.parse(value);
+        if(screen!=null){
+            AnitaScreen access=AnitaScreen.active;
+            if(access==null){problem("ANITA’da Ekran komutları iznini aç.");return;}
+            screenBusy=true;refreshWake();stateUi("Ekran komutu uygulanıyor",0xffffcf89);
+            access.run(screen,new AnitaScreen.Client(){
+                @Override public boolean canAct(){
+                    return !closed&&!labVisible&&avatar!=null&&Settings.canDrawOverlays(AnitaFloat.this)
+                        &&(captureHidden||avatar.getWindowVisibility()==View.VISIBLE);
+                }
+                @Override public void hideForScreenshot(boolean hide){
+                    captureHidden=hide;
+                    if(!closed&&avatar!=null){
+                        avatar.setVisibility(hide||labVisible?View.GONE:View.VISIBLE);
+                        refreshWake();if(!hide)postWakeRefresh();
+                    }
+                }
+                @Override public void done(String message){
+                    screenBusy=false;if(!closed){if(message!=null)problem(message);else idle();refreshWake();}
+                }
+            });
+            return;
+        }
+        SystemCommand device=SystemCommand.parse(value);
+        if(device!=null){
+            screenBusy=true;refreshWake();
+            TabletSystem.Result result=TabletSystem.run(this,device);
+            screenBusy=false;
+            if(closed||labVisible)return;
+            if(result.text!=null){
+                // System feedback remains local, never goes to Gemini.
+                toast(result.text);
+                if(result.speak)voice.speak(result.text);
+                else {idle();refreshWake();}
+            }else {idle();refreshWake();}
+            return;
+        }
+        VoiceCommand command=VoiceCommand.parse(value);
+        if(command!=null){
+            TabletActions.Result result=TabletActions.run(this,command);
+            if(result!=null){
+                if(result.success){idle();}
+                else{problem(result.message);voice.speak("Uygulamayı açamadım. ANITA’daki Uygulamalar listesine bak.");}
+                return;
+            }
+        }
+        String reaction=LocalReaction.reply(value);
+        if(reaction!=null){voice.speak(reaction);return;}
+        if(SystemCommand.looksLikeLocal(value)){problem("Komutu tam anlayamadım. Örneğin ekran parlaklığını yüzde yirmi yap diyebilirsin.");return;}
+        problem(liveAllowed?"Sohbet için avatara dokun veya Anita de.":"Yerel komut modu. Sohbet için Yüzen Gemini Live’ı aç.");
+    }
+    private boolean liveSurfaceVisible(){
+        KeyguardManager lock=getSystemService(KeyguardManager.class);
+        return !closed&&!labVisible&&avatar!=null&&avatar.isAttachedToWindow()&&((screenBusy&&captureHidden)||(avatar.getVisibility()==View.VISIBLE
+          &&avatar.getWindowVisibility()==View.VISIBLE))&&Settings.canDrawOverlays(this)
+          &&checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED
+          &&(lock==null||!lock.isDeviceLocked());
+    }
+    private void liveNotification(boolean active){
+        if(notificationBuilder==null)return;
+        try{getSystemService(NotificationManager.class).notify(ID,notificationBuilder.setContentText(active?
+          "Gemini Live · Ses Google’a gidiyor; duraklatmak için dur de veya dokun.":
+          livePaused?(wakeOn?"Canlı sohbet duraklatıldı · yalnızca yerel Anita uyandırması açık.":"Canlı sohbet duraklatıldı · mikrofon kapalı."):wakeOn?"Anita adı cihazda algılanıyor; kapatmak için basılı tut.":"Mikrofon yalnızca avatara dokununca açılır.").build());}catch(RuntimeException ignored){}
+    }
+    private void beginLive(){
+        if(!liveAllowed){problem("ANITA’da Yüzen ANITA’yı yeniden açarken Yüzen Gemini Live seçeneğini işaretle.");return;}
+        if(!liveSurfaceVisible()||busy||screenBusy||live!=null||liveStarting)return;
+        boolean resume=livePaused&&android.os.SystemClock.elapsedRealtime()+20000<liveDeadline;
+        crosscheck.clear();
+        if(!resume){resumeHandle=null;attemptModel=liveModel;attemptFallback=liveFallback;liveDeadline=android.os.SystemClock.elapsedRealtime()+30*60*1000;}
+        if(livePaused&&resumeHandle==null)toast("Önceki bağlam kullanılamıyor; yeni sohbet açılıyor.");
+        livePaused=false;resumePending=false;
+        liveStarting=true;commandAfterLive=null;liveAddressUntil=0;int token=++liveGeneration;
+        voice.cancelListening();voice.stopSpeech();refreshWake();
+        stateUi("Gemini Live hazırlanıyor",0xffe8b971);
+        toast(resumeHandle!=null?"Canlı sohbet devam ediyor. Yeşil ışığı bekle.":"Canlı sohbet bağlanıyor. Yeşil ışığı bekle.");
+        main.postDelayed(()->startAfterMicReleased(token,0),800);
+    }
+    private void startAfterMicReleased(int token,int attempt){
+        if(closed||token!=liveGeneration||!liveStarting)return;
+        if(!liveSurfaceVisible()){stopLive();return;}
+        if((handoff!=null&&handoff.isWakeActive())||voice.isListening()||voice.isSpeaking()){
+            if(attempt>=10){stopLive();problem("Yerel mikrofon henüz boşa çıkmadı. Yeniden dene.");return;}
+            main.postDelayed(()->startAfterMicReleased(token,attempt+1),200);return;
+        }
+        try{
+            String key=keys.read();
+            if(key==null){stopLive();problem("Gemini anahtarını ANITA’da kaydet.");return;}
+            final String thisHandle=resumeHandle;
+            live=new GeminiLive(new GeminiLive.Listener(){
+                private boolean readyAnnounced;
+                @Override public void state(String phase,String detail){
+                    if(livePaused)return;
+                    if(closed||!liveSurfaceVisible()){stopLive();return;}
+                    if(!readyAnnounced&&"listening".equals(phase)){readyAnnounced=true;toast("Canlı sohbet hazır · uygulama adını ve aç komutunu söyle.");}
+                    motion=phase;avatarEvent("voice",phase);
+                    stateUi(detail,"speaking".equals(phase)?0xffcbb5ff:"listening".equals(phase)?0xff65f6ba:0xffe8b971);
+                }
+                @Override public void promptText(String text){if(!closed&&live!=null&&!livePaused)showPromptCard(text);}
+                @Override public void researchSources(String detail){if(!closed&&live!=null&&liveSurfaceVisible())toast(detail);}
+                @Override public void localCandidate(String command,long elapsedMs){if(!closed&&live!=null&&!livePaused&&liveSurfaceVisible()){toast("Yerel ölçüm: "+command+" · "+elapsedMs+" ms (işlem yok)");showCrosscheck(crosscheck.local(command,android.os.SystemClock.elapsedRealtime()));}}
+                @Override public void userTurn(String text){
+                    if(closed||live==null||livePaused||!liveSurfaceVisible())return;
+                    if(liveLocalProbe)showCrosscheck(crosscheck.cloud(LocalShortCommand.normalizedIntent(text),android.os.SystemClock.elapsedRealtime()));
+                    if(LiveModeCommand.pause(text)){live.localCommandFeedback();pauseLive();return;}
+                    if(screenBusy||captureHidden)return;
+                    String normalized=LiveModeCommand.normalized(text);
+                    long now=android.os.SystemClock.elapsedRealtime();
+                    if(normalized.matches("(?:hey )?anita")){liveAddressUntil=now+8000;return;}
+                    String candidate=text;
+                    if(!normalized.matches("^(?:hey )?anita .+")&&now<=liveAddressUntil)candidate="Anita "+text;
+                    liveAddressUntil=0;
+                    String cmd=LiveModeCommand.stopOrCommand(candidate);
+                    if(cmd==null){
+                        if(LiveModeCommand.start(text)){toast("Canlı sohbet zaten açık.");return;}
+                        VoiceCommand bare=LiveModeCommand.bareApp(candidate);
+                        if(bare!=null){
+                            TabletActions.Result opened=TabletActions.run(AnitaFloat.this,bare);
+                            if(opened!=null){live.localCommandFeedback();closePromptCard();if(opened.message!=null)toast(opened.message);return;}
+                        }
+                        if(normalized.length()<=100&&normalized.matches(".*(?:^| )(?:ac|kapat|kis|ayarla|paylas|kilitle|cek)(?: |$).*"))toast("Live duydu: "+text+" · Komut eşleşmedi.");
+                        return;
+                    }
+                    if(cmd.isEmpty()){commandAfterLive="";live.close();return;}
+                    toast("Yerel komut: "+cmd);executeLiveLocal(cmd);
+                }
+                @Override public void ended(String message){ended(message,false);}
+                @Override public void ended(String message,boolean retryable){
+                    GeminiLive endedSession=live;live=null;liveStarting=false;
+                    String cmd=commandAfterLive;commandAfterLive=null;
+                    if(closed)return;
+                    if(livePaused&&token==liveGeneration){if(endedSession!=null&&endedSession.resumeHandle()!=null)resumeHandle=endedSession.resumeHandle();liveNotification(false);idle();refreshWake();if(resumePending&&liveSurfaceVisible()){resumePending=false;beginLive();}return;}
+                    liveNotification(false);
+                    if(!liveSurfaceVisible())return;
+                    if(thisHandle!=null&&!readyAnnounced&&token==liveGeneration&&cmd==null&&!message.equals("Gemini Live kapandı.")&&android.os.SystemClock.elapsedRealtime()+20000<liveDeadline){resumeHandle=null;liveStarting=true;refreshWake();toast("Önceki sohbet geri yüklenemedi; yeni sohbet açılıyor.");main.postDelayed(()->startAfterMicReleased(token,0),800);return;}
+                    if(retryable&&attemptFallback&&token==liveGeneration&&cmd==null&&android.os.SystemClock.elapsedRealtime()+20000<liveDeadline&&!screenBusy){attemptFallback=false;attemptModel=GeminiLive.FALLBACK;resumeHandle=null;liveStarting=true;refreshWake();stateUi("3.8 Live bağlanıyor",0xffe8b971);toast("4 Live bağlantısı kesildi. 3.8 Live ile yeni oturum açılıyor.");main.postDelayed(()->startAfterMicReleased(token,0),800);return;}
+                    idle();
+                    if(cmd!=null&&!cmd.isEmpty()){transcript(cmd);refreshWake();}
+                    else{refreshWake();toast(cmd==null?message:"Yerel komut modu hazır. Anita diyerek komut verebilirsin.");}
+                }
+            },true,liveResearch,attemptModel,liveDeadline-android.os.SystemClock.elapsedRealtime(),thisHandle);
+            if(liveLocalProbe)live.enableLocalProbe(this);
+            liveStarting=false;liveNotification(true);refreshWake();toast(GeminiLive.modelLabel(attemptModel)+" bağlanıyor · Ses Google’a gönderiliyor. Duraklatmak için dur de veya avatara dokun.");
+            live.start(key);
+        }catch(Exception e){stopLive();problem("Gemini Live başlatılamadı.");}
+    }
+    private void executeLiveLocal(String cmd){
+        GeminiLive session=live;
+        if(session==null||!liveSurfaceVisible()||screenBusy||captureHidden)return;
+        session.localCommandFeedback();closePromptCard();
+        ScreenCommand screen=ScreenCommand.parse(cmd);
+        if(screen!=null){
+            AnitaScreen access=AnitaScreen.active;
+            if(access==null){toast("ANITA’da Ekran komutları iznini aç.");return;}
+            screenBusy=true;refreshWake();
+            access.run(screen,new AnitaScreen.Client(){
+                @Override public boolean canAct(){
+                    return live==session&&!closed&&!labVisible&&liveSurfaceVisible();
+                }
+                @Override public void hideForScreenshot(boolean hide){
+                    if(live!=session||closed)return;
+                    if(hide)session.pauseForLocalScreenshot(true);
+                    captureHidden=hide;
+                    if(avatar!=null)avatar.setVisibility(hide||labVisible?View.GONE:View.VISIBLE);
+                    if(!hide)session.pauseForLocalScreenshot(false);
+                    refreshWake();
+                }
+                @Override public void done(String message){
+                    captureHidden=false;screenBusy=false;
+                    if(avatar!=null&&!closed&&!labVisible)avatar.setVisibility(View.VISIBLE);
+                    if(live==session){session.pauseForLocalScreenshot(false);if(message!=null)toast(message);}
+                    refreshWake();
+                }
+            });
+            return;
+        }
+        SystemCommand system=SystemCommand.parse(cmd);
+        if(system!=null){
+            if(system.kind==SystemCommand.Kind.BRIGHT_PERMISSION||system.kind==SystemCommand.Kind.INVALID_PERCENT)return;
+            TabletSystem.Result result=TabletSystem.run(this,system);
+            if(result.text!=null){toast(result.text);if(system.kind==SystemCommand.Kind.BATTERY||system.kind==SystemCommand.Kind.STORAGE)session.speakLocalInfo(result.text);}
+            return;
+        }
+        VoiceCommand app=VoiceCommand.parse(cmd);
+        if(app!=null&&(app.kind==VoiceCommand.Kind.OPEN||app.kind==VoiceCommand.Kind.YOUTUBE_SEARCH)){
+            TabletActions.Result result=TabletActions.run(this,app);
+            if(result!=null&&result.message!=null)toast(result.message);
+        }
+    }
+    private void finishLocalFeedback(){if(!localFeedbackSpeech)return;localFeedbackSpeech=false;if(live!=null&&!livePaused&&!screenBusy)live.pauseForLocalScreenshot(false);}
+    private void pauseLive(){
+        if(live==null||livePaused)return;
+        livePaused=true;resumePending=false;resumeHandle=live.resumeHandle();commandAfterLive=null;
+        live.close();if(localFeedbackSpeech){localFeedbackSpeech=false;voice.stopSpeech();}idle();liveNotification(false);toast("Canlı sohbet duraklatıldı. Devam etmek için Anita de veya avatara dokun.");
+    }
+    private void stopLive(){
+        liveGeneration++;liveStarting=false;livePaused=false;resumePending=false;resumeHandle=null;commandAfterLive=null;if(localFeedbackSpeech){localFeedbackSpeech=false;voice.stopSpeech();}
+        if(live!=null)live.close();else{liveNotification(false);if(!closed)idle();refreshWake();}
+    }
+    @Override public void onDestroy(){
+        closed=true;closePromptCard();stopLive();generation++;if(handoff!=null)handoff.close();if(wake!=null)wake.close();main.removeCallbacksAndMessages(null);
+        if(AnitaScreen.active!=null)AnitaScreen.active.cancel();
+        if(voice!=null)voice.close();
+        
+        if(registered)unregisterReceiver(off);
+        removeAnimated();
+        if(avatar!=null){try{window.removeViewImmediate(avatar);}catch(RuntimeException ignored){}avatar=null;}
+        if(active==this)active=null;
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        super.onDestroy();
+    }
+}

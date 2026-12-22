@@ -1,0 +1,89 @@
+package com.white.anita;
+
+import java.text.Normalizer;
+import java.util.Locale;
+
+/** A deliberately bounded local handoff. No model tool call can perform a device action. */
+final class LiveModeCommand {
+    static String normalized(String raw) {
+        return raw==null?"":Normalizer.normalize(raw.toLowerCase(Locale.ROOT).replace('ı','i'),Normalizer.Form.NFD)
+            .replaceAll("\\p{M}","").replaceAll("[^a-z0-9 ]+"," ").trim().replaceAll(" +"," ");
+    }
+    static boolean start(String raw) {
+        String s=normalized(raw).replaceFirst("^(?:hey )?anita +","");
+        return s.matches("(?:(?:gemini|geminay|cemini|ceminay|cemina|gemina) )?(?:live|layv|layf)(?: ?i| ?yi)? (?:ac|baslat)|(?:canli|dogal) (?:sesli )?(?:sohbet|sohbeti|sohbet modunu|modu) (?:ac|baslat)|(?:canli|dogal) (?:sesli )?(?:sohbete|sohbet moduna|moda) (?:gec|basla)|canli (?:mod|sohbet)");
+    }
+    static boolean pause(String raw){String s=normalized(raw).replaceFirst("^(?:hey )?anita +","").replaceFirst("^tamam +","");return raw!=null&&s.matches("(?:dur|duraklat|uyku modu(?:na gec)?|bekleme modu(?:na gec)?|canli sohbeti duraklat|dinlemeyi durdur)");}
+    static final class Input {
+        private String text="",last="";
+        private boolean overflow;
+        private long lastAt=-10000;
+        void newActivity(){last="";lastAt=-10000;}
+        void append(String part){
+            if(part==null||part.trim().isEmpty()||overflow)return;
+            if(part.startsWith(text)||(!text.isEmpty()&&normalized(part).startsWith(normalized(text)+" ")))text=part;
+            else if(!text.isEmpty()&&normalized(part).equals(normalized(text)))text=part;
+            else if(!text.endsWith(part)){
+                // Some final segments carry their own whitespace; otherwise separate complete words.
+                text+=((text.endsWith(" ")||part.startsWith(" ")||part.matches("^[.,!?\u0027’].*"))?"":" ")+part;
+            }
+            if(text.length()>150){text="";overflow=true;}
+        }
+        String peek(){return overflow?"":text.trim();}
+        String take(long now){
+            String result=overflow?"":text.trim();text="";overflow=false;
+            if(result.isEmpty())return null;
+            String key=normalized(result);
+            if(key.equals(last)&&now-lastAt<1400)return null;
+            last=key;lastAt=now;return result;
+        }
+        void clear(){text="";overflow=false;last="";lastAt=-10000;}
+    }
+    /** An isolated installed app label may be routed as NAME. The Android resolver must confirm it. */
+    static VoiceCommand bareApp(String raw){
+        if(raw==null||raw.length()>70||raw.trim().endsWith("?")||start(raw)||pause(raw))return null;
+        String user=raw.trim().replaceFirst("(?iu)^(?:hey +)?anita[\\s,.:!]+","").replaceFirst("(?iu)^(?:tamam|şimdi|simdi)[ ,:]+","");
+        if(SystemCommand.parse(user)!=null||ScreenCommand.parse(user)!=null)return null;
+        VoiceCommand candidate=VoiceCommand.parse(user);
+        if(candidate==null||candidate.kind!=VoiceCommand.Kind.NAME||normalized(user).split(" ").length>4)return null;
+        return candidate;
+    }
+    static boolean fast(String raw){
+        String cmd=stopOrCommand(raw);if(cmd==null){VoiceCommand bare=bareApp(raw);if(bare==null)return false;for(String key:AppNames.keys(bare.text,false))if(AppNames.canonical(key).matches("youtube|instagram|tiktok|whatsapp|opera|playstore|gemini|pinterest"))return true;return false;}if(cmd.isEmpty()||ScreenCommand.parse(cmd)!=null)return false;
+        SystemCommand sys=SystemCommand.parse(cmd);if(sys!=null)return sys.kind==SystemCommand.Kind.BRIGHT_SET||sys.kind==SystemCommand.Kind.VOLUME_SET;
+        VoiceCommand app=VoiceCommand.parse(cmd);return app!=null&&app.kind==VoiceCommand.Kind.OPEN&&normalized(cmd).matches(".+ ac");
+    }
+    static long delay(String raw,boolean sentenceEnded){return sentenceEnded&&fast(raw)?450:1300;}
+    static long delay(String raw,boolean ended,boolean active,long elapsed){long d=delay(raw,ended);return active&&!ended&&elapsed>=0&&elapsed<2600?Math.max(d,2600-elapsed):d;}
+    static String stopOrCommand(String raw) {
+        if(raw==null||raw.length()>150)return null;
+        boolean punctuationQuestion=raw.trim().endsWith("?");
+        raw=raw.replaceFirst("(?iu) +a +[cç]([.!?]*)$"," aç$1");
+        String n=normalized(raw);
+        if(start(raw))return null;
+        boolean addressed=n.matches("^(?:hey )?anita .+");
+        String s=n.replaceFirst("^(?:hey )?anita +","");
+        if(!punctuationQuestion&&s.matches("(?:(?:gemini|geminay|cemini|ceminay|cemina|gemina) )?(?:live|layv|layf)(?: ?i| ?yi)? (?:kapat|durdur|bitir)|(?:yerel )?komut moduna (?:gec|don)|(?:canli (?:sesli )?)?(?:sohbeti|sohbet modunu|modu) (?:kapat|bitir|durdur)"))return "";
+        // In an explicitly started Live session, a complete imperative can be spoken without repeating the wake name.
+        // Only genuine user transcription enters here. Sensitive screen actions still require explicit addressing.
+        String user=raw.trim().replaceFirst("(?iu)^(?:hey +)?anita[\\s,.:!]+","").replaceFirst("(?iu)^komut[ ,:]+","").replaceFirst("(?iu)^(?:tamam|şimdi|simdi)[ ,:]+","");
+        if(punctuationQuestion){
+            SystemCommand info=SystemCommand.parse(user);
+            if(info!=null&&info.kind==SystemCommand.Kind.LOCK&&addressed&&normalized(user).matches("(?:ekrani|tableti) kilitle"))return user.replaceFirst("[?]+$","").trim();
+            if(info!=null&&(info.kind==SystemCommand.Kind.BATTERY||info.kind==SystemCommand.Kind.STORAGE||info.kind==SystemCommand.Kind.WIFI_SETTINGS||info.kind==SystemCommand.Kind.BLUETOOTH_SETTINGS))return user;
+            if(info!=null&&(info.kind==SystemCommand.Kind.BRIGHT_SET||info.kind==SystemCommand.Kind.VOLUME_SET)&&normalized(user).matches("(?:karart|parlat|.* (?:yap|ayarla|getir|cikar|indir|dusur|yukselt|cek|sabitle|karart|parlat|fulle|kis|ac))"))return user.replaceFirst("[?]+$","").trim();
+            // ASR sometimes supplies question punctuation to a plainly imperative app launch.
+            // No screen, system, stop, or indirect conversational question is authorized here.
+            String bare=user.replaceFirst("[?]+$","").trim();
+            VoiceCommand direct=VoiceCommand.parse(bare);
+            return direct!=null&&direct.kind==VoiceCommand.Kind.OPEN&&normalized(bare).matches(".+ ac")&&SystemCommand.parse(bare)==null&&ScreenCommand.parse(bare)==null?bare:null;
+        }
+        SystemCommand device=SystemCommand.parse(user);
+        if(device!=null)return device.kind!=SystemCommand.Kind.INVALID_PERCENT&&(device.kind!=SystemCommand.Kind.LOCK||addressed)&&device.kind!=SystemCommand.Kind.BRIGHT_PERMISSION?user:null;
+        ScreenCommand screen=ScreenCommand.parse(user);
+        if(screen!=null)return addressed||screen==ScreenCommand.SHOT&&normalized(user).matches("(?:ekran goruntusu(?:nu)?|ekranin goruntusunu|ekran resmi|ekran fotosu|screenshot|ss) (?:al|cek|kaydet)")?user:null;
+        VoiceCommand app=VoiceCommand.parse(user);
+        if(app!=null&&(app.kind==VoiceCommand.Kind.OPEN||app.kind==VoiceCommand.Kind.YOUTUBE_SEARCH))return user;
+        return null;
+    }
+}

@@ -1,0 +1,913 @@
+<!doctype html><html lang="tr"><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob: data:; frame-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><title>ANITA Lab 0.4.42</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#050a15;color:#eef6ff;font:16px system-ui,sans-serif;color-scheme:dark}button,input{font:inherit;color:inherit;background:none;border:0;min-width:0}button{cursor:pointer;border-radius:30px;padding:0 14px;display:inline-flex;justify-content:center;align-items:center;gap:8px;min-height:44px;font-size:14px}button:hover,button:focus-visible{background:#93ceff20}svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.55}i{display:inline-flex}
+#desk{position:fixed;inset:0;display:grid;place-content:center;background:radial-gradient(ellipse at 5% 96%,#45639b,transparent 53%),radial-gradient(ellipse at 93% 28%,#504079,transparent 65%),#091321;color:#d5e7ff}
+#app{position:fixed;inset:0;background:radial-gradient(ellipse at 28% 39%,#10213b 0,transparent 54%),linear-gradient(140deg,#030810,#070b17 66%,#100f23);display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top)) 3.6vw max(16px,env(safe-area-inset-bottom));overflow:hidden}
+header,nav,form,.bar,.row{display:flex;align-items:center;gap:6px}header{height:63px;flex-shrink:0}header b{font:500 21px Arial;letter-spacing:.21em;display:flex;align-items:center;gap:12px}header b svg{width:31px;height:31px;stroke:#b0dfff}small,.note{font-size:13px;color:#a6b9d1}header small{margin-left:7px;letter-spacing:.08em}header nav{margin-left:auto}header button{padding:0;width:44px}
+main{display:grid;grid-template-columns:55% 45%;min-height:0;flex:1}
+#hero{position:relative;min-height:0;display:flex;flex-direction:column;align-items:center}
+#field{position:relative;flex:1;min-height:0;width:100%;background:radial-gradient(ellipse closest-side,#5c6dcc20,#459bff09 69%,transparent)}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;mask-image:linear-gradient(black 80%,transparent 100%);filter:drop-shadow(0 0 6px #5db5ff6e)}
+#glint{position:absolute;left:50%;top:80%;height:2px;width:30%;transform:translate(-50%);background:linear-gradient(90deg,transparent,#cfedff,transparent);box-shadow:0 0 24px #7dbaff;pointer-events:none}
+#glint:before{content:"";position:absolute;left:50%;top:0;width:6px;height:6px;transform:translate(-50%,-50%) rotate(45deg);background:white;box-shadow:0 0 16px 5px #95bfff}
+#state{font-size:clamp(20px,2.3vw,30px);font-weight:400;letter-spacing:.015em}
+#caption{margin:5px 0 12px;min-height:18px;text-align:center}
+#variants{display:flex;background:#070f2077;border:1px solid #b2d8ff22;border-radius:40px;padding:3px;margin-bottom:10px}#variants button{color:#b1c2d9}#variants .sel{background:#bfe6ff20;box-shadow:inset 0 0 0 1px #98ccff52;color:white}
+article{display:flex;flex-direction:column;min-height:0;align-self:center;height:min(92%,740px);background:linear-gradient(142deg,#92beff0d,#8798ff04);border:1px solid #cfdeff21;border-radius:30px;padding:clamp(16px,2vw,32px);gap:12px}
+.bar{justify-content:space-between}h2{font-size:20px;font-weight:500;margin:0}.glass,.bar button,#speak{border:1px solid #cbddff32;background:#94bcff0c}.bar button{color:#c5e7ff}
+#log{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;overflow-wrap:anywhere;line-height:1.55;padding:6px 2px}
+#log p{margin:5px 0 9px;max-width:96%;white-space:pre-wrap;font-size:.92rem;line-height:1.38}
+#log .me{margin-left:auto;width:fit-content;background:#42629542;border:1px solid #a3c6ff22;padding:5px 9px;border-radius:13px 13px 3px 13px}
+#log strong{display:block;color:#9ddcff;font-size:10px;letter-spacing:.09em;font-weight:600;margin-bottom:2px}
+form{background:#03091399;border:1px solid #aacdff44;border-radius:29px;padding:5px}form button{padding:0;width:44px;flex-shrink:0}input{flex:1;outline:none}form:focus-within{border-color:#91e0ff}input::placeholder{color:#abbdd1}
+#send,#speak{background:linear-gradient(115deg,#d3f3ff,#c0cdff);color:#06132a}
+.row{justify-content:center;flex-wrap:wrap}#speak{font-weight:600;padding:0 20px}
+#info{text-align:center;line-height:1.4}dialog{width:min(540px,94vw);max-height:88dvh;border-radius:26px;color:#e3f2ff;background:#0d1829;border:1px solid #55759c;padding:20px;line-height:1.55}dialog::backdrop{background:#010513b8;backdrop-filter:blur(8px)}dialog button{margin:4px;background:#243852}dialog img{width:100%;display:block;border-radius:14px}#details{overflow-wrap:anywhere}#bubble{position:fixed;bottom:14%;right:12px;width:73px;height:73px;border-radius:50%;border:1px solid #c4ebff;background:radial-gradient(circle,#386ea0,#030b20 68%);box-shadow:0 0 24px #60c6ff78;touch-action:none}#bubble svg{width:36px;height:36px}#bubble:after{content:"";position:absolute;inset:4px;border:2px solid transparent;border-top-color:#b0f5ff;border-bottom-color:#b49bff;border-radius:100%;animation:spin 4s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+[hidden]{display:none!important}
+@container (max-width:820px) or (orientation:portrait){
+#app{background:radial-gradient(ellipse at 50% 26%,#142641,#060d1d 43%,#050914 83%);padding-inline:4vw}header{height:50px}header small{display:none}header b{font-size:18px}header nav{gap:0}main{display:flex;flex-direction:column;gap:6px}#hero{height:54%}article{width:min(100%,660px);height:auto;flex:1;padding:0;border:0;background:none;gap:6px}.bar h2{display:none}article>.bar{position:absolute;left:4%;top:65px;z-index:2}#demo{font-size:13px;padding:0 11px;background:#040b1899}#variants button{padding:0 11px}#caption{margin:2px 0 7px}#variants{margin:0}#log p{margin:4px 0 10px}#log{padding:2px 6px}#info{display:none}#field{min-height:0}
+}
+@container (min-width:821px) and (orientation:landscape){#app{padding-bottom:4vh}#variants button{padding:0 17px}}
+#app.float{inset:auto 12px 12px auto;width:min(370px,calc(100vw - 24px));height:min(640px,95dvh);border-radius:30px;padding:12px;border:1px solid #8aa9cc88;box-shadow:0 14px 80px #0008}
+.float main{display:flex;flex-direction:column}.float #hero{height:49%}.float header{height:45px}.float article{flex:1;width:100%;background:none;padding:0;border:0;gap:5px}.float #variants,.float #info,.float article>.bar,.float header small,.float #audio,.float #gallery{display:none}.float #log p{margin:3px 0 6px}.float #state{font-size:18px}.float header b{font-size:16px}
+@container (max-height:620px){#app main{display:flex;flex-direction:row}#app #hero{width:40%;height:auto}#app article{flex:1;padding:0 10px;gap:3px;border:0;height:auto}#app #variants,#app #info,#app #audio{display:none}#app header{height:44px}#app article>.bar{position:static}#app #caption{margin-bottom:0}#app.float main{flex-direction:column}#app.float #hero{width:100%;height:32%}#app.float #caption{display:none}}
+@container (max-width:540px) and (max-height:620px){#app:not(.float) #hero{display:none}}
+@container (max-width:375px){header b{font-size:15px;gap:4px}#variants button{padding:0 9px}#audio{padding:0 6px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+#viewport{position:fixed;inset:0;container-type:size;overflow:hidden}#resetview{position:fixed;top:4px;left:50%;transform:translateX(-50%);z-index:4;background:#245286}
+#app,#desk,#bubble{position:absolute}
+#app{padding-inline:3.6cqw}
+#app.float{width:min(370px,calc(100cqw - 24px));height:min(640px,95cqh)}
+@container (max-width:820px) or (orientation:portrait){article>.bar{top:63px;left:8px}}
+@container (max-width:420px){#variants button{padding-inline:10px}.row{gap:3px}.row button{padding-inline:9px}#speak{padding-inline:12px}}
+
+.chat-mode{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}.chat-mode #screenSettings,.chat-mode #apps,.chat-mode #nativeFloat,.chat-mode #gemini,.chat-mode #geminiRetry{min-height:27px;padding:3px 9px;font-size:11px;white-space:nowrap}.chat-mode #screenSettings[hidden],.chat-mode #apps[hidden],.chat-mode #nativeFloat[hidden],.chat-mode #gemini[hidden],.chat-mode #geminiRetry[hidden]{display:none}.chat-mode #gemini[aria-pressed="true"]{color:#bffbfa;border-color:#8eeefa}
+
+/* Optional Red & White Glass theme. Classic layout and color rules above remain unchanged. */
+body[data-theme="redwhite"] #app{background:radial-gradient(ellipse at 76% 12%,#75202f 0,transparent 58%),linear-gradient(130deg,#18080c,#410e19 55%,#5b1928);color:#fff6f6}
+body[data-theme="redwhite"] #desk{background:#40151b;color:#ffe8e8}
+body[data-theme="redwhite"] #app header b svg,body[data-theme="redwhite"] #app svg{stroke:#ffdadc}
+body[data-theme="redwhite"] #app #field{background:radial-gradient(ellipse closest-side,#f9cdd522,#ff667619 69%,transparent)}
+body[data-theme="redwhite"] #app #log strong,body[data-theme="redwhite"] #app small{color:#f6d4d9}
+body[data-theme="redwhite"] #app article{background:linear-gradient(145deg,#ffffff0d,#29070d50);border-color:#fedbdf55}
+body[data-theme="redwhite"] #app #variants,body[data-theme="redwhite"] #app form{border-color:#efc0c355;background:#3d141bcc}
+body[data-theme="redwhite"] #app #log .me{background:#9d424d77;border-color:#ffd7da44}
+body[data-theme="redwhite"] #app .glass,body[data-theme="redwhite"] #app .bar button{background:#8e34464a;border-color:#f4bdc54f;color:#fff2f3}
+body[data-theme="redwhite"] #speak,body[data-theme="redwhite"] #send{background:linear-gradient(135deg,#fff9f9,#f7d5d9);color:#641a26}
+body[data-theme="redwhite"] #app #send svg,body[data-theme="redwhite"] #app #speak svg{stroke:#641a26}
+body[data-theme="redwhite"] dialog{background:#4c2228;color:#fff4f5;border-color:#d18a91}
+body[data-theme="redwhite"] dialog button{background:#783940;color:#fff4f5}
+#controlCenter{position:fixed;inset:0;z-index:10;display:grid;grid-template-columns:clamp(170px,20vw,270px) minmax(0,1fr);background:radial-gradient(ellipse at 100% 0%,#b72a35,#5b111a 55%,#320d12 100%);color:#fff4f6;overflow:hidden;user-select:none;}
+#controlCenter .ccSide{padding:clamp(14px,2vw,25px);background:linear-gradient(155deg,#50252bcf,#451b20e8);border-right:1px solid #f1b5bc55;display:flex;flex-direction:column;gap:8px;overflow:auto}
+#controlCenter .ccBrand{display:flex;gap:11px;align-items:center;margin:4px 0 25px}.ccLogo{display:grid;place-items:center;width:46px;height:46px;background:#fff5f5;color:#7f232f;border-radius:14px;flex:none}.ccLogo svg{width:28px;height:28px}
+#controlCenter .ccBrand strong{display:block;font-size:clamp(17px,2.4vw,26px);letter-spacing:.06em}.ccBrand small{display:block;font-size:11px;color:#f0cbd1}
+#controlCenter .ccSide button{width:100%;justify-content:flex-start;text-align:left;padding:11px 12px;border:1px solid transparent;border-radius:11px;font-size:clamp(11px,1.45vw,16px);color:#f4d8dd;min-height:39px;gap:10px}
+#controlCenter .ccSide button svg{flex:none;width:19px;height:19px}.ccSide button.active{background:linear-gradient(135deg,#ad4c5666,#6d2b35);border-color:#ffd7dc80;box-shadow:inset 0 1px #fff5f580!important;color:white!important}
+#controlCenter .ccProfile{margin-top:auto;display:flex;align-items:center;gap:10px;border-top:1px solid #ffcbcf40;padding-top:12px}.ccProfile img{width:54px;height:54px;object-fit:contain;background:#ffffff14;border-radius:12px}.ccProfile b{font-size:14px}.ccProfile small{display:block;color:#e2bdc4;font-size:11px;margin-top:3px}
+#controlCenter .ccBody{min-height:0;overflow:auto;padding:clamp(18px,3vw,40px);display:flex;flex-direction:column;gap:17px}.ccTop{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;font-size:12px;color:#f8cdd3}.ccTop button{border:1px solid #ffd5da80;border-radius:10px;min-height:34px;padding:0 11px;color:white}
+#controlCenter .ccTitle{position:relative;display:flex;justify-content:space-between;align-items:center;gap:12px}.ccTitle h1{font-size:clamp(25px,4vw,40px);line-height:1.1;margin:0}.ccTitle p{margin:9px 0 0;color:#f5c7cd;font-size:clamp(12px,1.55vw,16px)}.ccTrace{width:min(30%,300px);height:70px;color:#f7d4d8;flex:none;opacity:.7}
+#controlCenter .ccBanner{padding:13px 16px;background:linear-gradient(120deg,#ffffff18,#ffffff07);border:1px solid #ffe3e390;border-radius:14px;box-shadow:inset 0 1px #fff7;display:flex;justify-content:space-between;gap:10px;align-items:center}.ccBanner strong{font-size:clamp(14px,1.8vw,18px);display:block}.ccBanner small{color:#fadee1;display:block;margin:4px 0 0;font-size:12px}.ccBadge{white-space:nowrap;font-size:11px;padding:5px 8px;border:1px solid #f6cad05f;background:#fff2;border-radius:7px;color:#fff4f4}
+#controlCenter .ccGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.ccCard{position:relative;padding:15px;border:1px solid #f4d0d499;border-radius:15px;background:linear-gradient(135deg,#7e30398c,#42191eaa);box-shadow:inset 0 1px #fff7,0 7px 18px #18050744;min-width:0}
+#controlCenter .ccCard:before{content:"";position:absolute;right:8px;top:8px;width:16px;height:16px;border-right:1px solid #fff3;border-top:1px solid #fff3;border-radius:0 5px 0 0;pointer-events:none}
+#controlCenter .ccCardHead{display:flex;align-items:center;gap:11px;margin-bottom:9px}.ccIcon{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#ffb6bd3b;border:1px solid #ffd5dd66;flex:none}.ccIcon svg{width:22px;height:22px}.ccCardHead h2{font-size:clamp(16px,2vw,20px);font-weight:650}.ccCardHead small{color:#e9c4ca;font-size:10px;letter-spacing:.08em;display:block;margin-top:3px}
+#controlCenter .ccRow{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid #fcbac63b;padding:10px 0 8px}.ccRow strong{display:block;font-size:clamp(12px,1.6vw,16px)}.ccRow small{display:block;font-size:11px;color:#eac6cb;margin-top:4px}.ccRow button{border:1px solid #f5b2be77;border-radius:9px;padding:5px 8px;min-height:30px;white-space:nowrap;font-size:11px;background:#cf657351;color:white}.ccRow button:disabled{opacity:.5}.ccDetails{grid-column:1/-1;white-space:pre-line;font-size:14px;line-height:1.7;padding:15px;border:1px solid #e7a9b16c;border-radius:13px;background:#4c2029b0}.ccDetails h2{font-size:19px;margin-bottom:10px}.ccBottom{color:#f3ccd1;font-size:11px;letter-spacing:.06em}
+@media(max-width:700px){#controlCenter{grid-template-columns:1fr;grid-template-rows:auto 1fr}.ccSide{padding:10px!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px!important;border-right:0!important;border-bottom:1px solid #f1b5bc55}.ccSide .ccBrand{grid-column:1/-1;margin:0 0 3px!important}.ccSide .ccBrand small{display:none}.ccSide button{font-size:10px!important;padding:5px!important;justify-content:center!important;min-height:34px!important;gap:4px!important}.ccSide button svg{width:14px!important;height:14px!important}.ccSide .ccProfile{display:none}.ccGrid{grid-template-columns:1fr!important}.ccTitle .ccTrace{display:none}.ccBody{padding:14px!important}}
+@media(max-height:560px) and (min-width:701px){.ccSide .ccBrand{margin-bottom:5px!important}.ccSide button{min-height:31px!important;padding:7px!important}.ccProfile{display:none!important}.ccBody{gap:10px!important;padding:14px!important}}
+
+/* Compact control center: don't touch the classic home layout or the red/white palette. */
+#controlCenter{grid-template-columns:clamp(147px,18vw,216px) minmax(0,1fr)}
+#controlCenter .ccSide{padding:14px 12px;gap:4px}
+#controlCenter .ccBrand{gap:9px;margin:4px 0 13px}
+#controlCenter .ccLogo{width:35px;height:35px;border-radius:10px}
+#controlCenter .ccLogo svg{width:22px;height:22px}
+#controlCenter .ccBrand strong{font-size:21px}
+#controlCenter .ccBrand small{font-size:10px}
+#controlCenter .ccSide button{font-size:12px;min-height:33px;padding:7px 9px;gap:7px}
+#controlCenter .ccSide button svg{width:16px;height:16px}
+#controlCenter .ccProfile img{width:42px;height:42px}
+#controlCenter .ccProfile{padding-top:9px}
+#controlCenter .ccBody{padding:14px 19px;gap:9px}
+#controlCenter .ccTop{font-size:10px;gap:6px}
+#controlCenter .ccTop button{min-height:29px;padding:0 9px;font-size:11px}
+#controlCenter .ccTitle h1{font-size:clamp(22px,2.8vw,30px)}
+#controlCenter .ccTitle p{font-size:12px;margin:4px 0 0}
+#controlCenter .ccTrace{height:45px;width:min(29%,248px)}
+#controlCenter .ccBanner{padding:8px 11px;border-radius:11px}
+#controlCenter .ccBanner strong{font-size:14px}
+#controlCenter .ccBanner small{font-size:10px;margin-top:2px}
+#controlCenter .ccBadge{font-size:10px;padding:3px 6px}
+#controlCenter .ccGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#controlCenter .ccCard{padding:9px 12px;border-radius:11px}
+#controlCenter .ccCardHead{gap:8px;margin-bottom:5px}
+#controlCenter .ccIcon{width:29px;height:29px;border-radius:8px}
+#controlCenter .ccIcon svg{width:17px;height:17px}
+#controlCenter .ccCardHead h2{font-size:15px;line-height:1.15}
+#controlCenter .ccCardHead small{font-size:8px;margin-top:2px}
+#controlCenter .ccRow{padding:5px 0 4px;gap:5px;min-height:36px}
+#controlCenter .ccRow strong{font-size:12px;line-height:1.2}
+#controlCenter .ccRow small{font-size:10px;margin-top:2px;line-height:1.2}
+#controlCenter .ccRow button{min-height:25px;padding:3px 6px;font-size:10px;border-radius:6px}
+#controlCenter .ccBottom{font-size:9px}
+#controlCenter .ccDetails{padding:9px 12px;font-size:12px;line-height:1.5}
+#controlCenter .ccDetails h2{font-size:15px;margin:0 0 5px}
+#controlCenter[data-view="all"] .ccCard .ccRow:nth-child(n+4){display:none}
+#controlCenter[data-view="all"] .ccCardHead{cursor:pointer}
+#controlCenter[data-view="all"] .ccCardHead h2:after{content:" ›";opacity:.75}
+@media (min-width:1050px) and (min-height:650px){
+ #controlCenter .ccBody{padding:18px 25px;gap:12px}
+ #controlCenter .ccGrid{gap:10px}
+ #controlCenter .ccCard{padding:11px 14px}
+ #controlCenter .ccRow{padding:7px 0 5px}
+}
+@media(max-width:760px){
+ #controlCenter{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+ #controlCenter .ccSide{display:flex!important;flex-direction:row!important;gap:4px!important;padding:7px 9px!important;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+ #controlCenter .ccSide .ccBrand{flex:none;margin:0 6px 0 0!important;gap:5px;height:32px}
+ #controlCenter .ccBrand strong{font-size:15px}
+ #controlCenter .ccLogo{width:29px;height:29px}
+ #controlCenter .ccLogo svg{width:17px;height:17px}
+ #controlCenter .ccSide button{flex:0 0 auto;width:auto!important;min-height:32px!important;font-size:10px!important;padding:5px 8px!important}
+ #controlCenter .ccSide .ccProfile{display:none}
+ #controlCenter .ccBody{padding:12px!important}
+ #controlCenter .ccGrid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #controlCenter .ccTitle h1{font-size:23px}
+}
+@media(max-width:450px){
+ #controlCenter .ccGrid{grid-template-columns:1fr!important}
+ #controlCenter .ccTop span{font-size:9px;max-width:60%}
+ #controlCenter .ccCardHead h2{font-size:14px}
+}
+@media(max-height:480px) and (min-width:761px){
+ #controlCenter .ccBody{padding:8px 12px!important;gap:6px}
+ #controlCenter .ccTitle p,#controlCenter[data-view="all"] .ccRow small{display:none}
+ #controlCenter .ccTitle h1{font-size:21px}
+ #controlCenter .ccTrace{height:31px}
+ #controlCenter .ccBanner{padding:6px 10px}
+ #controlCenter .ccCard{padding:7px 9px}
+ #controlCenter .ccRow{min-height:26px;padding:3px 0}
+}
+/* Refined, thin glass chat; preserve layout, theme and touch targets. */
+body[data-theme="redwhite"] #app article{border-color:#fedbdf28;background:linear-gradient(140deg,#ffffff09,#29070d16);border-radius:18px;padding:clamp(8px,1.2vw,18px);gap:7px}
+body[data-theme="redwhite"] #app form{border-color:#efc0c333;background:#27080d80;padding:2px;border-radius:23px}
+body[data-theme="redwhite"] #app #log .me{background:#9d424d44;border-color:#ffd7da22}
+body[data-avatar-palette="human"] #portrait{content:url(tul-human.webp)}
+body[data-avatar-palette="ruby"] #portrait{filter:sepia(1) hue-rotate(305deg) saturate(4) brightness(1.02)}
+body[data-avatar-palette="red"] #portrait{filter:sepia(.45) hue-rotate(310deg) saturate(1.6) brightness(1.04)}
+body[data-avatar-palette="red"] #bust{filter:drop-shadow(0 0 6px #cc33496e)}
+#glint{display:none}
+.chat-mode #live{min-height:27px;padding:3px 9px;font-size:11px;border:1px solid #fff3}.chat-mode #live[aria-pressed="true"]{border-color:#ef8a8a;color:#ffd1d1}
+#app{background:radial-gradient(ellipse at 33% 32%,#0c2038 0%,#040b16 54%,#050812)}
+#field{display:grid;place-items:center;container-type:size;isolation:isolate;touch-action:manipulation;overflow:hidden}
+#art{position:absolute;width:min(99cqw,99cqh);aspect-ratio:1;left:50%;top:50%;transform:translate(-50%,-50%);overflow:hidden;-webkit-mask-image:linear-gradient(transparent 0%,black 1%,black 88%,transparent 100%),linear-gradient(90deg,transparent,black 12%,black 88%,transparent);-webkit-mask-composite:source-in;mask-composite:intersect}
+#portrait{position:absolute;width:100%;height:100%;object-fit:contain;max-width:none;pointer-events:none;user-select:none}
+#light{filter:none;mask-image:none;pointer-events:none}
+#state{font-weight:400;letter-spacing:.035em;font-size:clamp(19px,2vw,28px)}
+#caption{margin-bottom:9px}
+#variants .sel{background:linear-gradient(135deg,#d1f5ff,#b4caff);color:#07162c;font-weight:600}
+#variants button{min-width:68px}
+#log{padding-bottom:12px;scroll-padding-bottom:12px}
+#log p:last-child{margin-bottom:4px}
+article{background:linear-gradient(140deg,#102036b0,#080e1fab);box-shadow:inset 0 1px #a4c8ff18,0 18px 80px #0002}
+#app.focus main{display:flex}#app.focus article,#app.focus header nav button:not(#expand),#app.focus #caption{display:none}
+#app.focus #hero{flex:1;height:100%;width:100%;display:flex}
+#app.focus #state{font-size:18px;margin-bottom:6px}
+.float #expand{display:none}
+.float #hero{height:44%}.float #caption{font-size:12px;margin:2px}
+@container (max-width:420px){#variants button{min-width:58px}header nav button{width:39px}header b{letter-spacing:.12em}}
+@container (max-width:540px) and (max-height:620px){#app.focus #hero{display:flex}}
+@container (min-width:760px) and (max-height:620px){
+ #app:not(.float) #variants{display:flex}
+ #app:not(.float) #variants button{padding-inline:8px;min-width:60px}
+ #app:not(.float) #caption{margin:2px 0 5px}
+ #app:not(.float) article>.bar{position:static}
+}
+#app.focus #hero{width:100%;height:100%}
+#app #art{top:51%;width:min(97cqw,96cqh)}
+#bust{opacity:0;filter:none;mask:none;touch-action:none}
+#light{pointer-events:none}
+#variants button{min-width:0;white-space:nowrap}
+#variants button:active{background:#4085a9}
+@container (max-width:540px){
+ #variants{width:100%;max-width:400px;justify-content:center}
+ #app #variants button{padding-inline:5px;font-size:clamp(11px,3.15cqw,14px);min-width:0;flex:1 1 auto}
+}
+@container (max-height:620px) and (min-width:760px){
+ #app:not(.float) #variants button{padding-inline:5px;font-size:12px;min-width:0}
+}
+@container (max-height:620px){
+ #app:not(.float) main{align-items:stretch}
+ #app:not(.float) article{align-self:stretch;height:100%;min-width:0}
+}
+</style>
+<button hidden id="resetview">Önizlemeyi kapat</button><div id="viewport"><div id="desk">Yüzen pencere denemesi</div>
+<div id="app">
+<header><b><i data-i="mark"></i>ANITA</b><small>LAB 0.4.42</small><nav>
+<button id="expand" aria-label="Portreyi büyüt" data-i="full"></button><button id="gallery" aria-label="Konseptler" data-i="gallery"></button><button id="settings" aria-label="Ayarlar" data-i="settings"></button><button id="float" aria-label="Yüzen panel" data-i="float"></button><button hidden id="min" aria-label="Simgeye küçült" data-i="min"></button>
+</nav></header>
+<main><section id="hero"><div id="field"><div id="art"><img id="portrait" src="tul-overlay.webp" alt="ANITA" draggable="false"><canvas id="bust" aria-label="Tül"></canvas><canvas id="light" aria-hidden="true"></canvas></div></div>
+<div id="state" aria-live="polite">Hazırım</div><small id="caption">Görsel prototip · Simülasyon</small>
+<div id="variants" hidden aria-label="Avatar hareket testleri"><button id="wink">Göz kırp</button><button id="look">Sağ / sol</button><button id="happy">Gülümse</button><button id="sad">Üzül</button><button id="talk">Konuşma</button></div></section>
+<article><div class="bar"><h2>Sohbet</h2><button id="demo"><i data-i="play"></i>Akışı izle</button></div>
+<div id="log" aria-live="polite"><p><strong>ANITA</strong>“Çok beğendim” veya “Projeyi beğenmedim” yazıp yüzümdeki değişimi izle.</p></div>
+<div class="row"><button id="speak"><i data-i="mic"></i>Mikrofon dene</button><button class="glass" id="audio"><i data-i="audio"></i>Ses dene</button><button id="write"><i data-i="pen"></i>Yaz</button></div>
+<form><button type="button" aria-label="Belge seç" id="attach" data-i="clip"></button><input id="entry" placeholder="Mesaj yaz" autocomplete="off" maxlength="400" aria-label="Mesaj"><button aria-label="Gönder" id="send" data-i="send"></button></form>
+<div class="chat-mode"><small id="info">ANITA By WHİTE AI</small><button type="button" id="screenSettings" hidden>Ekran komutları</button><button type="button" id="apps" hidden>Uygulamalar</button><button type="button" id="nativeFloat" hidden>Yüzen ANITA</button><button type="button" id="gemini" hidden>Gemini kapalı · Ayarla</button><button type="button" id="live" hidden aria-pressed="false">Gemini Live</button><button type="button" id="geminiRetry" hidden>Yeniden dene</button><small id="geminiWait" role="status" hidden>Gemini yanıtı bekleniyor…</small></div></article>
+</main></div>
+<button hidden id="bubble" data-i="mark" aria-label="Paneli aç"></button>
+</div><dialog><div class="bar"><h2></h2><button id="close" aria-label="Kapat" data-i="close"></button></div><div id="details"></div></dialog>
+
+<section id="controlCenter" hidden aria-label="Red & White Glass kontrol merkezi">
+ <div class="ccSide">
+  <div class="ccBrand"><div class="ccLogo" data-i="mark"></div><div><strong>ANITA</strong><small>By WHİTE AI</small></div></div>
+  <button data-tab="all" class="active"><i data-i="settings"></i>Genel</button>
+  <button data-tab="voice"><i data-i="audio"></i>Ses ve uyandırma</button>
+  <button data-tab="ai"><i data-i="mic"></i>Yapay zekâ</button>
+  <button data-tab="tablet"><i data-i="float"></i>Tablet kontrolü</button>
+  <button data-tab="routines"><i data-i="play"></i>Kestirmeler</button>
+  <button data-tab="privacy"><i data-i="settings"></i>Gizlilik ve izinler</button>
+  <button data-tab="about"><i data-i="mark"></i>Hakkında</button>
+  <div class="ccProfile"><img src="tul-overlay.webp" alt="ANITA"><div><b>ANITA</b><small>Kişisel asistan</small></div></div>
+ </div>
+ <div class="ccBody">
+  <div class="ccTop"><span>ANITA | Advanced Neural Intelligence &amp; Task Assistant</span><button id="ccClose" type="button">Ana ekrana dön ×</button></div>
+  <div class="ccTitle"><div><h1>Kontrol merkezi</h1><p>Asistanını, sesini ve tabletini tek yerden yönet.</p></div><svg class="ccTrace" viewBox="0 0 320 95" aria-hidden="true"><path d="M4 15h92l25 25h100l30 25h65M40 33h57l26 25h70l29 24h60M15 51h82l25 25h62l18 16h54" stroke="currentColor" fill="none" stroke-width="1"/><circle cx="4" cy="15" r="3"/><circle cx="40" cy="33" r="3"/><circle cx="15" cy="51" r="3"/><circle cx="316" cy="65" r="3"/><circle cx="282" cy="82" r="3"/></svg></div>
+  <div class="ccBanner"><div><strong>Yerel komutlar, güvenli kontrol</strong><small>Tablet yönetimi cihazında • Ayrı yapay zekâ sohbeti</small></div><span class="ccBadge">Yerel motor</span></div>
+  <div class="ccGrid" id="ccGrid">
+   <div class="ccCard" data-card="voice"><div class="ccCardHead"><div class="ccIcon" data-i="audio"></div><div><h2>Ses ve uyandırma</h2><small>CİHAZ İÇİ</small></div></div><div class="ccRow"><div><strong>Yüzen ANITA</strong><small id="ccFloatState">Durum bekleniyor</small></div><button data-action="floating">Yönet</button></div><div class="ccRow"><div><strong>Anita deyince dinle</strong><small>Yüzen ANITA açılırken seçilir</small></div><span class="ccBadge">Yerel</span></div></div>
+   <div class="ccCard" data-card="ai"><div class="ccCardHead"><div class="ccIcon" data-i="mic"></div><div><h2>Yapay zekâ motoru</h2><small>SOHBET</small></div></div><div class="ccRow"><div><strong>Gemini sohbet</strong><small id="ccGeminiState">Durum bekleniyor</small></div><button data-action="gemini">Ayarla</button></div><div class="ccRow"><div><strong>Gemini Live</strong><small>Ayrı karşılıklı sesli sohbet</small></div><button data-action="live" id="ccLive">Başlat</button></div><div class="ccRow"><div><strong>API anahtarı</strong><small>Cihazda şifreli saklama</small></div><span id="ccKey" class="ccBadge">Kontrol</span></div></div>
+   <div class="ccCard" data-card="tablet"><div class="ccCardHead"><div class="ccIcon" data-i="float"></div><div><h2>Tablet kontrolü</h2><small>TEMEL KONTROLLER</small></div></div><div class="ccRow"><div><strong>Sistem ve ekran komutları</strong><small id="ccScreenState">İzin kontrol ediliyor</small></div><button data-action="screen">İzinler</button></div><div class="ccRow"><div><strong>Sesli komut listesi</strong><small>Ses, parlaklık, uygulamalar</small></div><button data-action="commands">Göster</button></div><div class="ccRow"><div><strong>Uygulamalar</strong><small>Tabletteki yüklü uygulamalar</small></div><button data-action="apps">Liste</button></div></div>
+   <div class="ccCard" data-card="routines"><div class="ccCardHead"><div class="ccIcon" data-i="play"></div><div><h2>Kestirmeler</h2><small>YOL HARİTASI</small></div></div><div class="ccRow"><div><strong>Video modu</strong><small>YouTube · ses · parlaklık</small></div><span class="ccBadge">Planlanan</span></div><div class="ccRow"><div><strong>Kişisel rutinler</strong><small>Tek komut, birden fazla işlem</small></div><span class="ccBadge">Planlanan</span></div></div>
+   <div class="ccCard" data-card="privacy"><div class="ccCardHead"><div class="ccIcon" data-i="settings"></div><div><h2>Gizlilik ve izinler</h2><small>KONTROL SENDE</small></div></div><div class="ccRow"><div><strong>Mikrofon</strong><small id="ccMic">İzin kontrol ediliyor</small></div><button data-action="floating">Yönet</button></div><div class="ccRow"><div><strong>Parlaklık ve erişilebilirlik</strong><small id="ccBrightness">İzin kontrol ediliyor</small></div><button data-action="screen">Ayarla</button></div><div class="ccRow"><div><strong>Yerel uyandırma</strong><small>Ortam sesi kaydedilmez</small></div><span class="ccBadge">Cihaz içi</span></div></div>
+   <div class="ccCard" data-card="about"><div class="ccCardHead"><div class="ccIcon" data-i="mark"></div><div><h2>Sistem bilgisi</h2><small>WHİTE AI</small></div></div><div class="ccRow"><div><strong>ANITA sürümü</strong><small>Geliştirme test sürümü</small></div><span class="ccBadge">0.4.42</span></div><div class="ccRow"><div><strong>Görünüm</strong><small>Red &amp; White Glass</small></div><button data-action="classic">Klasik tema</button></div><div class="ccRow"><div><strong>Avatar karakteri</strong><small>Klasik / İnsan yüzlü / Tam kırmızı</small></div><button data-action="palette" id="ccAvatarPalette">Beyaz</button></div><div class="ccRow"><div><strong>Donanım</strong><small id="ccDevice">Android</small></div></div></div>
+   <div class="ccDetails" id="ccCommands" hidden><h2>Sesli komutlar</h2>Uygulamalar: “YouTube’u aç”, “Instagram’ı aç”, “YouTube’da Galatasaray maç özetini bul”.
+Tablet: “Ana ekrana dön”, “Geri git”, “Son uygulamaları göster”, “Bildirim panelini aç/kapat”, “Hızlı ayarları aç”, “Ekranı kilitle”.
+Ses: “Sesi artır”, “Sesi azalt”, “Sesi kapat”, “Sesi aç”, “Sesi yüzde 50 yap”.
+Ekran: “Parlaklığı yüzde 70 yap”, “Ekranı karart”, “Ekranı parlat”, “Otomatik parlaklığı aç”.
+Ekran görüntüsü: “Ekran resmi al”, “Ekranı paylaş”.
+Bilgi: “Şarjım yüzde kaç?”, “Wi-Fi ayarlarını aç”, “Bluetooth ayarlarını aç”, “Ne kadar boş depolama alanım var?”.</div>
+  </div>
+  <div class="ccBottom">ANITA By WHİTE AI • RED &amp; WHITE GLASS · TEST</div>
+ </div>
+</section>
+<input type="file" hidden id="sound" accept="audio/*"><input type="file" hidden id="file">
+<script>
+// A fully opaque portrait is independent of the effects surface.
+function radiance(){
+ const field=$('#field'),art=$('#art'),canvas=$('#light'),g=canvas.getContext('2d')
+ const stars=Array.from({length:350},(_,i)=>[Math.random()*6.283,.41+Math.random()*.28,Math.random(),Math.random()])
+ const light=['#95eaff','#62e8ff','#ba9aff','#a0dfff','#82afff','#dbc0ff','#8effdc','#ffb48e','#becce8']
+ let last=0,tx=.5,ty=.86,flash=-9
+ field.onpointerdown=e=>{
+  let box=art.getBoundingClientRect()
+  tx=(e.clientX-box.left)/box.width;ty=(e.clientY-box.top)/box.height;flash=performance.now()/1000
+ }
+ function tick(ms){
+  if(mini||document.hidden||ms-last<(low?120:s===0?50:32))return
+  last=ms
+  const size=Math.min(1100,Math.round(art.clientWidth*Math.min(devicePixelRatio,2)))
+  if(!size||!g)return
+  if(canvas.width!==size)canvas.width=canvas.height=size
+  g.setTransform(size,0,0,size,0,0)
+  g.clearRect(0,0,1,1);g.globalCompositeOperation='lighter'
+  let t=ms/1000,c=light[s],v=low?0:t,energy=Math.min(1,a+.12+.07*Math.sin(v*2))
+  function mote(x,y,r,alpha,color=c){
+   g.globalAlpha=alpha;g.fillStyle=color;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()
+  }
+  function glow(x,y,r,alpha){
+   let q=g.createRadialGradient(x,y,0,x,y,r)
+   q.addColorStop(0,c);q.addColorStop(1,c+'00');g.fillStyle=q;g.globalAlpha=alpha;g.fillRect(x-r,y-r,2*r,2*r)
+  }
+  for(let [p,r,h,b] of stars){
+   let phi=p+v*(.042+.035*b),z=Math.sin(phi)*r,sc=1/(1-.33*z)
+   let x=.5+r*Math.cos(phi)*sc,y=.5+((h+v*(.015+b*.03))%1-.5)*sc
+   if(Math.abs(x-.5)<.19&&y<.68)continue
+   let l=(.5+.45*Math.sin(p*17+v*2.4))*(.55+energy*.4)
+   mote(x,y,(.00065+.0016*b)*sc,l,b>.6?'#ffffff':c)
+  }
+  if(n===0){
+   for(let side of [-1,1]){
+    for(let j=0;j<9;j++){
+     let u=(v*(.21+.006*j)+j/9)%1
+     let x=.51+side*(.185+.20*u**3+.016*Math.sin(j)+.01*Math.sin(v+j))
+     let y=.25+.72*u
+     glow(x,y,.024,.26);mote(x,y,.0025,.94,'white')
+    }
+   }
+   glow(.505,.883,.085+.11*energy,.5)
+  }
+  if(n===3||s===6||s===2||s===4){
+   let angle=v*(s===4?2:.75)
+   for(let j=0;j<65;j++)mote(.507+Math.cos(angle-j*.013)*.432,.445+Math.sin(angle-j*.013)*.432,.0023,(65-j)/75)
+  }
+  if(n===1||n===2)glow(.5+.29*Math.sin(v),.22+.12*Math.cos(v),.14,.24+energy*.32)
+  if(!low&&t-flash<1.25){
+   let b=(t-flash)/1.25
+   g.strokeStyle=c;g.globalAlpha=(1-b)*.7;g.lineWidth=.002;g.beginPath();g.arc(tx,ty,b*.48,0,Math.PI*2);g.stroke()
+   glow(tx,ty,.17,(1-b)*.52)
+  }
+  if(s===1||s===3){
+   for(let j=-28;j<=28;j++){
+    let h=.002+Math.pow(Math.cos(j*.055),2)*(.004+energy*.036*(1+Math.sin(j*.65+v*7)))
+    g.globalAlpha=.9;g.fillStyle=c;g.fillRect(.5+j*.009,.914-h,.003,h*2)
+   }
+  }
+ }
+ return tick
+}
+// Tül • sculpted front shell for restrained, front-facing motion.
+// Coordinates use the original 627 px portrait's orthographic camera.
+function startTul(transparent=false){
+ const cv=$('#bust'),img=$('#portrait'),field=$('#field')
+ let gl=cv.getContext('webgl',{alpha:transparent,premultipliedAlpha:false,antialias:true,powerPreference:'low-power'})
+ function safe(){cv.hidden=true;renderer='Sabit portre';state(s,mode==='file'?'Yerel ses':'Tül')}
+ if(!gl)return safe()
+ cv.addEventListener('webglcontextlost',safe)
+ const P=gl.createProgram()
+ function shader(kind,text){
+  let sh=gl.createShader(kind);gl.shaderSource(sh,text);gl.compileShader(sh)
+  if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh))
+  gl.attachShader(P,sh)
+ }
+ shader(gl.VERTEX_SHADER,`precision highp float;
+ attribute vec3 vertex;
+ uniform vec4 head;
+ uniform vec2 expression;
+ uniform vec4 face;
+ uniform float humanMode;
+ varying vec2 uv;
+ varying float rim;
+ void main(){
+  vec3 p=vertex-vec3(320.,209.,0.);
+  uv=vertex.xy;
+  float neck=1.-smoothstep(320.,476.,vertex.y);
+  float joint=neck*(1.-smoothstep(124.,240.,abs(p.x)));
+  float jaw=face.w*smoothstep(273.,307.,vertex.y)*(1.-smoothstep(341.,360.,vertex.y))*(1.-smoothstep(20.,75.,abs(p.x)));
+  float happy=max(expression.y,0.);
+  float sad=max(-expression.y,0.);
+  if(humanMode>.5){jaw*=.12;happy*=.26;sad*=.28;}
+  float cheek=exp(-dot((uv-vec2(320.+sign(p.x)*53.,231.))/vec2(32.,29.),(uv-vec2(320.+sign(p.x)*53.,231.))/vec2(32.,29.)));
+  vec2 mc=vec2((abs(p.x)-28.)/19.,(uv.y-291.)/17.);
+  float corner=exp(-dot(mc,mc));
+  p.y-=corner*(9.*happy-5.8*sad)+cheek*(6.*happy-2.*sad);
+  p.z+=cheek*4.5*happy;
+  p.x+=sign(p.x)*corner*happy*5.;
+  float opening=jaw*.165;
+  vec2 hinge=p.yz-vec2(7.,12.);
+  p.yz=vec2(cos(opening)*hinge.x+sin(opening)*hinge.y,cos(opening)*hinge.y-sin(opening)*hinge.x)+vec2(7.,12.);
+  float y=head.x*joint,x=head.y*joint,r=head.z*joint;
+  p.xz=mat2(cos(y),-sin(y),sin(y),cos(y))*p.xz;
+  p.yz=mat2(cos(x),sin(x),-sin(x),cos(x))*p.yz;
+  p.xy=mat2(cos(r),sin(r),-sin(r),cos(r))*p.xy;
+  p.y+=head.w*(1.-smoothstep(465.,620.,vertex.y));
+  rim=p.x*.005*y;
+  gl_Position=vec4((p.x+6.5)/313.5,(-p.y+104.5)/313.5,-p.z/400.,1.);
+ }`)
+ shader(gl.FRAGMENT_SHADER,`precision highp float;
+ varying vec2 uv;
+ varying float rim;
+ uniform sampler2D art;
+ uniform sampler2D humanArt;
+ uniform float humanMode;
+ uniform float rubyMode;
+ uniform float redMode;
+ uniform vec4 face;
+ uniform vec2 eyes;
+ uniform vec2 expression;
+ float bell(float t){return exp(-t*t);}
+ vec4 humanPixel(vec2 pos){
+   return texture2D(humanArt,clamp(pos,vec2(1.),vec2(625.))/627.);
+ }
+ vec3 humanFace(vec2 pos,vec3 base){
+   // The new portrait has real eyes. Compress only each eyelid region during a blink.
+   float direction=pos.x<315.?-1.:1.;
+   vec2 center=vec2(direction<0.?266.5:362.5,192.5);
+   vec2 ep=pos-center;
+   float open=direction<0.?eyes.x:eyes.y;
+   open*=1.-.16*max(expression.y,0.)-.18*max(-expression.y,0.);
+   float zone=(1.-smoothstep(19.,28.,abs(ep.x)))*(1.-smoothstep(10.,17.,abs(ep.y)));
+   float scale=.12+.88*open;
+   float compressed=ep.y/scale;
+   float warp=clamp(compressed,-16.,16.);
+   vec3 blinkColor=humanPixel(vec2(pos.x,center.y+warp)).rgb;
+   // Closed lid uses adjacent skin, so a wink never draws an artificial dark rectangle.
+   float lidMask=smoothstep(7.0,13.,abs(compressed));
+   vec3 lidSkin=humanPixel(vec2(pos.x,center.y+sign(ep.y)*14.)).rgb;
+   blinkColor=mix(blinkColor,lidSkin,lidMask*(1.-open));
+   base=mix(base,blinkColor,zone*(1.-open)*.96);
+   float lash=bell(ep.y/1.25)*(1.-smoothstep(15.,24.,abs(ep.x)))*(1.-open);
+   base=mix(base,vec3(.24,.105,.105),lash*.72);
+   // Inverse-warp the photograph's actual lips instead of painting over them.
+   // Landmarks measured on the retained 627 px human portrait.
+   float x=(pos.x-314.)/39.;
+   float ar=abs(x);
+   if(ar<1.12 && pos.y>268. && pos.y<319.){
+     float span=pow(max(0.,1.-x*x),.82);
+     float seam=292.0-6.4*min(1.,x*x);
+     float happy=max(expression.y,0.),sad=max(-expression.y,0.);
+     float emotionCurve=(happy*.9-sad*.8)*min(1.,x*x)*(1.-smoothstep(.85,1.12,ar));
+     float y=pos.y+emotionCurve;
+     float jaw=clamp(face.w,0.,1.);
+     float mouthOpen=smoothstep(.08,.97,jaw);
+     float up=mouthOpen*1.25*span;
+     float down=mouthOpen*4.4*span;
+     float top=seam-up, bottom=seam+down;
+     float sampleY=y;
+     if(y<top){
+       sampleY=y+up*(1.-smoothstep(0.,13.,top-y));
+     }else if(y>bottom){
+       sampleY=y-down*(1.-smoothstep(0.,17.,y-bottom));
+     }else sampleY=seam;
+     float region=(1.-smoothstep(.95,1.12,ar))*(1.-smoothstep(17.,25.,abs(pos.y-seam)));
+     vec3 lip=humanPixel(vec2(pos.x,sampleY)).rgb;
+     base=mix(base,lip,region);
+     float gap=smoothstep(.10,.85,y-top)*smoothstep(.10,.85,bottom-y)*span;
+     gap*=smoothstep(.14,.42,mouthOpen);
+     float inside=clamp((y-top)/max(.1,bottom-top),0.,1.);
+     vec3 seamColor=humanPixel(vec2(pos.x,seam)).rgb;
+     vec3 cavity=mix(seamColor*.61,vec3(.20,.075,.075),inside*.48);
+     // A restrained hint of upper teeth at the widest phonemes, never a flat painted bar.
+     float teeth=(1.-smoothstep(.50,.76,ar))*smoothstep(.68,.96,mouthOpen);
+     teeth*=smoothstep(.08,.28,inside)*(1.-smoothstep(.34,.55,inside));
+     cavity=mix(cavity,vec3(.72,.57,.50),teeth*.35);
+     base=mix(base,cavity,gap*.90);
+   }
+   return base;
+ }
+ vec3 rubyColor(vec3 base,vec2 pos){
+   float lum=max(base.r,max(base.g,base.b));
+   vec3 ruby=vec3(lum*.98,lum*.18,lum*.25);
+   float y=pos.y;
+   float width=mix(40.,98.,smoothstep(68.,153.,y));
+   width=mix(width,30.,smoothstep(244.,344.,y));
+   float faceMask=(1.-smoothstep(width-10.,width+8.,abs(pos.x-320.)))*smoothstep(68.,115.,y)*(1.-smoothstep(323.,346.,y));
+   float detail=pow(lum,.65);
+   float light=bell((pos.x-320.)/80.)*(.7+.3*bell((y-210.)/120.));
+   return mix(ruby,vec3(detail*.78,detail*.56,detail*.59)+vec3(.16,.10,.11)*light,faceMask*.88);
+ }
+ void main(){
+ const float textureSide=${transparent?'627.':'1254.'};
+ vec4 portrait=texture2D(art,clamp(uv,vec2(1.),vec2(625.))/textureSide);
+ if(humanMode>.5){
+   vec4 human=humanPixel(uv);
+   gl_FragColor=vec4(humanFace(uv,human.rgb)*(1.+rim*.5),human.a);
+   return;
+ }
+ vec3 color=rubyMode>.5?rubyColor(portrait.rgb,uv):portrait.rgb;
+ color*=1.+rim;
+ if(redMode>.5){
+   float lum=max(color.r,max(color.g,color.b));
+   float hair=smoothstep(75.,135.,abs(uv.x-320.)) + (1.-smoothstep(65.,120.,uv.y));
+   hair=clamp(hair,0.,1.);
+   vec3 warm=vec3(lum*.98,lum*.14,lum*.21);
+   color=mix(color,warm,hair*.78);
+   float faceMask=(1.-smoothstep(86.,103.,abs(uv.x-320.)))*smoothstep(115.,145.,uv.y)*(1.-smoothstep(315.,355.,uv.y));
+   color+=faceMask*vec3(.075,.048,.054);
+ }
+ vec2 p=uv-vec2(320.,187.);
+ float dx=abs(p.x)-46.;
+ if(abs(p.x)<92. && abs(p.y)<26.){
+   float mask=(1.-smoothstep(7.,23.,abs(p.y)))*(1.-smoothstep(77.,92.,abs(p.x)));
+   vec3 dark=texture2D(art,vec2(uv.x,211.)/textureSide).rgb;
+   if(rubyMode>.5){
+     // Rounded separate eye regions, no rectangular band through the face.
+     float eyeRegion=bell(dx/23.)*bell(p.y/10.);
+     color=mix(color,rubyColor(dark,vec2(uv.x,211.)),eyeRegion*.88);
+   }else color=mix(color,dark,mask);
+   float gaze=p.x-sign(p.x)*46.-face.x;
+   float joy=max(expression.y,0.);
+   float sad=max(-expression.y,0.);
+   float openness=(p.x<0.?eyes.x:eyes.y)*(1.-.24*joy-.36*sad);
+   float u=dx/19.;
+   float arch=max(0.,1.-u*u);
+   float cy=p.y-face.y-.045*dx+joy*(2.3*arch+.09*dx)-sad*(.18*dx+1.3);
+   float top=cy+arch*(5.4*openness-1.8);
+   float bottom=cy-arch*(2.8*openness+1.8);
+   float iris=smoothstep(-1.,.6,top)*(1.-smoothstep(-.5,1.,bottom))*openness*arch;
+   float lid=bell(top/1.05)*arch;
+   float gleam=bell(gaze/3.7)*bell(cy/3.5)*openness;
+   float ray=bell(cy/.95)*bell(gaze/24.)*openness;
+   vec3 ice=mix(vec3(.56,.82,1.),vec3(1.,.28,.35),max(redMode,rubyMode));
+   color+=ice*(.46*lid+.36*iris+gleam+ray*.63+bell(gaze/12.)*bell(cy/8.)*.32*openness);
+   float brow=dx/23.;
+   float curve=max(0.,1.-brow*brow);
+   float lift=13.+4.*curve+joy*2.+sad*(2.-6.5*brow);
+   color+=mix(vec3(.7,.84,1.),vec3(1.,.51,.55),max(redMode,rubyMode))*bell((p.y+lift)/1.75)*curve*(.17+.21*sad+.09*joy);
+ }
+ vec2 lips=uv-vec2(321.,291.);
+ if(abs(lips.x)<42. && abs(lips.y)<28.){
+   float k=lips.x/(30.-expression.x*6.);
+   float span=sqrt(max(0.,1.-k*k));
+   float seam=lips.y+expression.y*k*k*3.9+.85*cos(k*5.);
+   float upper=seam+span*(.5+face.w*2.4);
+   float lower=seam-span*(.35+face.w*6.2);
+   float cavity=smoothstep(-1.,1.,upper)*(1.-smoothstep(-1.,1.,lower))*span;
+   color=mix(color,vec3(.004,.013,.031),cavity);
+   color+=mix(vec3(.46,.75,1.),vec3(1.,.25,.36),max(redMode,rubyMode))*span*(.30*bell(upper/1.15)+.43*bell(lower/1.45)+.085*bell((lower-3.)/2.4));
+ }
+ gl_FragColor=vec4(color,${transparent?"portrait.a":"1."});
+ }`)
+ gl.linkProgram(P);if(!gl.getProgramParameter(P,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(P))
+ gl.useProgram(P)
+ const vertices=[],indices=[],N=144
+ const {exp,sqrt,pow,abs,sin,cos,max,min}=Math
+ const bell=x=>exp(-x*x)
+ function loft(y,rows){
+  for(let i=1;i<rows.length;i++){
+   let [Y,r]=rows[i-1],[Z,l]=rows[i]
+   if(y<=Z)return r+(l-r)*(y-Y)/(Z-Y)
+  }
+  return rows[rows.length-1][1]
+ }
+ for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){
+  const x=i*627/N,y=j*627/N,u=abs(x-320)
+  const radius=loft(y,[[0,16],[38,84],[110,106],[188,101],[240,91],[288,77],[320,53],[342,21],[348,0],[627,0]])
+  let skull=radius*sqrt(max(0,1-(u/max(1,radius))**2))
+  const socket=bell((u-46)/24)*bell((y-187)/18)
+  const cheek=bell((u-56)/25)*bell((y-225)/26)
+  const nose=bell(u/13)*(18*bell((y-225)/33)+21*bell((y-249)/14))
+  const muzzle=bell(u/38)*(21*bell((y-290)/25)+27*bell((y-328)/22))
+  const hair=loft(y,[[0,0],[34,46],[170,22],[330,7],[510,0],[627,0]])*bell((u-106)/43)
+  const neck=loft(y,[[0,0],[300,0],[342,15],[398,21],[467,42],[627,18]])*bell(u/105)
+  vertices.push(x,y,skull-12*socket+9*cheek+nose+muzzle+neck+hair)
+  let q=j*(N+1)+i;if(i&&j)indices.push(q-N-2,q-1,q,q-N-2,q,q-N-1)
+ }
+ function buffer(kind,arr){gl.bindBuffer(kind,gl.createBuffer());gl.bufferData(kind,arr,gl.STATIC_DRAW)}
+ buffer(gl.ARRAY_BUFFER,new Float32Array(vertices));buffer(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices))
+ const loc=gl.getAttribLocation(P,'vertex')
+ gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,3,gl.FLOAT,false,12,0)
+ gl.enable(gl.DEPTH_TEST)
+ gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+ for(let p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE)
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img)
+ // A separate texture keeps both previously approved avatars byte-identical.
+ const originalTexture=gl.getParameter(gl.TEXTURE_BINDING_2D);
+ gl.activeTexture(gl.TEXTURE1);
+ const humanTexture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,humanTexture);
+ for(let p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,0]));
+ gl.uniform1i(gl.getUniformLocation(P,'art'),0);
+ gl.uniform1i(gl.getUniformLocation(P,'humanArt'),1);
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,originalTexture);
+ let humanReady=false;
+ const humanImage=new Image();
+ humanImage.onload=()=>{if(gl.isContextLost())return;gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,humanTexture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,humanImage);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,originalTexture);humanReady=true;};
+ humanImage.src='tul-human.webp';
+ const [H,F,E,eyes,red,human,ruby]=['head','face','expression','eyes','redMode','humanMode','rubyMode'].map(k=>gl.getUniformLocation(P,k))
+ let last=0,blink=-Infinity,wink=-Infinity,next=1.8,yaw=0,pitch=0,gx=0,gy=0,tap=0,x=0,y=0,jaw=0,smile=0,manual=0
+ const time=()=>performance.now()*.001
+ next+=time()
+ function aim(e){
+  let r=cv.getBoundingClientRect()
+  x=max(-1,min(1,2*(e.clientX-r.x)/r.width-1));y=max(-1,min(1,2*(e.clientY-r.y)/r.height-1))
+  tap=time()+2.3
+ }
+ field.addEventListener('pointerdown',aim)
+ field.addEventListener('pointermove',e=>{if(e.buttons)aim(e)})
+ function eyeOpening(elapsed,close,hold,end){
+  if(elapsed<0||elapsed>=end)return 1
+  if(elapsed<close)return 1-elapsed/close
+  if(elapsed<hold)return 0
+  return (elapsed-hold)/(end-hold)
+ }
+ // Keep spontaneous blinks symmetrical. The button winks on screen-left.
+ $('#wink').onclick=()=>{wink=time();blink=-Infinity;next=wink+3}
+ $('#look').onclick=()=>{manual=time()+4.2;tap=0;emotion.until=0}
+ function draw(ms){
+  if(gl.isContextLost())return
+  if(!mini&&!document.hidden&&cv.clientWidth&&ms-last>=(low?62:32)){
+   const t=ms/1000,dt=min(.12,(ms-last)/1000);last=ms
+   let size=min(1100,Math.round(cv.clientWidth*min(2,devicePixelRatio)))
+   if(cv.width!==size){cv.width=cv.height=size;gl.viewport(0,0,size,size)}
+   if(t>next&&!low){blink=t;next=t+2.8+Math.random()*2.9}
+   const open=eyeOpening(t-blink,.09,.13,.26)
+   const winkOpen=eyeOpening(t-wink,.12,.27,.48)
+   let auto=low?0:1
+   let left=emotion.until-t
+   let em=left>0?emotion.val*min(1,left/.92):0
+   let happy=max(0,em),sad=max(0,-em)
+   const phase=t-emotion.start
+   let ax=t<tap?x:t<manual?Math.tanh(2.15*sin((t-manual+4.2)*Math.PI/2.1)):auto*(s===4?.72*sin(t*2):.24*sin(.78*t)+.11*sin(2.2*t)+sad*.21)
+   if(t<manual&&t>=tap)ax*=min(1,(manual-t)*3)
+   
+   let ay=t<tap?y:auto*(s===2?.6:s===1?-.22:.15*sin(t*1.5)+.65*sad-.29*happy)
+   yaw+=(ax*.323-yaw)*(1-exp(-dt*5));pitch+=(-ay*.136-pitch)*(1-exp(-dt*3.8))
+   gx+=(ax*7-gx)*(1-exp(-dt*17));gy+=(ay*2.6-gy)*(1-exp(-dt*17))
+   let laugh=happy*.33*bell((phase-1.1)/.58)*(.68+.32*sin(phase*16))
+   const humanSelected=document.body.dataset.avatarPalette==="human"&&humanReady
+   const jawTarget=max(s===3?a:0,laugh)
+   jaw+=(jawTarget-jaw)*(1-exp(-dt*(humanSelected?10.5:21)))
+   smile+=((em|| (s===6?.9:s===3?.13:0))-smile)*(1-exp(-dt*(em<0?3:4.4)))
+   let nod=happy*.042*bell((phase-1.12)/.66)*sin(phase*13)-sad*.065*bell((phase-.8)/.45)
+   gl.uniform4f(H,yaw,pitch+auto*nod+auto*(s===6?.036*sin(t*5):.009*sin(1.42*t)),yaw*.09+smile*.061*auto,auto*1.35*sin(t*1.4))
+   gl.uniform4f(F,gx,gy,0,jaw)
+   gl.uniform2f(eyes,min(open,winkOpen),open)
+   gl.uniform2f(E,jaw*(.5+.5*cos(t*8)),smile)
+   gl.uniform1f(red,document.body.dataset.avatarPalette==='red'?1:0)
+   const wantsHuman=document.body.dataset.avatarPalette==='human'
+   gl.uniform1f(human,wantsHuman&&humanReady?1:0)
+   gl.uniform1f(ruby,document.body.dataset.avatarPalette==='ruby'?1:0)
+   if(transparent)gl.clearColor(0,0,0,0);else gl.clearColor(.018,.04,.08,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+   gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0)
+   if(cv.style.opacity!=='1'){cv.style.opacity='1';renderer='Tül 3B';state(s,mode==='file'?'Yerel ses':'Simülasyon')}
+  }
+  requestAnimationFrame(draw)
+ }
+ requestAnimationFrame(draw)
+}
+const $=q=>document.querySelector(q),on=(id,fn)=>$('#'+id).onclick=fn
+const paths={mark:'M1 5l6 14L12 8l5 11 6-14M6 5l1.5 4L9 5M15 5l1.5 4L18 5',gallery:'M3 4h18v16H3zM3 16l6-6 5 5 3-3 4 4M16 8h.1',settings:'M4 7h3m4 0h9M7 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M4 17h9m4 0h3M13 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0',float:'M3 4h18v16H3zM11 11h7v6h-7z',min:'M5 12h14',play:'M6 4l13 8-13 8z',mic:'M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v4',audio:'M3 11v2m4-6v10m5-14v18m5-14v10m4-6v2',pen:'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4',clip:'M20 11l-9 9C5 26-3 18 4 11l8-8c5-4 10 2 6 6l-9 9c-2 2-5-1-3-3l8-8',send:'M12 20V4m-7 7 7-7 7 7',close:'M5 5l14 14M5 19L19 5',full:'M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6'}
+const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'
+document.querySelectorAll('[data-i]').forEach(el=>el.innerHTML=icon(el.dataset.i))
+const names=['Hazırım','Dinliyorum','Düşünüyorum','Konuşuyorum','Araştırıyorum','Görevi yürütüyorum','Görev tamamlandı','Bağlantı kesildi','Çevrimdışı']
+let n=0,s=0,a=0,low=matchMedia('(prefers-reduced-motion:reduce)').matches,mini=false,renderer='Işık tepkisi',timer,serial=0,ctx,stream,source,meter,mode='',tasks=[],memory=[]
+const caption=$('#caption'),panel=$('#app'),bubble=$('#bubble'),dlg=$('dialog'),details=$('#details')
+function state(i,txt='Simülasyon'){
+ s=i;$('#state').textContent=names[i];caption.textContent=txt+' · '+renderer
+ $('#portrait').style.visibility=renderer==='Tül 3B'?'hidden':'visible'
+}
+function stop(){
+ serial++;clearTimeout(timer);mode='';meter=null
+ stream?.getTracks().forEach(x=>x.stop());stream=null
+ if(source){source.onended=null;try{source.stop()}catch{}source.disconnect();source=null}
+ ctx?.close().catch(()=>{});ctx=null
+ paintVoiceButton();$('#demo').innerHTML=icon('play')+'Akışı izle'
+ state(navigator.onLine?0:8)
+}
+const audioSamples=new Float32Array(1024);function levels(t){
+ if(meter){
+ let data=audioSamples;meter.getFloatTimeDomainData(data)
+ a=.4*a+.6*Math.min(1,Math.sqrt(data.reduce((v,x)=>v+x*x,0)/data.length)*6)
+ }else a=s==3?.18+.82*Math.abs(Math.sin(t*.013)*Math.cos(t*.007)):s===1?.28+.22*Math.sin(t*.006):s==6?.77:s==5?.42:0
+ try{paint(t)}catch{paint=()=>{}}
+ requestAnimationFrame(levels)
+}
+requestAnimationFrame(levels)
+let paint=()=>{}
+try{paint=radiance()}catch{}
+const emotion={val:0,start:0,until:0}
+function reactTo(val){
+ const now=performance.now()/1000
+ emotion.val=val;emotion.start=now;emotion.until=now+4.6
+}
+on('happy',()=>reactTo(1))
+on('sad',()=>reactTo(-1))
+function sentiment(msg){
+ const t=msg.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9 ]/g,' ').trim()
+ const part=t.split(/ (?:ama|fakat|ancak) /).pop()
+ if(/\b(?:begenmedim|begenmiyorum|begenemedim|olmadi|olmamis|berbat|begenmem|sevmedim|hosuma gitmedi|guzel (?:degil|olmamis)|hic iyi degil|iyi degil|kotu olmus|uzuldum|hayal kirikligi|yapamadin|begenmedik)\b/.test(part))return -1
+ if(/\b(?:begendim|begendik|bayildim|guzel|harika|mukemmel|tesekkurler|sevindim|basardin|eline saglik|cok iyi|aferin|super|hosuma gitti|gulumse)\b/.test(part))return 1
+ return 0
+}
+function approved(msg){
+ const t=msg.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9 ]/g,' ').trim().replace(/ +/g,' ')
+ return /^(?:anita )?(?:aynen|tamam|tamamdir|oldu|onayliyorum|onayladim|dogru|evet)(?: ortak| anita)?$/.test(t)
+}
+function applyAvatarPalette(palette,persist=false){
+ if(!['white','red','human','ruby'].includes(palette))return
+ document.body.dataset.avatarPalette=palette;
+ const button=$('#ccAvatarPalette');if(button){button.textContent=({white:'Beyaz',red:'Kırmızı',human:'İnsan yüzlü',ruby:'Tam kırmızı'})[palette];button.setAttribute('aria-label','Avatar rengi: '+button.textContent+'. Değiştir')}
+ if(persist&&window.AnitaNative&&typeof window.AnitaNative.setAvatarPalette==='function')window.AnitaNative.setAvatarPalette(palette)
+}
+function toggleAvatarPalette(){show('Avatar karakteri','Karakter seçenekleri bağımsızdır.');for(const [id,label] of [['white','Klasik beyaz'],['red','Klasik kırmızı'],['human','İnsan yüzlü ANITA'],['ruby','Tam kırmızı hologram']])option(label,()=>{applyAvatarPalette(id,true);dlg.close()})}
+function readyTul(){
+ try{startTul(true)}catch(err){console.warn(err);renderer='Sabit portre';state(s)}
+}
+if($('#portrait').complete)readyTul()
+else $('#portrait').addEventListener('load',readyTul,{once:true})
+on('talk',()=>run([3,3,6],1950))
+on('expand',()=>{
+ const focused=panel.classList.toggle('focus')
+ $('#expand').innerHTML=icon(focused?'min':'full')
+ $('#expand').ariaLabel=focused?'Sohbete dön':'Portreyi büyüt'
+ if(mode)stop()
+})
+state(navigator.onLine?0:8)
+function say(txt,user=false){
+ let p=document.createElement('p');if(user)p.className='me';else p.innerHTML='<strong>ANITA</strong>'
+ p.append(txt);$('#log').append(p);$('#log').scrollTop=$('#log').scrollHeight
+}
+function run(list,delay,end){
+ stop();mode='demo';$('#demo').textContent='Akışı durdur'
+ function next(){if(!list.length){stop();end?.();return}state(list.shift());timer=setTimeout(next,delay)}
+ next()
+}
+on('demo',()=>mode==='demo'?stop():run([1,2,4,5,6,3,7,8,0],2350))
+function show(title,txt){
+ $('dialog h2').textContent=title;details.replaceChildren();let p=document.createElement('p');p.textContent=txt;details.append(p)
+ if(!dlg.open)dlg.showModal()
+}
+function option(txt,cb){let el=document.createElement('button');el.textContent=txt;el.onclick=cb;details.append(el)}
+on('close',()=>dlg.close())
+on('settings',()=>{
+ if(document.body.dataset.theme==='redwhite'){openControlCenter();return}
+ show('Ayarlar','Gemini metin modu isteğe bağlıdır. Cihaz görevleri ve kalıcı notlar bağlı değil. Bakış için parmağını portrede gezdir. Gemini açıksa Konuş düğmesi Türkçe bas-konuş içindir. Kapalıysa Mikrofon dene yalnızca ses şiddetini ölçer. Ses dene yerel kaydın şiddetini ışığa ve çeneye aktarır. Ses kaydedilmez ve gönderilmez.')
+ option('Red & White Glass · Yeni kontrol merkezi',()=>{dlg.close();selectControlTheme('redwhite');openControlCenter()})
+ option('Avatar karakteri seç',toggleAvatarPalette)
+ option('Görevler',()=>show('Geçici görevler',tasks.join(' • ')||'“Görev ekle markete git” yazabilirsin. Bildirim kurulmaz.'))
+ option('Hafıza',()=>show('Geçici hafıza',memory.join(' • ')||'“Not al mavi klasör” yazabilirsin. Sekme kapandığında silinir.'))
+ option(low?'Hareketi artır':'Hareketi azalt',()=>{low=!low;dlg.close()})
+ option('Ses dosyası seç',()=>{dlg.close();$('#sound').click()})
+ option('Ekran örnekleri',()=>{dlg.close();screens()});option('Tasarım panosu',()=>$('#gallery').click())
+})
+on('gallery',()=>{show('ANITA • Konseptler','Bu sürümde sadece sol üstteki Tül üzerinde çalışıyoruz.');let im=new Image();im.src='concept.png';im.alt='Dört holografik görünüm';details.append(im)})
+on('speak',()=>{if(geminiOn&&geminiBridge){if(!geminiBusy){if(mode)stop();geminiBridge.voice()}return}if(mode&&mode!=='demo'){stop();return} stop()
+ show('Mikrofon denemesi','Mikrofon ses şiddetini ışığa dönüştürür. Konuşmayı metne çevirmez. Durdur’a dokunduğunda veya sekmeyi gizlediğinde kapanır.')
+ option('Dinlemeyi başlat',()=>{dlg.close();listen()})})
+on('audio',()=>$('#sound').click())
+$('#sound').onchange=e=>{let f=e.target.files[0];e.target.value='';if(f)listen(f)}
+async function listen(file){
+ stop();let ticket=serial
+ try{
+ mode=file?'file':'mic';$('#speak').textContent='Durdur'
+ if(file&&file.size>12*1024*1024)throw Error('size')
+ let c=ctx=new AudioContext();await c.resume();if(ticket!==serial)return
+ let node=c.createAnalyser();node.fftSize=1024
+ if(file){
+ let buf=await c.decodeAudioData(await file.arrayBuffer());if(ticket!==serial)return
+ source=c.createBufferSource();source.buffer=buf;source.connect(node);node.connect(c.destination);source.onended=stop;source.start();state(3,'Yerel ses · Genlik')
+ }else{
+ let st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true}})
+ if(ticket!==serial){st.getTracks().forEach(x=>x.stop());return}
+ stream=st;source=c.createMediaStreamSource(st);source.connect(node);st.getTracks()[0].onended=stop;state(1,'Canlı mikrofon')
+ }
+ meter=node
+ }catch(e){if(ticket===serial){stop();show('Ses denemesi',file?'12 MB altında kısa, desteklenen bir ses kaydı seç.':'Mikrofona erişemedim. Tarayıcı iznini kontrol et veya Ses dene ile bir kayıt seç.')}}
+}
+on('attach',()=>$('#file').click())
+$('#file').onchange=e=>{let f=e.target.files[0];if(f)show('Belge seçildi',f.name+' · Yalnızca dosya adı gösteriliyor. İçerik okunmadı veya yüklenmedi.');e.target.value=''}
+on('write',()=>$('#entry').focus())
+const geminiBridge=window.AnitaNative
+let geminiOn=false,geminiBusy=false,geminiPending='',geminiFailed='',geminiModelLabel=''
+let liveActive=false;
+let voicePhase='idle',geminiPendingVoice=false,geminiFailedVoice=false
+const geminiButton=$('#gemini'), geminiSend=$('#send'),geminiRetry=$('#geminiRetry'),geminiWait=$('#geminiWait')
+function paintVoiceButton(){
+ const label=voicePhase==='speaking'?'Sesi durdur':voicePhase==='preparing'?'Sesi durdur':
+   voicePhase==='starting'||voicePhase==='listening'||voicePhase==='processing'?'Dinlemeyi durdur':
+   geminiOn?'Konuş':'Mikrofon dene'
+ const button=$('#speak')
+ button.innerHTML=icon('mic')+label
+ button.setAttribute('aria-label',label)
+}
+window.anitaLiveEvent=(active,phase,detail)=>{
+ liveActive=active;
+ $('#live').textContent=active?'Live · Bitir':'Gemini Live';
+ $('#live').setAttribute('aria-pressed',String(active));
+ $('#ccLive').textContent=active?'Bitir':'Başlat';
+ $('#send').disabled=active;$('#speak').disabled=active;$('#audio').disabled=active;
+ if(active){state(phase==='speaking'?3:phase==='listening'?1:2,detail)}
+ else{state(navigator.onLine?0:8);say(detail)}
+}
+window.anitaVoiceEvent=(type,value)=>{
+ if(type==='problem'){say(value);return}
+ if(type==='transcript'){submitChat(value,true);return}
+ if(type!=='state')return
+ voicePhase=value
+ paintVoiceButton()
+ if(value==='starting'){$('#state').textContent='Mikrofon açılıyor…'}
+ if(value==='listening'){$('#state').textContent='Dinliyorum…'}
+ if(value==='processing'){$('#state').textContent='Konuşmayı yazıya çeviriyorum…'}
+ if(value==='preparing'){$('#state').textContent='Ses hazırlanıyor…'}
+ if(value==='speaking')state(3,'Sesli yanıt')
+ if(value==='idle')state(navigator.onLine?0:8)
+}
+window.anitaGeminiStatus=(on,configured,label)=>{
+ const changed=geminiModelLabel&&label&&geminiModelLabel!==label
+ geminiModelLabel=label||geminiModelLabel
+ geminiOn=Boolean(on)
+ if(!geminiOn||changed){geminiFailed='';geminiRetry.hidden=true}
+ geminiButton.textContent=geminiOn?(geminiModelLabel||'Gemini açık')+' · Ayarlar':configured?'Gemini kapalı · Ayarlar':'Gemini kapalı · Ayarla'
+ geminiButton.setAttribute('aria-pressed',String(geminiOn));paintVoiceButton()
+}
+window.anitaGeminiResult=(ok,message,retryable)=>{
+ const previous=geminiPending, previousVoice=geminiPendingVoice
+ geminiBusy=false;geminiPending='';geminiSend.disabled=false;geminiButton.disabled=false;geminiWait.hidden=true
+ geminiFailed=!ok&&retryable&&geminiOn?previous:''
+ geminiFailedVoice=Boolean(geminiFailed)&&previousVoice
+ geminiRetry.hidden=!(geminiFailed)
+ if(ok){say(message);if(!previousVoice)run([3],700)}
+ else say(message)
+}
+function askGemini(value,spoken=false){
+ if(!geminiOn||!geminiBridge||geminiBusy||!value)return
+ geminiBusy=true;geminiPending=value;geminiPendingVoice=spoken;geminiFailed='';geminiRetry.hidden=true
+ geminiSend.disabled=true;geminiButton.disabled=true;geminiWait.hidden=false
+ try{geminiBridge.send(value,spoken)}catch(ex){window.anitaGeminiResult(false,'Gemini isteği gönderilemedi.',true)}
+}
+geminiRetry.onclick=()=>askGemini(geminiFailed,geminiFailedVoice)
+if(geminiBridge){
+ geminiButton.hidden=false
+ geminiButton.onclick=()=>geminiBridge.configure()
+ if(typeof geminiBridge.live==='function'){$('#live').hidden=false;$('#live').onclick=()=>{if(mode)stop();geminiBridge.live()}}
+ geminiBridge.status()
+}
+$('form').onsubmit=e=>{
+ e.preventDefault()
+ if(submitChat($('#entry').value,false))$('#entry').value=''
+}
+function submitChat(raw,spoken){
+ const value=String(raw||'').trim()
+ if(!value||liveActive||geminiBusy||voicePhase==='starting'||voicePhase==='listening'||voicePhase==='processing')return false
+ if(!spoken&&voicePhase!=='idle')return false
+ say(value,true)
+ let m=value.match(/^(görev ekle|not al)[: ]+(.+)/iu)
+ if(m){let list=/^g/i.test(m[1])?tasks:memory;list.push(m[2]);say('Bu sekmedeki '+(list===tasks?'görevlere':'notlara')+' ekledim.');run([5,6],950);return true}
+ let feeling=sentiment(value)
+ if(approved(value)){$('#wink').click();if(!geminiOn){say('Tamamdır.');return true}}
+ if(feeling){
+  stop();reactTo(feeling)
+  if(!geminiOn){say(feeling>0?'Beğenmene sevindim.':'Anladım. En çok hangi kısmı değiştirmemi istersin?');return true}
+ }
+ if(geminiOn&&geminiBridge){
+  askGemini(value,spoken)
+  return true
+ }
+ let search=/araştır|internet/iu.test(value)
+ run(search?[2,4,3]:[2,3],1350,()=>say(search?'Arama animasyonunu izledin. İnternete sorgu göndermedim.':'Bu bir hareket denemesi. “Not al” veya “Görev ekle” ile geçici kayıt oluşturabilirsin.'))
+ return true
+}
+on('float',()=>{let f=panel.classList.toggle('float');requestAnimationFrame(()=>$('#log').scrollTop=$('#log').scrollHeight);$('#min').hidden=!f;$('#float').innerHTML=icon(f?'full':'float');$('#float').ariaLabel=f?'Büyüt':'Yüzen panel'})
+on('min',()=>{stop();mini=true;panel.hidden=true;bubble.hidden=false})
+let drag
+bubble.onpointerdown=e=>{drag=[e.clientX,e.clientY];bubble.setPointerCapture(e.pointerId)}
+bubble.onpointermove=e=>{if(!drag||Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<6)return;drag[2]=true;bubble.style.left=Math.max(0,Math.min(vp.clientWidth-74,(e.clientX-vp.getBoundingClientRect().left)*vp.clientWidth/vp.getBoundingClientRect().width-36))+'px';bubble.style.top=Math.max(0,Math.min(vp.clientHeight-74,(e.clientY-vp.getBoundingClientRect().top)*vp.clientHeight/vp.getBoundingClientRect().height-36))+'px'}
+bubble.onpointerup=e=>{if(!drag?.[2])restore();drag=null}
+bubble.onpointercancel=()=>drag=null
+bubble.onclick=e=>{if(!e.detail)restore()}
+function restore(){mini=false;bubble.hidden=true;panel.hidden=false}
+window.onresize=()=>{bubble.style.left=bubble.style.top=''}
+document.onvisibilitychange=()=>{if(document.hidden)stop()}
+window.onpagehide=stop;window.onoffline=()=>{stop();state(7,'Tarayıcı');timer=setTimeout(()=>state(8,'Tarayıcı'),1800)};window.ononline=stop
+if(location.hash==='#panel')$('#float').click()
+if(location.hash==='#mini'){$('#float').click();$('#min').click()}
+
+const vp=$('#viewport')
+function screens(){
+ show('Ekran örnekleri','Görünüm seç. Kapatmak için önizlemenin üstündeki düğmeyi kullan.')
+ function change(w,h,hash){
+ dlg.close();stop();if(mini)restore();if(panel.classList.contains('float'))$('#float').click()
+ const ratio=Math.min((innerWidth-14)/w,(innerHeight-65)/h)
+ vp.style.cssText='inset:54px auto auto 50%;width:'+w+'px;height:'+h+'px;transform:translateX(-50%) scale('+ratio+');transform-origin:top center;border-radius:22px;box-shadow:0 0 0 2px #475979'
+ if(hash)$('#float').click()
+ if(hash==='mini')$('#min').click()
+ $('#resetview').hidden=false
+ }
+ for(let item of [['Telefon',390,844],['Yatay tablet',1280,800],['Dikey tablet',800,1280],['Yüzen panel',520,740,'panel'],['Simge',390,700,'mini']])option(item[0],()=>change(...item.slice(1)))
+}
+on('resetview',()=>{vp.removeAttribute('style');if(mini)restore();if(panel.classList.contains('float'))$('#float').click();$('#resetview').hidden=true})
+
+if(window.AnitaNative&&typeof window.AnitaNative.floating==="function"){const floating=$("#nativeFloat");floating.hidden=false;floating.onclick=()=>window.AnitaNative.floating()}
+
+if(window.AnitaNative&&typeof window.AnitaNative.apps==="function"){const apps=$("#apps");apps.hidden=false;apps.onclick=()=>window.AnitaNative.apps()}
+
+if(window.AnitaNative&&typeof window.AnitaNative.screenSettings==="function"){const screen=$("#screenSettings");screen.hidden=false;screen.onclick=()=>window.AnitaNative.screenSettings()}
+
+const ccRoot=$('#controlCenter');
+function selectControlTheme(theme){
+ if(theme!=='redwhite'&&theme!=='classic')return;
+ document.body.dataset.theme=theme;
+ if(geminiBridge&&typeof geminiBridge.setTheme==='function')geminiBridge.setTheme(theme);
+}
+window.anitaControlStatus=(data)=>{
+ if(!data||typeof data!=='object')return;
+ if(data.theme==='redwhite'||data.theme==='classic')document.body.dataset.theme=data.theme;
+ if(['white','red','human','ruby'].includes(data.avatarPalette))applyAvatarPalette(data.avatarPalette);
+ const val=(id,text)=>{const el=$(id);if(el)el.textContent=text};
+ val('#ccFloatState',data.floating?'Yüzen ANITA açık (uygulamada gizli)':'Yüzen ANITA kapalı');
+ val('#ccGeminiState',data.gemini?(data.model||'Gemini')+' · açık':'Gemini kapalı');
+ val('#ccKey',data.key?'Kayıtlı':'Eklenmedi');
+ val('#ccScreenState',data.screen?'Erişilebilirlik izni açık':'İzin gerekli');
+ val('#ccMic',data.mic?'İzin açık':'İzin gerekli');
+ val('#ccBrightness',data.brightness?'Parlaklık izni açık':'Parlaklık izni gerekli');
+ val('#ccDevice',data.device||'Android');
+};
+function refreshControlStatus(){if(geminiBridge&&typeof geminiBridge.controlStatus==='function')geminiBridge.controlStatus();}
+function ccTab(key){
+ ccRoot.dataset.view=key;
+ ccRoot.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===key));
+ ccRoot.querySelectorAll('[data-card]').forEach(c=>c.hidden=key!=='all'&&c.dataset.card!==key);
+ $('#ccCommands').hidden=key!=='tablet';
+}
+function openControlCenter(){if(dlg.open)dlg.close();if(mode)stop();ccRoot.hidden=false;ccTab('all');refreshControlStatus();}
+window.closeControlCenter=()=>{if(ccRoot.hidden)return false;ccRoot.hidden=true;return true;}
+$('#ccClose').onclick=window.closeControlCenter;
+ccRoot.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>ccTab(b.dataset.tab));
+ccRoot.querySelectorAll('.ccCardHead').forEach(h=>h.onclick=()=>ccTab(h.closest('[data-card]').dataset.card));
+ccRoot.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>{
+ const k=b.dataset.action;
+ if(k==='classic'){selectControlTheme('classic');window.closeControlCenter();$('#settings').click();return;}
+ if(k==='palette'){toggleAvatarPalette();return;}
+ if(k==='commands'){ccTab('tablet');$('#ccCommands').scrollIntoView({block:'nearest'});return;}
+ if(!geminiBridge)return;
+ if(k==='live'&&typeof geminiBridge.live==='function'){window.closeControlCenter();geminiBridge.live();}
+ else if(k==='gemini')geminiBridge.configure();
+ else if(k==='floating')geminiBridge.floating();
+ else if(k==='screen')geminiBridge.screenSettings();
+ else if(k==='apps')geminiBridge.apps();
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshControlStatus();});
+refreshControlStatus();
+</script></html>
