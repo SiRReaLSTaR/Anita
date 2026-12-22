@@ -14,7 +14,7 @@ done
 (cd .. && python3 build.py)
 B="$ANDROID_HOME/build-tools/35.0.0"
 J="$ANDROID_HOME/platforms/android-35/android.jar"
-OUT="${1:-$PWD/ANITA-Lab-0.4.19.apk}"
+OUT="${1:-$PWD/ANITA-Lab-0.4.20.apk}"
  : "${ANITA_WAKE_DEPS:?Set ANITA_WAKE_DEPS to verified wake engine dependency directory}"
  : "${ANITA_WAKE_MODEL:?Set ANITA_WAKE_MODEL to verified ZIPA model directory}"
 echo "Checking pinned wake assets..."
@@ -36,7 +36,24 @@ for abi in arm64-v8a armeabi-v7a; do
 done
 cp "$ANITA_WAKE_DEPS/kotlin-stdlib-1.9.24.jar" "$D/kotlin.jar"
 "$B/aapt2" compile --dir res -o "$D/res.zip"
-"$B/aapt2" link -I "$J" -A "$D/assets" --manifest AndroidManifest.xml --java "$D" --min-sdk-version 26 --target-sdk-version 35 --version-code 23 --version-name 0.4.19 -o "$D/app.apk" "$D/res.zip"
+MANIFEST=AndroidManifest.xml
+EXTRA_LINK=()
+if [[ "${ANITA_PREVIEW:-0}" == "1" ]]; then
+    # Separate install for comparison; never replace the previously installed app.
+    python3 - AndroidManifest.xml "$D/AndroidManifest.xml" <<'PYMANIFEST'
+from pathlib import Path
+import sys
+t=Path(sys.argv[1]).read_text()
+t=t.replace('package="com.white.anita"', 'package="com.white.anita.preview"')
+t=t.replace('android:label="ANITA Lab 0.4.20"', 'android:label="ANITA 0.4.20 Test"')
+for name in ('Lab','AnitaScreen','AnitaFloat'):
+    t=t.replace('android:name=".'+name+'"', 'android:name="com.white.anita.'+name+'"')
+Path(sys.argv[2]).write_text(t)
+PYMANIFEST
+    MANIFEST="$D/AndroidManifest.xml"
+    EXTRA_LINK=(--custom-package com.white.anita)
+fi
+"$B/aapt2" link -I "$J" -A "$D/assets" --manifest "$MANIFEST" "${EXTRA_LINK[@]}" --java "$D" --min-sdk-version 26 --target-sdk-version 35 --version-code 24 --version-name 0.4.20 -o "$D/app.apk" "$D/res.zip"
 java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -source 8 -target 8 -bootclasspath "$B/core-lambda-stubs.jar:$J" -classpath "$D/sherpa.jar:$D/kotlin.jar" -d "$D/classes" WakeHandoff.java WakeSegment.java AnitaWake.java Lab.java GeminiChat.java GeminiKeyStore.java AnitaVoice.java AnitaFloat.java FloatPosition.java VoiceCommand.java AppNames.java TabletActions.java ScreenCommand.java AnitaScreen.java LocalScreenshots.java "$D/com/white/anita/R.java"
 "$B/d8" --min-api 26 --lib "$J" --output "$D" $(find "$D/classes" -name '*.class') "$D/sherpa.jar" "$D/kotlin.jar"
 (cd "$D";zip -q app.apk classes*.dex;zip -qr app.apk lib)

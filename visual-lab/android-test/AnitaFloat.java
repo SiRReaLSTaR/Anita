@@ -123,6 +123,15 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         window=ctx.getSystemService(WindowManager.class);
         avatar=new FrameLayout(ctx){
             @Override public boolean onInterceptTouchEvent(MotionEvent e){return true;}
+            @Override protected void onWindowVisibilityChanged(int value){
+                super.onWindowVisibilityChanged(value);main.post(()->refreshWake());
+            }
+            @Override protected void onAttachedToWindow(){
+                super.onAttachedToWindow();main.post(()->refreshWake());
+            }
+            @Override protected void onDetachedFromWindow(){
+                super.onDetachedFromWindow();main.post(()->refreshWake());
+            }
         };
         side=dp(130);
         still=new ImageView(ctx);
@@ -150,6 +159,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         placeFromPrefs();
         if(labVisible)avatar.setVisibility(View.GONE);
         window.addView(avatar,lp);
+        postWakeRefresh();
     }
 
     private static final String WEB="https://appassets.androidplatform.net/";
@@ -278,9 +288,19 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     private void refreshWake(){
         if(handoff==null||closed)return;
         KeyguardManager keyguard=getSystemService(KeyguardManager.class);
-        handoff.setBusy(busy||screenBusy||voice.isSpeaking());
-        handoff.setVisible(!labVisible&&!captureHidden&&avatar!=null&&avatar.getVisibility()==View.VISIBLE&&
-            avatar.getWindowVisibility()==View.VISIBLE&&Settings.canDrawOverlays(this)&&(keyguard==null||!keyguard.isDeviceLocked()));
+        boolean visible=!labVisible&&!captureHidden&&avatar!=null&&avatar.isAttachedToWindow()&&
+            avatar.getVisibility()==View.VISIBLE&&avatar.getWindowVisibility()==View.VISIBLE&&
+            Settings.canDrawOverlays(this)&&(keyguard==null||!keyguard.isDeviceLocked());
+        // Stop before updating the busy flag when an overlay goes away.
+        if(!visible)handoff.setVisible(false);
+        handoff.setBusy(busy||screenBusy||voice.isSpeaking()||(voice.isListening()&&!handoff.isCommand()));
+        if(visible)handoff.setVisible(true);
+    }
+    private void postWakeRefresh(){
+        if(handoff==null||closed||avatar==null)return;
+        avatar.post(()->refreshWake());
+        main.postDelayed(()->refreshWake(),250);
+        main.postDelayed(()->refreshWake(),1000);
     }
     private void visibility(){
         if(avatar==null||closed)return;
@@ -295,7 +315,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
             if(labVisible){avatarEvent("visible","false");animated.onPause();}
             else{animated.onResume();avatarEvent("visible","true");}
         }
-        idle();refreshWake();
+        idle();refreshWake();postWakeRefresh();
     }
     private void stateUi(String label,int tint){
         if(avatar==null)return;
@@ -312,13 +332,15 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         if(!closed)Toast.makeText(this,s,Toast.LENGTH_SHORT).show();
     }
     private void tap(){
-        if(closed||labVisible||!Settings.canDrawOverlays(this))return;
+        if(closed||labVisible||captureHidden||avatar==null||!avatar.isAttachedToWindow()||
+            !Settings.canDrawOverlays(this))return;
         if(AnitaScreen.active!=null&&AnitaScreen.active.running()){AnitaScreen.active.cancel();return;}
         if(voice.isListening()){voice.cancelListening();return;}
         if(voice.isSpeaking()){voice.stopSpeech();return;}
         if(busy){toast("ANITA yanıt hazırlıyor.");return;}
         if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){stopSelf();return;}
-        if(handoff!=null){handoff.tap();return;}
+        // A received tap proves that the surface is visible, even if the window callback lagged.
+        if(handoff!=null){handoff.tapFromSurface();return;}
         startCommandRecognition(false);
     }
     private void startCommandRecognition(boolean auto){
@@ -365,7 +387,10 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                 }
                 @Override public void hideForScreenshot(boolean hide){
                     captureHidden=hide;
-                    if(!closed&&avatar!=null)avatar.setVisibility(hide||labVisible?View.GONE:View.VISIBLE);
+                    if(!closed&&avatar!=null){
+                        avatar.setVisibility(hide||labVisible?View.GONE:View.VISIBLE);
+                        refreshWake();if(!hide)postWakeRefresh();
+                    }
                 }
                 @Override public void done(String message){
                     screenBusy=false;if(!closed){if(message!=null)problem(message);else idle();refreshWake();}

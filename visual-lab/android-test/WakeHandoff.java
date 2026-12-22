@@ -31,6 +31,7 @@ final class WakeHandoff {
         reconcile();
     }
     void setBusy(boolean busy){if(closed)return;externalBusy=busy;if(busy){pendingCommand=false;pendingWake=false;}reconcile();}
+    void tapFromSurface(){if(closed)return;visible=true;tap();}
     void tap(){
         if(closed||!visible||externalBusy)return;
         if(state==State.COMMAND){host.stopCommand();return;}
@@ -77,7 +78,7 @@ final class WakeHandoff {
             state=State.STARTING;
             final int id=++token;
             host.startWake(id);
-            host.schedule(15000,()->{if(id==token&&state==State.STARTING)failed(id);});
+            host.schedule(60000,()->{if(id==token&&state==State.STARTING)failed(id);});
         }
     }
     private void release(){
