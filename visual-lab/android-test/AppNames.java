@@ -13,7 +13,7 @@ final class AppNames {
         if(split.length==2&&VoiceCommand.key(split[0]).equals(VoiceCommand.key(split[1])))
             add(out,VoiceCommand.key(split[0]));
         if(hasOpenVerb){
-            String clear=VoiceCommand.key(APOSTROPHE.matcher(spoken).replaceFirst(""));
+            String clear=VoiceCommand.key(APOSTROPHE.matcher(spoken.replace('`','\'').replace('´','\'')).replaceFirst(""));
             add(out,clear);
             if(raw.matches(".{3,}y[iu]"))add(out,raw.substring(0,raw.length()-2));
             if(raw.matches(".{3,}[iu]"))add(out,raw.substring(0,raw.length()-1));
@@ -28,11 +28,12 @@ final class AppNames {
             case "youtube": case "yutub": case "yutube": case "yutup": case "youtub":
             case "youtubeu": case "youtubei": case "yutubyu": case "yutubu": case "yutupu":
                 return "youtube";
-            case "tiktok": case "tiktoku": case "tiktoki": case "tiktoko": case "tiktak":
+            case "tiktok": case "tiktoku": case "tiktoki": case "tiktoko": case "tiktak": case "tiktaku":
                 return "tiktok";
             case "tiktoklite": return s;
-            case "instagram": case "instigram": case "instagrami": case "instagramu":
+            case "instagram": case "instigram": case "instagrami": case "instagramu": case "instigirami": case "instigrami": case "instagrama":
                 return "instagram";
+            case "opera": case "operayi": case "operai": return "opera";
             case "gemini": case "geminay": case "geminayi": case "geminayu":
             case "cemini": case "ceminay": case "ceminayi": case "ceminayu":
                 return "gemini";

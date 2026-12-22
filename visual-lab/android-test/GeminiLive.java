@@ -24,6 +24,17 @@ final class GeminiLive implements AutoCloseable {
  static String savedModel(String id){for(String item:MODEL_IDS)if(item.equals(id))return item;return MODEL;}
  static String modelLabel(String id){for(int i=0;i<MODEL_IDS.length;i++)if(MODEL_IDS[i].equals(id))return MODEL_LABELS[i];return MODEL_LABELS[0];}
  static boolean retryCode(int code){return code==1011||code==1012||code==1013||code==1006||code==429||code==500||code==502||code==503||code==504;}
+ static String errorKind(String reason){
+  String lower=reason==null?"":reason.toLowerCase(java.util.Locale.ROOT);
+  if(lower.contains("quota")||lower.contains("resource_exhausted")||lower.contains("resource has been exhausted")||lower.contains("rate limit"))return "Google kota sınırı";
+  if(lower.contains("billing")||lower.contains("payment"))return "Google faturalandırma/erişim kısıtı";
+  if(lower.contains("permission_denied")||lower.contains("permission denied")||lower.contains("not authorized"))return "Google erişim izni";
+  if(lower.contains("google_search")||lower.contains("googlesearch")||lower.contains("grounding")||lower.contains("search"))return "Google arama aracı reddedildi";
+  if(lower.contains("invalid_argument")||lower.contains("invalid argument")||lower.contains("invalid request")||lower.contains("unsupported"))return "Google yapılandırmayı reddetti";
+  if(lower.contains("internal")||lower.contains("unavailable")||lower.contains("overload"))return "Google sunucu hatası";
+  return "Google bağlantı hatası";
+ }
+ private String closedDetail(int code,String reason){return modelLabel(model)+(research?" · Aramalı":"")+" bağlantısı kapandı (kod "+code+"). "+errorKind(reason)+".";}
  static final String ENDPOINT="wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
  private static final int MAX_MS=30*60*1000, FRAME=640;
  interface Listener {void state(String state,String detail);void ended(String message);default void ended(String message,boolean retryable){ended(message);}default void userTurn(String text){} default void researchSources(String detail){} }
@@ -31,6 +42,7 @@ final class GeminiLive implements AutoCloseable {
  private final String model;
  private final long limitMs;
  private volatile boolean explicitlyStopped;
+ private boolean deferredSearch(){return research&&MODEL.equals(model);}
  private String lastResearch="";
  private final LiveModeCommand.Input inputWords=new LiveModeCommand.Input();
  private final Runnable flushInput=this::dispatchInput;
@@ -90,11 +102,11 @@ final class GeminiLive implements AutoCloseable {
   // Personal BYOK. No key embedded in APK, no query-string key, no third-party proxy.
   Request request=new Request.Builder().url(ENDPOINT).header("x-goog-api-key",key).build();
   socket=client.newWebSocket(request,new WebSocketListener(){
-   @Override public void onOpen(WebSocket ws,Response response){try{if(closed.get()||!ws.send(setup(floating,research,model).toString()))end("Gemini Live başlatılamadı.");}catch(Exception ex){end("Gemini Live başlatılamadı.");}}
+   @Override public void onOpen(WebSocket ws,Response response){try{if(closed.get()||!ws.send(setup(floating,research&&!deferredSearch(),model).toString()))end("Gemini Live başlatılamadı.");}catch(Exception ex){end("Gemini Live başlatılamadı.");}}
    @Override public void onMessage(WebSocket ws,String message){receive(message);}
    @Override public void onMessage(WebSocket ws,ByteString message){receive(message.utf8());}
-   @Override public void onClosing(WebSocket ws,int code,String reason){end(modelLabel(model)+" bağlantısı kapandı (kod "+code+"). "+(research?"Araştırma erişimini, kotayı ve interneti kontrol et.":"İnterneti ve kotayı kontrol et."),retryCode(code));}
-   @Override public void onClosed(WebSocket ws,int code,String reason){end(modelLabel(model)+" bağlantısı kapandı (kod "+code+"). "+(research?"Araştırma erişimini, kotayı ve interneti kontrol et.":"İnterneti ve kotayı kontrol et."),retryCode(code));}
+   @Override public void onClosing(WebSocket ws,int code,String reason){end(closedDetail(code,reason),retryCode(code));}
+   @Override public void onClosed(WebSocket ws,int code,String reason){end(closedDetail(code,reason),retryCode(code));}
    @Override public void onFailure(WebSocket ws,Throwable ex,Response response){end(modelLabel(model)+" bağlanamadı. Anahtarını, model erişimini, kotayı ve interneti kontrol et.",response==null||retryCode(response.code()));}
   });
   main.postDelayed(connectDeadline,20000);
@@ -104,9 +116,9 @@ final class GeminiLive implements AutoCloseable {
   if(closed.get()||message.length()>1000000){if(!closed.get())end("Gemini Live geçersiz yanıt verdi.");return;}
   try{
    JSONObject json=new JSONObject(message);
-   if(json.has("error")){end(research?"Gemini Live araştırma isteği reddedildi. Kota ve araştırma erişimini kontrol et; araştırmayı kapatıp normal Live deneyebilirsin.":"Gemini Live isteği reddedildi. Anahtar, kota ve model erişimini kontrol et.");return;}
+   if(json.has("error")){JSONObject err=json.optJSONObject("error");int code=err==null?0:err.optInt("code",0);String detail=err==null?"":err.optString("status","")+" "+err.optString("message","");end(closedDetail(code,detail),retryCode(code));return;}
    if(json.has("setupComplete")){
-    if(ready.compareAndSet(false,true))main.post(()->{if(!closed.get())startAudio();});
+    if(ready.compareAndSet(false,true))main.post(()->{if(!closed.get()){if(deferredSearch()&&!enableSearchAfterSetup())return;startAudio();}});
     return;
    }
    JSONObject content=json.optJSONObject("serverContent");
@@ -137,7 +149,7 @@ final class GeminiLive implements AutoCloseable {
      if(closed.get()||localCapturePaused)return;
      inputWords.append(words);
      main.removeCallbacks(flushInput);
-     main.postDelayed(flushInput,1000);
+     main.postDelayed(flushInput,1300);
     });
    }
 
@@ -154,6 +166,15 @@ final class GeminiLive implements AutoCloseable {
     }
    }
   }catch(Exception ex){end("Gemini Live yanıtı okunamadı.");}
+ }
+ private boolean enableSearchAfterSetup(){
+  try{
+   JSONObject config=setup(floating,true,model).getJSONObject("setup");
+   JSONObject update=new JSONObject().put("systemInstruction",config.getJSONObject("systemInstruction")).put("tools",new JSONObject().put("tools",config.getJSONArray("tools")));
+   WebSocket ws=socket;
+   if(ws==null||!ws.send(new JSONObject().put("contextUpdate",update).toString())){end("Google internet araştırması isteği gönderilemedi.",true);return false;}
+   return true;
+  }catch(Exception e){end("Google internet araştırması isteği hazırlanamadı.");return false;}
  }
  private void startAudio(){
   try {

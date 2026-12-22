@@ -19,7 +19,7 @@ final class VoiceCommand {
     static VoiceCommand parse(String raw){
         if(raw==null||raw.length()>400)return null;
         boolean question=raw.trim().endsWith("?");
-        String src=raw.trim().replace('’','\'').replace('‘','\'').replace('ʼ','\'').replaceAll("\\s+"," ").replaceAll("[.!?]+$","").trim();
+        String src=Normalizer.normalize(raw,Normalizer.Form.NFKC).replaceAll("[\\p{Z}\\s]+"," ").trim().replace('’','\'').replace('‘','\'').replace('ʼ','\'').replace('`','\'').replace('´','\'').replace('＇','\'').replaceAll("\\s+"," ").replaceAll("[.!?]+$","").trim();
         src=WAKE.matcher(src).replaceFirst("").replaceFirst("(?iu)^l[uü]tfen +","");
         Matcher m=YOUTUBE.matcher(src);
         if(m.matches()){
@@ -29,7 +29,7 @@ final class VoiceCommand {
         m=END_OPEN.matcher(src);
         if(!m.matches())m=START_OPEN.matcher(src);
         if(!m.matches())return !question&&src.length()<=70&&APP_NAME.matcher(src).matches()?new VoiceCommand(Kind.NAME,src):null;
-        String app=m.group(1).trim().replaceFirst("(?iu) +uygulamas[ıi]n[ıi]$","");
+        String app=m.group(1).trim().replaceAll("[,;:]+$","").replaceAll("^[\\\"“”«»]+|[\\\"“”«»]+$","").trim().replaceFirst("(?iu) +uygulamas[ıi]n[ıi]$","");
         if(!APP_NAME.matcher(app).matches())return null;
         return new VoiceCommand(Kind.OPEN,app);
     }

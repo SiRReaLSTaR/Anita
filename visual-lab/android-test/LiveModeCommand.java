@@ -19,7 +19,7 @@ final class LiveModeCommand {
         private long lastAt=-10000;
         void append(String part){
             if(part==null||part.trim().isEmpty()||overflow)return;
-            if(part.startsWith(text))text=part;
+            if(part.startsWith(text)||(!text.isEmpty()&&normalized(part).startsWith(normalized(text)+" ")))text=part;
             else if(!text.endsWith(part)){
                 // Some final segments carry their own whitespace; otherwise separate complete words.
                 text+=((text.endsWith(" ")||part.startsWith(" ")||part.matches("^[.,!?\u0027’].*"))?"":" ")+part;
@@ -36,15 +36,23 @@ final class LiveModeCommand {
         void clear(){text="";overflow=false;last="";lastAt=-10000;}
     }
     static String stopOrCommand(String raw) {
-        if(raw==null||raw.length()>150||raw.trim().endsWith("?"))return null;
+        if(raw==null||raw.length()>150)return null;
+        boolean punctuationQuestion=raw.trim().endsWith("?");
         String n=normalized(raw);
         if(start(raw))return null;
         boolean addressed=n.matches("^(?:hey )?anita .+");
         String s=n.replaceFirst("^(?:hey )?anita +","");
-        if(s.matches("(?:(?:gemini|geminay|cemini|ceminay|cemina|gemina) )?(?:live|layv|layf)(?: ?i| ?yi)? (?:kapat|durdur|bitir)|(?:yerel )?komut moduna (?:gec|don)|(?:canli (?:sesli )?)?(?:sohbeti|sohbet modunu|modu) (?:kapat|bitir|durdur)"))return "";
+        if(!punctuationQuestion&&s.matches("(?:(?:gemini|geminay|cemini|ceminay|cemina|gemina) )?(?:live|layv|layf)(?: ?i| ?yi)? (?:kapat|durdur|bitir)|(?:yerel )?komut moduna (?:gec|don)|(?:canli (?:sesli )?)?(?:sohbeti|sohbet modunu|modu) (?:kapat|bitir|durdur)"))return "";
         // In an explicitly started Live session, a complete imperative can be spoken without repeating the wake name.
         // Only genuine user transcription enters here. Sensitive screen actions still require explicit addressing.
         String user=raw.trim().replaceFirst("(?iu)^(?:hey +)?anita[\\s,.:!]+","").replaceFirst("(?iu)^komut[ ,:]+","");
+        if(punctuationQuestion){
+            // ASR sometimes supplies question punctuation to a plainly imperative app launch.
+            // No screen, system, stop, or indirect conversational question is authorized here.
+            String bare=user.replaceFirst("[?]+$","").trim();
+            VoiceCommand direct=VoiceCommand.parse(bare);
+            return direct!=null&&direct.kind==VoiceCommand.Kind.OPEN&&normalized(bare).matches(".+ ac")&&SystemCommand.parse(bare)==null&&ScreenCommand.parse(bare)==null?bare:null;
+        }
         SystemCommand device=SystemCommand.parse(user);
         if(device!=null)return device.kind!=SystemCommand.Kind.INVALID_PERCENT&&device.kind!=SystemCommand.Kind.LOCK&&device.kind!=SystemCommand.Kind.BRIGHT_PERMISSION?user:null;
         if(ScreenCommand.parse(user)!=null)return addressed?user:null;
