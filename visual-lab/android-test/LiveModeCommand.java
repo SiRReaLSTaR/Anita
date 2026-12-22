@@ -53,6 +53,8 @@ final class LiveModeCommand {
         SystemCommand sys=SystemCommand.parse(cmd);if(sys!=null)return sys.kind==SystemCommand.Kind.BRIGHT_SET||sys.kind==SystemCommand.Kind.VOLUME_SET;
         VoiceCommand app=VoiceCommand.parse(cmd);return app!=null&&app.kind==VoiceCommand.Kind.OPEN&&normalized(cmd).matches(".+ ac");
     }
+    static final long SILENCE_MS=60000;
+    static long silenceLeft(long lastVoice,long now){return Math.max(0,SILENCE_MS-(now-lastVoice));}
     static long delay(String raw,boolean sentenceEnded){return sentenceEnded&&fast(raw)?450:1300;}
     static long delay(String raw,boolean ended,boolean active,long elapsed){long d=delay(raw,ended);return active&&!ended&&elapsed>=0&&elapsed<2600?Math.max(d,2600-elapsed):d;}
     static String stopOrCommand(String raw) {

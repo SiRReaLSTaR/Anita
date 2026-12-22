@@ -28,8 +28,9 @@ public final class Lab extends Activity {
  private boolean geminiOn,geminiBusy,closed;
  private android.app.AlertDialog geminiDialog;
  private static final String GEMINI_CONSENT=
-    "Yalnızca Gemini açıkken yazıp gönderdiğin metinler ve en son Gemini mesajları Google’a gider. " +
-    "Gemini'ye mikrofon kaydı, yerel notlar ve dosyalar gönderilmez; sesli sohbette tanınan metin gönderilir. Ücret oluşmaması için faturalandırması kapalı bir Google AI Studio projesinin anahtarını kullan. " +
+    "Yazılı ve Konuş düğmeli sohbette yalnızca metin (yazdığın veya sesinden tanınan) ve en son Gemini mesajları Google’a gider. " +
+    "Gemini Live’ı ayrıca başlatırsan mikrofon sesin, Live açık kaldığı sürece Google’a gönderilir; 60 saniye sessizlikte mikrofon kapanır. " +
+    "Yerel notlar ve dosyalar gönderilmez. Gemini’yi açma veya kapatma seçimin hatırlanır. Ücret oluşmaması için faturalandırması kapalı bir Google AI Studio projesinin anahtarını kullan. " +
     "ANITA hesabının faturalandırma durumunu göremez veya değiştiremez. Gizli bilgileri Gemini’ye gönderme.";
 
  public final class GeminiBridge {
@@ -67,6 +68,7 @@ public final class Lab extends Activity {
  private String selectedLive(android.widget.Spinner picker){return GeminiLive.MODEL_IDS[Math.max(0,picker.getSelectedItemPosition())];}
  private android.widget.CheckBox liveFallbackOption(){android.widget.CheckBox option=new android.widget.CheckBox(this);option.setText("4 Live bağlantısı kesilirse 3.8 Live’a bir kez geç (yeni oturum)");option.setChecked(false);return option;}
  private boolean saveLiveChoice(android.widget.Spinner picker,android.widget.CheckBox fallback){String model=selectedLive(picker);geminiConfig.edit().putString("selected_live_model",model).apply();return fallback.isChecked()&&GeminiLive.MODEL.equals(model);}
+ private void setGemini(boolean on){geminiOn=on;geminiConfig.edit().putBoolean("gemini_on",on).apply();}
  private void floatNotice(String message){android.widget.Toast.makeText(this,message,android.widget.Toast.LENGTH_LONG).show();}
  private void stopFloat(){stopService(new Intent(this,AnitaFloat.class));}
  private void openScreenSettings(){
@@ -152,13 +154,14 @@ public final class Lab extends Activity {
   android.widget.CheckBox researchOpt=new android.widget.CheckBox(this);
   researchOpt.setText("Live internet araştırması (Google; yalnızca faturalandırması kapalı anahtar)");
   android.widget.Spinner picker=liveModelPicker();android.widget.CheckBox fallback=liveFallbackOption();
-  liveOpt.setChecked(true);researchOpt.setEnabled(true);picker.setEnabled(true);fallback.setEnabled(true);
+  liveOpt.setChecked(geminiOn);liveOpt.setEnabled(geminiOn);researchOpt.setEnabled(geminiOn);picker.setEnabled(geminiOn);fallback.setEnabled(geminiOn);probe.setEnabled(geminiOn);
+  if(!geminiOn)liveOpt.setText("Yüzen Gemini Live (Gemini kapalı; önce Gemini ayarlarından aç)");
   liveOpt.setOnCheckedChangeListener((button,checked)->{researchOpt.setEnabled(checked);picker.setEnabled(checked);fallback.setEnabled(checked);probe.setEnabled(checked);if(!checked){researchOpt.setChecked(false);fallback.setChecked(false);probe.setChecked(false);}});
   android.widget.LinearLayout opt=new android.widget.LinearLayout(this);opt.setOrientation(android.widget.LinearLayout.VERTICAL);
   int pad=(int)(20*getResources().getDisplayMetrics().density);
   opt.setPadding(pad,0,pad,0);opt.addView(system);opt.addView(wake);opt.addView(liveOpt);opt.addView(picker);opt.addView(fallback);opt.addView(researchOpt);opt.addView(probe);
   showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Yüzen ANITA’yı aç")
-   .setMessage("Yüzen Gemini Live açıkken avatara dokun veya “Anita” de: canlı sohbet başlar ve ses Google’a gider. “Dur” de veya tekrar dokun: canlı mikrofon kapanır. “Anita” de veya dokun: mümkünse sohbet kaldığı yerden devam eder. En çok 30 dakika; bağlantı bağlamı geri alınamazsa yeni sohbet açılır. Uzun basış yüzen ANITA’yı tamamen kapatır. İsteğe bağlı Anita uyandırması yalnızca cihazda çalışır; duraklatıldığında açık kalabilir. Live kapalıyken yerel tablet komutları çalışır, normal bulut sohbeti yapılmaz. Sistem tanıması komut sesini internete gönderebilir. Uygulama komutları cihazda işlenir; YouTube arama metni YouTube’a gider. Faturalandırması kapalı kendi anahtarını kullan; Uzun sohbet kotanı daha fazla kullanabilir. İnternet araştırması seçilirse Google Search kullanılır; arama kotası ayrı olabilir. ANITA kotayı ve faturayı göremez.")
+   .setMessage("Yüzen Gemini Live açıkken avatara dokun veya “Anita” de: canlı sohbet başlar ve ses Google’a gider. “Dur” de veya tekrar dokun: canlı mikrofon kapanır. “Anita” de veya dokun: mümkünse sohbet kaldığı yerden devam eder. 60 saniye sessizlikte kendiliğinden duraklar. En çok 30 dakika; bağlantı bağlamı geri alınamazsa yeni sohbet açılır. Uzun basış yüzen ANITA’yı tamamen kapatır. İsteğe bağlı Anita uyandırması yalnızca cihazda çalışır; duraklatıldığında açık kalabilir. Live kapalıyken yerel tablet komutları çalışır, normal bulut sohbeti yapılmaz. Sistem tanıması komut sesini internete gönderebilir. Live açıkken komutların sesi de Google’a gider; komutlar cihazda uygulanır. YouTube arama metni YouTube’a gider. Faturalandırması kapalı kendi anahtarını kullan; Uzun sohbet kotanı daha fazla kullanabilir. İnternet araştırması seçilirse Google Search kullanılır; arama kotası ayrı olabilir. ANITA kotayı ve faturayı göremez.")
    .setView(opt)
    .setNegativeButton("Vazgeç",null).setPositiveButton("Aç",(d,w)->{
     floatSystem=system.isChecked();floatWake=wake.isChecked();floatLive=liveOpt.isChecked();floatResearch=floatLive&&researchOpt.isChecked();floatLiveModel=selectedLive(picker);floatFallback=floatLive&&saveLiveChoice(picker,fallback);floatProbe=floatLive&&probe.isChecked();
@@ -182,6 +185,7 @@ public final class Lab extends Activity {
   if(live!=null){live.close();return;}
   if(closed||!foreground||geminiBusy||geminiDialog!=null||systemRecognition||voice.isListening()||voice.isSpeaking())return;
   if(!geminiKeys.hasKey()){floatNotice("Önce Gemini ayarlarından kendi API anahtarını kaydet.");return;}
+  if(!geminiOn){floatNotice("Gemini kapalı. Önce Gemini ayarlarından etkinleştir.");return;}
   if(checkSelfPermission(MIC)!=PackageManager.PERMISSION_GRANTED){
    floatNotice("Gemini Live için Android mikrofon iznini aç; sonra yeniden başlat.");
    requestPermissions(new String[]{MIC},15);return;
@@ -191,11 +195,11 @@ public final class Lab extends Activity {
   android.widget.Spinner picker=liveModelPicker();android.widget.CheckBox fallback=liveFallbackOption();
   android.widget.LinearLayout options=new android.widget.LinearLayout(this);options.setOrientation(android.widget.LinearLayout.VERTICAL);int pad=(int)(20*getResources().getDisplayMetrics().density);options.setPadding(pad,0,pad,0);options.addView(picker);options.addView(fallback);options.addView(researchOpt);
   showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Gemini Live · Ayrı sohbet modu")
-   .setMessage("Konuşmayı başlattığında mikrofon sesi Google Gemini Live’a gönderilir. Ana ekranda tablet komutları ve uyandırma bu oturumdan ayrıdır. En çok 30 dakika; durdurduğunda veya uygulamadan ayrıldığında bağlantı kapanır. Fatura oluşmaması için faturalandırması kapalı kendi Google AI Studio anahtarını kullan. Uzun sohbet kotanı daha fazla kullanabilir. İnternet araştırması seçilirse Google Search kullanılır; arama kotası ayrı olabilir. ANITA faturalandırma durumunu göremez; İsteğe bağlı yedek geçiş yalnızca seçili 4 Live’dan 3.8 Live’a, tek sefer yeni oturum açar; önceki sohbet korunmaz. Ücretli plana geçiş yoktur.")
+   .setMessage("Konuşmayı başlattığında mikrofon sesi Google Gemini Live’a gönderilir. Ana ekranda tablet komutları ve uyandırma bu oturumdan ayrıdır. 60 saniye sessizlikte kendiliğinden kapanır. En çok 30 dakika; durdurduğunda veya uygulamadan ayrıldığında bağlantı kapanır. Fatura oluşmaması için faturalandırması kapalı kendi Google AI Studio anahtarını kullan. Uzun sohbet kotanı daha fazla kullanabilir. İnternet araştırması seçilirse Google Search kullanılır; arama kotası ayrı olabilir. ANITA faturalandırma durumunu göremez; İsteğe bağlı yedek geçiş yalnızca seçili 4 Live’dan 3.8 Live’a, tek sefer yeni oturum açar; önceki sohbet korunmaz. Ücretli plana geçiş yoktur.")
    .setView(options).setNegativeButton("Vazgeç",null).setPositiveButton("Sesli sohbeti başlat",(d,w)->{boolean allow=saveLiveChoice(picker,fallback);liveDeadline=android.os.SystemClock.elapsedRealtime()+30*60*1000;startLive(researchOpt.isChecked(),selectedLive(picker),allow);}).create());
  }
  private void startLive(boolean research,String model,boolean fallback){
-  if(closed||!foreground||live!=null)return;
+  if(closed||!foreground||!geminiOn||live!=null)return;
   try{
    String key=geminiKeys.read();
    if(key==null){floatNotice("Gemini anahtarı bulunamadı.");return;}
@@ -279,7 +283,7 @@ public final class Lab extends Activity {
   }
  }
  private void resetGeminiSession(){
-  geminiOn=false;stopFloat();
+  setGemini(false);stopFloat();
   if(voice!=null){voice.cancelListening();voice.stopSpeech();}
   while(geminiHistory.length()>0)geminiHistory.remove(geminiHistory.length()-1);
  }
@@ -291,14 +295,14 @@ public final class Lab extends Activity {
  private void openGeminiSettings(){
   if(closed||live!=null||geminiBusy||geminiDialog!=null||voice.isListening()||systemRecognition)return;
   if(!geminiKeys.hasKey()){askGeminiKey();return;}
-  String[] items={geminiOn?"Gemini’yi kapat":"Gemini’yi bu oturumda aç","Model seç · "+geminiModel.label,"API anahtarını değiştir","API anahtarını sil"};
+  String[] items={geminiOn?"Gemini’yi kapat":"Gemini’yi aç","Model seç · "+geminiModel.label,"API anahtarını değiştir","API anahtarını sil"};
   showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Gemini metin sohbeti")
    .setItems(items,(d,which)->{
     if(which==0){
      if(geminiOn){resetGeminiSession();showGeminiStatus();}
      else {d.dismiss();showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Gemini’yi aç")
         .setMessage(GEMINI_CONSENT).setNegativeButton("Vazgeç",null)
-        .setPositiveButton("Etkinleştir",(a,b)->{stopFloat();geminiOn=true;showGeminiStatus();}).create());}
+        .setPositiveButton("Etkinleştir",(a,b)->{stopFloat();setGemini(true);showGeminiStatus();}).create());}
     }
     if(which==1){d.dismiss();chooseGeminiModel();}
     if(which==2){d.dismiss();askGeminiKey();}
@@ -347,7 +351,7 @@ public final class Lab extends Activity {
    if(!key.matches("[A-Za-z0-9._-]{16,512}")){field.setError("API anahtarını kontrol et.");return;}
    try{
     geminiKeys.save(key);
-    resetGeminiSession();geminiOn=true;
+    resetGeminiSession();setGemini(true);
     field.getText().clear();dialog.dismiss();showGeminiStatus();
    }catch(Exception ex){field.setError("Anahtar güvenli olarak kaydedilemedi.");}
   });
@@ -424,6 +428,7 @@ public final class Lab extends Activity {
   geminiKeys=new GeminiKeyStore(this);
   geminiConfig=getSharedPreferences("gemini_settings",MODE_PRIVATE);
   geminiModel=GeminiChat.Model.saved(geminiConfig.getString("selected_model",null));
+  geminiOn=geminiConfig.getBoolean("gemini_on",false)&&geminiKeys.hasKey();
   page=new WebView(this);
   page.setBackgroundColor(0xff050a15);
   android.widget.FrameLayout root=new android.widget.FrameLayout(this);root.addView(page);

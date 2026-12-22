@@ -121,7 +121,8 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
             }
             allowSystem=intent.getBooleanExtra("system",false);
             
-            liveAllowed=intent.getBooleanExtra("live",false);
+            geminiOn=intent.getBooleanExtra("gemini",false);
+            liveAllowed=geminiOn&&intent.getBooleanExtra("live",false);
             liveResearch=liveAllowed&&intent.getBooleanExtra("research",false);liveLocalProbe=liveAllowed&&intent.getBooleanExtra("liveLocalProbe",false);
             liveModel=GeminiLive.savedModel(intent.getStringExtra("liveModel"));liveFallback=liveAllowed&&intent.getBooleanExtra("liveFallback",false)&&GeminiLive.MODEL.equals(liveModel);
             
@@ -495,7 +496,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
           livePaused?(wakeOn?"Canlı sohbet duraklatıldı · yalnızca yerel Anita uyandırması açık.":"Canlı sohbet duraklatıldı · mikrofon kapalı."):wakeOn?"Anita adı cihazda algılanıyor; kapatmak için basılı tut.":"Mikrofon yalnızca avatara dokununca açılır.").build());}catch(RuntimeException ignored){}
     }
     private void beginLive(){
-        if(!liveAllowed){problem("ANITA’da Yüzen ANITA’yı yeniden açarken Yüzen Gemini Live seçeneğini işaretle.");return;}
+        if(!liveAllowed){problem("ANITA’da Gemini’yi aç; Yüzen ANITA’yı yeniden açarken Yüzen Gemini Live seçeneğini işaretle.");return;}
         if(!liveSurfaceVisible()||busy||screenBusy||live!=null||liveStarting)return;
         boolean resume=livePaused&&android.os.SystemClock.elapsedRealtime()+20000<liveDeadline;
         crosscheck.clear();
@@ -529,6 +530,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                     stateUi(detail,"speaking".equals(phase)?0xffcbb5ff:"listening".equals(phase)?0xff65f6ba:0xffe8b971);
                 }
                 @Override public void promptText(String text){if(!closed&&live!=null&&!livePaused)showPromptCard(text);}
+                @Override public void silent(){pauseLive();}
                 @Override public void researchSources(String detail){if(!closed&&live!=null&&liveSurfaceVisible())toast(detail);}
                 @Override public void localCandidate(String command,long elapsedMs){if(!closed&&live!=null&&!livePaused&&liveSurfaceVisible()){toast("Yerel ölçüm: "+command+" · "+elapsedMs+" ms (işlem yok)");showCrosscheck(crosscheck.local(command,android.os.SystemClock.elapsedRealtime()));}}
                 @Override public void userTurn(String text){

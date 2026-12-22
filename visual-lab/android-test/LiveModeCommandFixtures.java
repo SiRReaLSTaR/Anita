@@ -32,6 +32,7 @@ final class LiveModeCommandFixtures {
   if(LiveModeCommand.delay("Instagram",false,true,100)!=2500||LiveModeCommand.delay("Instagram aç",true,true,500)!=450||LiveModeCommand.delay("Instagram aç",false,false,500)!=1300)throw new AssertionError("timing");
   for(String label:new String[]{"Instagram","TikTok","Anita, WhatsApp","Opera","Gemini","Play Store"})if(LiveModeCommand.bareApp(label)==null)throw new AssertionError("bare app: "+label);
   for(String label:new String[]{"Instagram?","Anita uyku modu","şarj","ekran görüntüsü al","YouTube aç","Instagram hakkında çok uzun sohbet etmek istiyorum"})if(LiveModeCommand.bareApp(label)!=null)throw new AssertionError("invalid bare app: "+label);
+  if(LiveModeCommand.silenceLeft(5000,5000)!=60000||LiveModeCommand.silenceLeft(5000,64999)!=1||LiveModeCommand.silenceLeft(5000,65000)!=0||LiveModeCommand.silenceLeft(5000,90000)!=0||LiveModeCommand.silenceLeft(64000,65000)!=59000)throw new AssertionError("silence");
   System.out.println("Live mode command fixtures passed.");
  }
 }
