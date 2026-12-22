@@ -4,12 +4,13 @@ final class LiveModeCommandFixtures {
   for(String s:new String[]{"Gemini Live aç","Anita Gemini Live'ı aç","Anita canlı sesli sohbeti başlat","Anita canlı sohbete geç","Anita canlı sohbete başla","Anita canlı sohbet","canlı sohbeti aç","Canlı mod","canlı modu aç","Anita Cemina Live’ı aç","Anita Gemini liveı aç","Gemini layvı aç","Anita Ceminay layf aç"})
    if(!LiveModeCommand.start(s))throw new AssertionError(s);
   for(String s:new String[]{"Gemini Live açma","Gemini Live hakkında anlat","Gemini’yi aç","YouTube’u aç","canlı sohbet açma","canlı sohbete geçme"})if(LiveModeCommand.start(s))throw new AssertionError(s);
-  for(String s:new String[]{"Anita YouTube'u aç","Anita. YouTube’u aç.","Anita ekran görüntüsü al","Anita ekran parlaklığını yüzde yirmi yap","Anita komut: sesi kıs"})
+  for(String s:new String[]{"Anita YouTube'u aç","Anita. YouTube’u aç.","YouTube’u aç","Instagram’ı aç","TikTok’u aç","Opera’yı aç","sesi kıs","parlaklığı yüzde yirmi yap","Anita ekran görüntüsü al","Anita ekran parlaklığını yüzde yirmi yap","Anita komut: sesi kıs"})
    if(LiveModeCommand.stopOrCommand(s)==null)throw new AssertionError(s);
-  for(String s:new String[]{"YouTube'u aç","Anita YouTube'u açma","Anita tableti kilitle","Anita parlaklığı yüzde yüz yirmi yap","Anita YouTube'u açabilir misin?"})
+  for(String s:new String[]{"YouTube’u açma","Instagram’ı açtın mı","TikTok’u açabilir misin?","YouTube hakkında konuşalım","ekran görüntüsü al","ekranı paylaş","tableti kilitle","parlaklık iznini aç","Anita YouTube'u açma","Anita tableti kilitle","Anita parlaklığı yüzde yüz yirmi yap","Anita YouTube'u açabilir misin?"})
    if(LiveModeCommand.stopOrCommand(s)!=null)throw new AssertionError(s);
   if(!"".equals(LiveModeCommand.stopOrCommand("Anita Gemini Live'ı kapat")))throw new AssertionError("stop");
   if(!"".equals(LiveModeCommand.stopOrCommand("Anita canlı sohbeti kapat")))throw new AssertionError("Turkish stop");
+  if(!"".equals(LiveModeCommand.stopOrCommand("canlı sohbeti kapat")))throw new AssertionError("direct stop");
   LiveModeCommand.Input stream=new LiveModeCommand.Input();
   stream.append("Anita,");stream.append("YouTube’u aç.");
   String joined=stream.take(1000);

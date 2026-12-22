@@ -503,6 +503,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         liveStarting=true;commandAfterLive=null;liveAddressUntil=0;int token=++liveGeneration;
         voice.cancelListening();voice.stopSpeech();refreshWake();
         stateUi("Gemini Live hazırlanıyor",0xffe8b971);
+        toast("Canlı sohbet bağlanıyor. Yeşil ışığı bekle.");
         main.postDelayed(()->startAfterMicReleased(token,0),800);
     }
     private void startAfterMicReleased(int token,int attempt){
@@ -516,8 +517,10 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
             String key=keys.read();
             if(key==null){stopLive();problem("Gemini anahtarını ANITA’da kaydet.");return;}
             live=new GeminiLive(new GeminiLive.Listener(){
+                private boolean readyAnnounced;
                 @Override public void state(String phase,String detail){
                     if(closed||!liveSurfaceVisible()){stopLive();return;}
+                    if(!readyAnnounced&&"listening".equals(phase)){readyAnnounced=true;toast("Canlı sohbet hazır · uygulama adını ve aç komutunu söyle.");}
                     motion=phase;avatarEvent("voice",phase);
                     stateUi(detail,"speaking".equals(phase)?0xffcbb5ff:"listening".equals(phase)?0xff65f6ba:0xffe8b971);
                 }
@@ -533,12 +536,12 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                     liveAddressUntil=0;
                     String cmd=LiveModeCommand.stopOrCommand(candidate);
                     if(cmd==null){
-                        if(normalized.matches("^(?:hey )?anita .+")&&normalized.length()<=100)
-                            toast("Live duydu: "+text);
+                        if(LiveModeCommand.start(text)){toast("Canlı sohbet zaten açık.");return;}
+                        if(normalized.length()<=100&&normalized.matches(".*(?:^| )(?:ac|kapat|kis|ayarla|paylas|kilitle|cek)(?: |$).*"))toast("Live duydu: "+text+" · Komut eşleşmedi.");
                         return;
                     }
                     if(cmd.isEmpty()){commandAfterLive="";live.close();return;}
-                    executeLiveLocal(cmd);
+                    toast("Yerel komut: "+cmd);executeLiveLocal(cmd);
                 }
                 @Override public void ended(String message){
                     live=null;liveStarting=false;

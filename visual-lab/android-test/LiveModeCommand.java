@@ -22,7 +22,7 @@ final class LiveModeCommand {
             if(part.startsWith(text))text=part;
             else if(!text.endsWith(part)){
                 // Some final segments carry their own whitespace; otherwise separate complete words.
-                text+=((text.endsWith(" ")||part.startsWith(" ")||part.matches("^[.,!?].*"))?"":" ")+part;
+                text+=((text.endsWith(" ")||part.startsWith(" ")||part.matches("^[.,!?\u0027’].*"))?"":" ")+part;
             }
             if(text.length()>150){text="";overflow=true;}
         }
@@ -38,15 +38,16 @@ final class LiveModeCommand {
     static String stopOrCommand(String raw) {
         if(raw==null||raw.length()>150||raw.trim().endsWith("?"))return null;
         String n=normalized(raw);
-        if(!n.matches("^(?:hey )?anita .+"))return null;
+        if(start(raw))return null;
+        boolean addressed=n.matches("^(?:hey )?anita .+");
         String s=n.replaceFirst("^(?:hey )?anita +","");
         if(s.matches("(?:(?:gemini|geminay|cemini|ceminay|cemina|gemina) )?(?:live|layv|layf)(?: ?i| ?yi)? (?:kapat|durdur|bitir)|(?:yerel )?komut moduna (?:gec|don)|(?:canli (?:sesli )?)?(?:sohbeti|sohbet modunu|modu) (?:kapat|bitir|durdur)"))return "";
-        // Explicit addressing distinguishes a command from a general conversation.
+        // In an explicitly started Live session, a complete imperative can be spoken without repeating the wake name.
+        // Only genuine user transcription enters here. Sensitive screen actions still require explicit addressing.
         String user=raw.trim().replaceFirst("(?iu)^(?:hey +)?anita[\\s,.:!]+","").replaceFirst("(?iu)^komut[ ,:]+","");
-        if(user.equals(raw.trim()))return null;
         SystemCommand device=SystemCommand.parse(user);
-        if(device!=null&&device.kind!=SystemCommand.Kind.INVALID_PERCENT&&device.kind!=SystemCommand.Kind.LOCK&&device.kind!=SystemCommand.Kind.BRIGHT_PERMISSION)return user;
-        if(ScreenCommand.parse(user)!=null)return user;
+        if(device!=null)return device.kind!=SystemCommand.Kind.INVALID_PERCENT&&device.kind!=SystemCommand.Kind.LOCK&&device.kind!=SystemCommand.Kind.BRIGHT_PERMISSION?user:null;
+        if(ScreenCommand.parse(user)!=null)return addressed?user:null;
         VoiceCommand app=VoiceCommand.parse(user);
         if(app!=null&&(app.kind==VoiceCommand.Kind.OPEN||app.kind==VoiceCommand.Kind.YOUTUBE_SEARCH))return user;
         return null;
