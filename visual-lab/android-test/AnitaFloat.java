@@ -398,6 +398,20 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
             });
             return;
         }
+        SystemCommand device=SystemCommand.parse(value);
+        if(device!=null){
+            screenBusy=true;refreshWake();
+            TabletSystem.Result result=TabletSystem.run(this,device);
+            screenBusy=false;
+            if(closed||labVisible)return;
+            if(result.text!=null){
+                // System feedback remains local, never goes to Gemini.
+                toast(result.text);
+                if(result.speak)voice.speak(result.text);
+                else {idle();refreshWake();}
+            }else {idle();refreshWake();}
+            return;
+        }
         VoiceCommand command=VoiceCommand.parse(value);
         if(command!=null){
             TabletActions.Result result=TabletActions.run(this,command);

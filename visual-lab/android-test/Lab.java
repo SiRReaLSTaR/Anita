@@ -47,11 +47,11 @@ public final class Lab extends Activity {
   if(!foreground||closed||geminiDialog!=null)return;
   String status=AnitaScreen.active!=null?"İzin açık. ":"İzin kapalı. ";
   showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Ekran komutları")
-   .setMessage(status+"ANITA Ekran Komutları çektiğin ekran görüntüsünü Galeri’ye kaydeder. Paylaş dediğinde Android paylaşım menüsünü açar, alıcıyı sen seçersin. Bu özellik için ekran metni okuma veya kaydırma izni kullanılmaz.")
+   .setMessage(status+"ANITA Ekran Komutları: ekran görüntüsü al/paylaş, ana ekrana dön, geri git, son uygulamalar, bildirim paneli, hızlı ayarlar ve ekranı kilitle. Ekran metni okunmaz, kaydırma yapılmaz. Ekranı kilitlediğinde yüzen ANITA kapanır. Parlaklık için ayrı Android izni gerekir.")
    .setPositiveButton("Erişilebilirlik ayarları",(d,w)->{
     try{startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));}
     catch(android.content.ActivityNotFoundException|SecurityException e){floatNotice("Ayarlar’da Erişilebilirlik menüsünü açabilirsin.");}
-   }).setNegativeButton("Kapat",null).create());
+   }).setNeutralButton("Parlaklık izni",(d,w)->{TabletSystem.Result result=TabletSystem.permission(this);floatNotice(result.text);}).setNegativeButton("Kapat",null).create());
  }
  private void openAppCatalog(){
   if(!foreground||closed||geminiDialog!=null)return;

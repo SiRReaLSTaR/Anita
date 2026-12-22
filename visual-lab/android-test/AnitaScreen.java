@@ -40,6 +40,17 @@ public final class AnitaScreen extends AccessibilityService {
         finish(null);if(active==this)active=null;images.shutdown();super.onDestroy();
     }
 
+    // Only a fixed list of user-spoken global navigation actions; no window-content or gesture access.
+    boolean systemAction(int action){
+        if(running()||!unlocked())return false;
+        switch(action){
+            case GLOBAL_ACTION_HOME:case GLOBAL_ACTION_BACK:case GLOBAL_ACTION_RECENTS:
+            case GLOBAL_ACTION_NOTIFICATIONS:case GLOBAL_ACTION_QUICK_SETTINGS:
+            case GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE:case GLOBAL_ACTION_LOCK_SCREEN:
+                return performGlobalAction(action);
+            default:return false;
+        }
+    }
     boolean running(){return command!=null;}
     void cancel(){finish(null);}
     void run(ScreenCommand next,Client owner){
