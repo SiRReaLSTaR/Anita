@@ -13,7 +13,7 @@ final class LiveModeCommand {
         String s=normalized(raw).replaceFirst("^(?:hey )?anita +","");
         return s.matches("(?:(?:gemini|geminay|cemini|ceminay|cemina|gemina) )?(?:live|layv|layf)(?: ?i| ?yi)? (?:ac|baslat)|(?:canli|dogal) (?:sesli )?(?:sohbet|sohbeti|sohbet modunu|modu) (?:ac|baslat)|(?:canli|dogal) (?:sesli )?(?:sohbete|sohbet moduna|moda) (?:gec|basla)|canli (?:mod|sohbet)");
     }
-    static boolean pause(String raw){String s=normalized(raw).replaceFirst("^(?:hey )?anita +","");return raw!=null&&!raw.trim().endsWith("?")&&s.matches("(?:dur|duraklat|canli sohbeti duraklat|dinlemeyi durdur)");}
+    static boolean pause(String raw){String s=normalized(raw).replaceFirst("^(?:hey )?anita +","").replaceFirst("^tamam +","");return raw!=null&&s.matches("(?:dur|duraklat|uyku modu(?:na gec)?|bekleme modu(?:na gec)?|canli sohbeti duraklat|dinlemeyi durdur)");}
     static final class Input {
         private String text="",last="";
         private boolean overflow;
@@ -49,7 +49,8 @@ final class LiveModeCommand {
         String user=raw.trim().replaceFirst("(?iu)^(?:hey +)?anita[\\s,.:!]+","").replaceFirst("(?iu)^komut[ ,:]+","");
         if(punctuationQuestion){
             SystemCommand info=SystemCommand.parse(user);
-            if(info!=null&&(info.kind==SystemCommand.Kind.BATTERY||info.kind==SystemCommand.Kind.STORAGE))return user;
+            if(info!=null&&info.kind==SystemCommand.Kind.LOCK&&addressed&&normalized(user).matches("(?:ekrani|tableti) kilitle"))return user.replaceFirst("[?]+$","").trim();
+            if(info!=null&&(info.kind==SystemCommand.Kind.BATTERY||info.kind==SystemCommand.Kind.STORAGE||info.kind==SystemCommand.Kind.WIFI_SETTINGS||info.kind==SystemCommand.Kind.BLUETOOTH_SETTINGS))return user;
             // ASR sometimes supplies question punctuation to a plainly imperative app launch.
             // No screen, system, stop, or indirect conversational question is authorized here.
             String bare=user.replaceFirst("[?]+$","").trim();
@@ -57,7 +58,7 @@ final class LiveModeCommand {
             return direct!=null&&direct.kind==VoiceCommand.Kind.OPEN&&normalized(bare).matches(".+ ac")&&SystemCommand.parse(bare)==null&&ScreenCommand.parse(bare)==null?bare:null;
         }
         SystemCommand device=SystemCommand.parse(user);
-        if(device!=null)return device.kind!=SystemCommand.Kind.INVALID_PERCENT&&device.kind!=SystemCommand.Kind.LOCK&&device.kind!=SystemCommand.Kind.BRIGHT_PERMISSION?user:null;
+        if(device!=null)return device.kind!=SystemCommand.Kind.INVALID_PERCENT&&(device.kind!=SystemCommand.Kind.LOCK||addressed)&&device.kind!=SystemCommand.Kind.BRIGHT_PERMISSION?user:null;
         if(ScreenCommand.parse(user)!=null)return addressed?user:null;
         VoiceCommand app=VoiceCommand.parse(user);
         if(app!=null&&(app.kind==VoiceCommand.Kind.OPEN||app.kind==VoiceCommand.Kind.YOUTUBE_SEARCH))return user;

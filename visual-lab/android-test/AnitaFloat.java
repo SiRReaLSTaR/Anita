@@ -514,7 +514,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                 @Override public void researchSources(String detail){if(!closed&&live!=null&&liveSurfaceVisible())toast(detail);}
                 @Override public void userTurn(String text){
                     if(closed||live==null||livePaused||!liveSurfaceVisible())return;
-                    if(LiveModeCommand.pause(text)){pauseLive();return;}
+                    if(LiveModeCommand.pause(text)){live.localCommandFeedback();pauseLive();return;}
                     if(screenBusy||captureHidden)return;
                     String normalized=LiveModeCommand.normalized(text);
                     long now=android.os.SystemClock.elapsedRealtime();
@@ -582,9 +582,9 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         }
         SystemCommand system=SystemCommand.parse(cmd);
         if(system!=null){
-            if(system.kind==SystemCommand.Kind.LOCK||system.kind==SystemCommand.Kind.BRIGHT_PERMISSION||system.kind==SystemCommand.Kind.INVALID_PERCENT)return;
+            if(system.kind==SystemCommand.Kind.BRIGHT_PERMISSION||system.kind==SystemCommand.Kind.INVALID_PERCENT)return;
             TabletSystem.Result result=TabletSystem.run(this,system);
-            if(result.text!=null){toast(result.text);if(result.speak&&(system.kind==SystemCommand.Kind.BATTERY||system.kind==SystemCommand.Kind.STORAGE)){localFeedbackSpeech=true;session.pauseForLocalScreenshot(true);voice.speak(result.text);}}
+            if(result.text!=null){toast(result.text);if(result.speak&&(system.kind==SystemCommand.Kind.BATTERY||system.kind==SystemCommand.Kind.STORAGE||system.kind==SystemCommand.Kind.VOLUME_SET||system.kind==SystemCommand.Kind.BRIGHT_SET)){localFeedbackSpeech=true;session.pauseForLocalScreenshot(true);voice.speak(result.text);}}
             return;
         }
         VoiceCommand app=VoiceCommand.parse(cmd);

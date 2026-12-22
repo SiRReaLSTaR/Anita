@@ -13,7 +13,7 @@ final class SystemCommand {
     final int percent;
     private SystemCommand(Kind kind,int percent){this.kind=kind;this.percent=percent;}
     private static SystemCommand command(Kind k){return new SystemCommand(k,-1);}
-    private static final Pattern LEVEL=Pattern.compile("^(ses(?:i| seviyesini)?|medya sesi(?:ni)?|parlaklik|parlakligi|ekran parlakligini) (?:yuzde )?([a-z0-9 ]{1,30})(?: yuzde)? (?:yap|ayarla|getir|cikar|indir|dusur|yukselt|cek|sabitle)$");
+    private static final Pattern LEVEL=Pattern.compile("^(ses(?:i| seviyesini)?|medya sesi(?:ni)?|parlaklik|parlakligi|ekran parlakligini|ekrani) (?:yuzde )?([a-z0-9 ]{1,30})(?: yuzde)? (?:yap|ayarla|getir|cikar|indir|dusur|yukselt|cek|sabitle|parlat)$");
     private static final String[] ONES={"sifir","bir","iki","uc","dort","bes","alti","yedi","sekiz","dokuz"};
     private static final String[] TENS={"","on","yirmi","otuz","kirk","elli","altmis","yetmis","seksen","doksan"};
     static int percentage(String s){
@@ -77,8 +77,8 @@ final class SystemCommand {
             Kind k=m.group(1).contains("ses")?Kind.VOLUME_SET:Kind.BRIGHT_SET;
             return value<0?command(Kind.INVALID_PERCENT):new SystemCommand(k,value);
         }
-        if(s.matches("(?:wi fi|wifi|kablosuz ag|internet) ayarlarini (?:ac|goster)"))return command(Kind.WIFI_SETTINGS);
-        if(s.matches("bluetooth ayarlarini (?:ac|goster)"))return command(Kind.BLUETOOTH_SETTINGS);
+        if(s.matches("(?:wi fi|wifi|vay fay|vayfay|kablosuz ag|internet) ayar(?:larini|ini) (?:ac|goster)"))return command(Kind.WIFI_SETTINGS);
+        if(s.matches("bluetooth ayar(?:larini|ini) (?:ac|goster)"))return command(Kind.BLUETOOTH_SETTINGS);
         if(s.matches("(?:sarjim|pilim|sarj|pil) yuzde kac|(?:sarjim|pilim|sarj|pil) (?:kac|ne kadar) (?:kaldi|kalmis)|(?:sarj|pil) durumunu (?:soyle|goster)|ne kadar sarjim var"))return command(Kind.BATTERY);
         if(s.matches("ne kadar bos (?:alanim|depolama alanim) var|bos depolama alanini (?:soyle|goster)|hafizamda ne kadar yer var"))return command(Kind.STORAGE);
         return null;
