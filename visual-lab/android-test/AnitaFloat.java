@@ -60,7 +60,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     private Notification.Builder notificationBuilder;
     private GeminiKeyStore keys;
     private GeminiLive live;
-    private boolean liveAllowed,liveStarting;
+    private boolean liveAllowed,liveStarting,liveResearch;
     private String commandAfterLive;
     private long liveAddressUntil;
     private int liveGeneration;
@@ -86,8 +86,8 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     };
 
     @Override public IBinder onBind(Intent i){return null;}
-    static Intent enable(Context c,GeminiChat.Model model,boolean system,boolean gemini,boolean wake,boolean live){
-        return new Intent(c,AnitaFloat.class).putExtra("model",model.id).putExtra("system",system).putExtra("gemini",gemini).putExtra("wake",wake).putExtra("live",live);
+    static Intent enable(Context c,GeminiChat.Model model,boolean system,boolean gemini,boolean wake,boolean live,boolean research){
+        return new Intent(c,AnitaFloat.class).putExtra("model",model.id).putExtra("system",system).putExtra("gemini",gemini).putExtra("wake",wake).putExtra("live",live).putExtra("research",live&&research);
     }
     @Override public int onStartCommand(Intent intent,int flags,int id){
         if(intent==null||STOP.equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
@@ -114,6 +114,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
             allowSystem=intent.getBooleanExtra("system",false);
             geminiOn=intent.getBooleanExtra("gemini",false);
             liveAllowed=intent.getBooleanExtra("live",false);
+            liveResearch=liveAllowed&&intent.getBooleanExtra("research",false);
             model=GeminiChat.Model.saved(intent.getStringExtra("model"));
             keys=new GeminiKeyStore(this);
             voice=new AnitaVoice(this,this);
@@ -520,6 +521,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                     motion=phase;avatarEvent("voice",phase);
                     stateUi(detail,"speaking".equals(phase)?0xffcbb5ff:"listening".equals(phase)?0xff65f6ba:0xffe8b971);
                 }
+                @Override public void researchSources(String detail){if(!closed&&live!=null&&liveSurfaceVisible())toast(detail);}
                 @Override public void userTurn(String text){
                     if(closed||live==null||!liveSurfaceVisible())return;
                     if(screenBusy||captureHidden)return;
@@ -548,7 +550,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                     if(cmd!=null&&!cmd.isEmpty()){transcript(cmd);refreshWake();}
                     else{refreshWake();toast(cmd==null?message:"Yerel komut modu hazır. Anita diyerek komut verebilirsin.");}
                 }
-            },true);
+            },true,liveResearch);
             liveStarting=false;liveNotification(true);refreshWake();toast("Gemini Live açık · Ses Google’a gönderiliyor. Durdurmak için avatara dokun veya Anita Live'ı kapat de.");
             live.start(key);
         }catch(Exception e){stopLive();problem("Gemini Live başlatılamadı.");}
