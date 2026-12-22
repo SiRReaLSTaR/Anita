@@ -200,6 +200,7 @@ public final class Lab extends Activity {
    if(key==null){floatNotice("Gemini anahtarı bulunamadı.");return;}
    live=new GeminiLive(new GeminiLive.Listener(){
     @Override public void state(String phase,String detail){if(!closed&&live!=null){liveEvent(true,phase,detail);}}
+    @Override public void promptText(String text){if(closed||!foreground||live==null)return;android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(Lab.this).create();android.widget.LinearLayout card=PromptCard.view(Lab.this,text,dialog::dismiss);dialog.setView(card);dialog.getWindow();dialog.show();dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);dialog.getWindow().setLayout(Math.min(PromptCard.dp(Lab.this,520),getResources().getDisplayMetrics().widthPixels-PromptCard.dp(Lab.this,32)),PromptCard.dp(Lab.this,320));}
     @Override public void researchSources(String detail){if(!closed&&live!=null)floatNotice(detail);}
     @Override public void ended(String message){ended(message,false);}
     @Override public void ended(String message,boolean retryable){live=null;if(closed)return;
