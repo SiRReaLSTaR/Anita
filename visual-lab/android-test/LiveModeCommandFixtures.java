@@ -30,6 +30,8 @@ final class LiveModeCommandFixtures {
   for(String v:new String[]{"YouTube açma","Instagram aç dedim","Anita ekranı kilitle","Anita ekranı paylaş","YouTube hakkında konuşalım"})if(LiveModeCommand.delay(v,true)!=1300)throw new AssertionError("unsafe fast: "+v);
   for(String v:new String[]{"şarj","şarj kaç","şarjım kaç?","Tamam, YouTube aç","Tamam ekran parlaklığını yüzde 100 yap","ekran resmi al","ekran görüntüsü al","sesi fulle","sesi kıs","sesi fulle?","sesi kıs?","karart","parlat","Anita karart?","Ekranı parlat?","Instagram a ç?","TikTok a ç","WhatsApp'ı aç","Play Store aç","Ses seviyesini %10'a düşür","Ekran parlaklığını %100 yap"})if(LiveModeCommand.stopOrCommand(v)==null)throw new AssertionError("tablet report: "+v);
   if(LiveModeCommand.delay("Instagram",false,true,100)!=2500||LiveModeCommand.delay("Instagram aç",true,true,500)!=450||LiveModeCommand.delay("Instagram aç",false,false,500)!=1300)throw new AssertionError("timing");
+  for(String label:new String[]{"Instagram","TikTok","Anita, WhatsApp","Opera","Gemini","Play Store"})if(LiveModeCommand.bareApp(label)==null)throw new AssertionError("bare app: "+label);
+  for(String label:new String[]{"Instagram?","Anita uyku modu","şarj","ekran görüntüsü al","YouTube aç","Instagram hakkında çok uzun sohbet etmek istiyorum"})if(LiveModeCommand.bareApp(label)!=null)throw new AssertionError("invalid bare app: "+label);
   System.out.println("Live mode command fixtures passed.");
  }
 }

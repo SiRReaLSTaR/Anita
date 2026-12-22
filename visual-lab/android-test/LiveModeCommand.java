@@ -39,8 +39,17 @@ final class LiveModeCommand {
         }
         void clear(){text="";overflow=false;last="";lastAt=-10000;}
     }
+    /** An isolated installed app label may be routed as NAME. The Android resolver must confirm it. */
+    static VoiceCommand bareApp(String raw){
+        if(raw==null||raw.length()>70||raw.trim().endsWith("?")||start(raw)||pause(raw))return null;
+        String user=raw.trim().replaceFirst("(?iu)^(?:hey +)?anita[\\s,.:!]+","").replaceFirst("(?iu)^(?:tamam|şimdi|simdi)[ ,:]+","");
+        if(SystemCommand.parse(user)!=null||ScreenCommand.parse(user)!=null)return null;
+        VoiceCommand candidate=VoiceCommand.parse(user);
+        if(candidate==null||candidate.kind!=VoiceCommand.Kind.NAME||normalized(user).split(" ").length>4)return null;
+        return candidate;
+    }
     static boolean fast(String raw){
-        String cmd=stopOrCommand(raw);if(cmd==null||cmd.isEmpty()||ScreenCommand.parse(cmd)!=null)return false;
+        String cmd=stopOrCommand(raw);if(cmd==null){VoiceCommand bare=bareApp(raw);if(bare==null)return false;for(String key:AppNames.keys(bare.text,false))if(AppNames.canonical(key).matches("youtube|instagram|tiktok|whatsapp|opera|playstore|gemini|pinterest"))return true;return false;}if(cmd.isEmpty()||ScreenCommand.parse(cmd)!=null)return false;
         SystemCommand sys=SystemCommand.parse(cmd);if(sys!=null)return sys.kind==SystemCommand.Kind.BRIGHT_SET||sys.kind==SystemCommand.Kind.VOLUME_SET;
         VoiceCommand app=VoiceCommand.parse(cmd);return app!=null&&app.kind==VoiceCommand.Kind.OPEN&&normalized(cmd).matches(".+ ac");
     }

@@ -53,7 +53,7 @@ public final class Lab extends Activity {
   @JavascriptInterface public void controlStatus(){runOnUiThread(()->showControlStatus());}
 
  }
- private boolean floatSystem,floatWake,floatLive,floatResearch,floatFallback;
+ private boolean floatSystem,floatWake,floatLive,floatResearch,floatFallback,floatProbe;
  private String floatLiveModel=GeminiLive.MODEL;
  private long liveDeadline;
  private android.widget.Spinner liveModelPicker(){
@@ -148,19 +148,20 @@ public final class Lab extends Activity {
   wake.setText("Anita deyince dinle (cihaz içi; Live açıksa başlat / devam et)");wake.setChecked(true);
   android.widget.CheckBox liveOpt=new android.widget.CheckBox(this);
   liveOpt.setText("Yüzen Gemini Live (ses Google’a gönderilir; en çok 30 dakika)");
+  android.widget.CheckBox probe=new android.widget.CheckBox(this);probe.setText("Yerel hızlı komut deneyi (ölçüm; işlem yapmaz)");probe.setChecked(false);
   android.widget.CheckBox researchOpt=new android.widget.CheckBox(this);
   researchOpt.setText("Live internet araştırması (Google; yalnızca faturalandırması kapalı anahtar)");
   android.widget.Spinner picker=liveModelPicker();android.widget.CheckBox fallback=liveFallbackOption();
   liveOpt.setChecked(true);researchOpt.setEnabled(true);picker.setEnabled(true);fallback.setEnabled(true);
-  liveOpt.setOnCheckedChangeListener((button,checked)->{researchOpt.setEnabled(checked);picker.setEnabled(checked);fallback.setEnabled(checked);if(!checked){researchOpt.setChecked(false);fallback.setChecked(false);}});
+  liveOpt.setOnCheckedChangeListener((button,checked)->{researchOpt.setEnabled(checked);picker.setEnabled(checked);fallback.setEnabled(checked);probe.setEnabled(checked);if(!checked){researchOpt.setChecked(false);fallback.setChecked(false);probe.setChecked(false);}});
   android.widget.LinearLayout opt=new android.widget.LinearLayout(this);opt.setOrientation(android.widget.LinearLayout.VERTICAL);
   int pad=(int)(20*getResources().getDisplayMetrics().density);
-  opt.setPadding(pad,0,pad,0);opt.addView(system);opt.addView(wake);opt.addView(liveOpt);opt.addView(picker);opt.addView(fallback);opt.addView(researchOpt);
+  opt.setPadding(pad,0,pad,0);opt.addView(system);opt.addView(wake);opt.addView(liveOpt);opt.addView(picker);opt.addView(fallback);opt.addView(researchOpt);opt.addView(probe);
   showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Yüzen ANITA’yı aç")
    .setMessage("Yüzen Gemini Live açıkken avatara dokun veya “Anita” de: canlı sohbet başlar ve ses Google’a gider. “Dur” de veya tekrar dokun: canlı mikrofon kapanır. “Anita” de veya dokun: mümkünse sohbet kaldığı yerden devam eder. En çok 30 dakika; bağlantı bağlamı geri alınamazsa yeni sohbet açılır. Uzun basış yüzen ANITA’yı tamamen kapatır. İsteğe bağlı Anita uyandırması yalnızca cihazda çalışır; duraklatıldığında açık kalabilir. Live kapalıyken yerel tablet komutları çalışır, normal bulut sohbeti yapılmaz. Sistem tanıması komut sesini internete gönderebilir. Uygulama komutları cihazda işlenir; YouTube arama metni YouTube’a gider. Faturalandırması kapalı kendi anahtarını kullan; Uzun sohbet kotanı daha fazla kullanabilir. İnternet araştırması seçilirse Google Search kullanılır; arama kotası ayrı olabilir. ANITA kotayı ve faturayı göremez.")
    .setView(opt)
    .setNegativeButton("Vazgeç",null).setPositiveButton("Aç",(d,w)->{
-    floatSystem=system.isChecked();floatWake=wake.isChecked();floatLive=liveOpt.isChecked();floatResearch=floatLive&&researchOpt.isChecked();floatLiveModel=selectedLive(picker);floatFallback=floatLive&&saveLiveChoice(picker,fallback);
+    floatSystem=system.isChecked();floatWake=wake.isChecked();floatLive=liveOpt.isChecked();floatResearch=floatLive&&researchOpt.isChecked();floatLiveModel=selectedLive(picker);floatFallback=floatLive&&saveLiveChoice(picker,fallback);floatProbe=floatLive&&probe.isChecked();
     if(checkSelfPermission(MIC)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{MIC},FLOAT_MIC);
     else startFloat();
    }).create());
@@ -168,7 +169,7 @@ public final class Lab extends Activity {
  private void startFloat(){
   if(isFinishing()||closed||!foreground||!android.provider.Settings.canDrawOverlays(this))return;
   voice.stopSpeech();
-  try{startForegroundService(AnitaFloat.enable(this,geminiModel,floatSystem,geminiOn,floatWake,floatLive,floatResearch,floatLiveModel,floatFallback));}
+  try{startForegroundService(AnitaFloat.enable(this,geminiModel,floatSystem,geminiOn,floatWake,floatLive,floatResearch,floatLiveModel,floatFallback,floatProbe));}
   catch(RuntimeException e){floatNotice("Yüzen ANITA başlatılamadı. İzinleri kontrol edip tekrar dene.");}
  }
  private String jsText(String value){

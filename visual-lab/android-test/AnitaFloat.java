@@ -61,7 +61,9 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     private Notification.Builder notificationBuilder;
     private GeminiKeyStore keys;
     private GeminiLive live;
-    private boolean liveAllowed,liveStarting,liveResearch,liveFallback,livePaused,resumePending;
+    private boolean liveAllowed,liveStarting,liveResearch,liveFallback,livePaused,resumePending,liveLocalProbe;
+    private final LocalCommandCrosscheck crosscheck=new LocalCommandCrosscheck();
+    private void showCrosscheck(Long delta){if(delta!=null)toast("Çift tanıma aynı komut · "+(delta>=0?"yerel "+delta:"Live "+(-delta))+" ms önce");}
     private String resumeHandle;
     private boolean localFeedbackSpeech;
     private String liveModel=GeminiLive.MODEL,attemptModel=GeminiLive.MODEL;
@@ -92,8 +94,8 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     };
 
     @Override public IBinder onBind(Intent i){return null;}
-    static Intent enable(Context c,GeminiChat.Model model,boolean system,boolean gemini,boolean wake,boolean live,boolean research,String liveModel,boolean fallback){
-        return new Intent(c,AnitaFloat.class).putExtra("model",model.id).putExtra("system",system).putExtra("gemini",gemini).putExtra("wake",wake).putExtra("live",live).putExtra("research",live&&research).putExtra("liveModel",GeminiLive.savedModel(liveModel)).putExtra("liveFallback",live&&fallback);
+    static Intent enable(Context c,GeminiChat.Model model,boolean system,boolean gemini,boolean wake,boolean live,boolean research,String liveModel,boolean fallback,boolean probe){
+        return new Intent(c,AnitaFloat.class).putExtra("model",model.id).putExtra("system",system).putExtra("gemini",gemini).putExtra("wake",wake).putExtra("live",live).putExtra("research",live&&research).putExtra("liveModel",GeminiLive.savedModel(liveModel)).putExtra("liveFallback",live&&fallback).putExtra("liveLocalProbe",live&&probe);
     }
     @Override public int onStartCommand(Intent intent,int flags,int id){
         if(intent==null||STOP.equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
@@ -120,7 +122,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
             allowSystem=intent.getBooleanExtra("system",false);
             
             liveAllowed=intent.getBooleanExtra("live",false);
-            liveResearch=liveAllowed&&intent.getBooleanExtra("research",false);
+            liveResearch=liveAllowed&&intent.getBooleanExtra("research",false);liveLocalProbe=liveAllowed&&intent.getBooleanExtra("liveLocalProbe",false);
             liveModel=GeminiLive.savedModel(intent.getStringExtra("liveModel"));liveFallback=liveAllowed&&intent.getBooleanExtra("liveFallback",false)&&GeminiLive.MODEL.equals(liveModel);
             
             keys=new GeminiKeyStore(this);
@@ -496,6 +498,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         if(!liveAllowed){problem("ANITA’da Yüzen ANITA’yı yeniden açarken Yüzen Gemini Live seçeneğini işaretle.");return;}
         if(!liveSurfaceVisible()||busy||screenBusy||live!=null||liveStarting)return;
         boolean resume=livePaused&&android.os.SystemClock.elapsedRealtime()+20000<liveDeadline;
+        crosscheck.clear();
         if(!resume){resumeHandle=null;attemptModel=liveModel;attemptFallback=liveFallback;liveDeadline=android.os.SystemClock.elapsedRealtime()+30*60*1000;}
         if(livePaused&&resumeHandle==null)toast("Önceki bağlam kullanılamıyor; yeni sohbet açılıyor.");
         livePaused=false;resumePending=false;
@@ -527,8 +530,10 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                 }
                 @Override public void promptText(String text){if(!closed&&live!=null&&!livePaused)showPromptCard(text);}
                 @Override public void researchSources(String detail){if(!closed&&live!=null&&liveSurfaceVisible())toast(detail);}
+                @Override public void localCandidate(String command,long elapsedMs){if(!closed&&live!=null&&!livePaused&&liveSurfaceVisible()){toast("Yerel ölçüm: "+command+" · "+elapsedMs+" ms (işlem yok)");showCrosscheck(crosscheck.local(command,android.os.SystemClock.elapsedRealtime()));}}
                 @Override public void userTurn(String text){
                     if(closed||live==null||livePaused||!liveSurfaceVisible())return;
+                    if(liveLocalProbe)showCrosscheck(crosscheck.cloud(LocalShortCommand.normalizedIntent(text),android.os.SystemClock.elapsedRealtime()));
                     if(LiveModeCommand.pause(text)){live.localCommandFeedback();pauseLive();return;}
                     if(screenBusy||captureHidden)return;
                     String normalized=LiveModeCommand.normalized(text);
@@ -540,6 +545,11 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                     String cmd=LiveModeCommand.stopOrCommand(candidate);
                     if(cmd==null){
                         if(LiveModeCommand.start(text)){toast("Canlı sohbet zaten açık.");return;}
+                        VoiceCommand bare=LiveModeCommand.bareApp(candidate);
+                        if(bare!=null){
+                            TabletActions.Result opened=TabletActions.run(AnitaFloat.this,bare);
+                            if(opened!=null){live.localCommandFeedback();closePromptCard();if(opened.message!=null)toast(opened.message);return;}
+                        }
                         if(normalized.length()<=100&&normalized.matches(".*(?:^| )(?:ac|kapat|kis|ayarla|paylas|kilitle|cek)(?: |$).*"))toast("Live duydu: "+text+" · Komut eşleşmedi.");
                         return;
                     }
@@ -561,6 +571,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                     else{refreshWake();toast(cmd==null?message:"Yerel komut modu hazır. Anita diyerek komut verebilirsin.");}
                 }
             },true,liveResearch,attemptModel,liveDeadline-android.os.SystemClock.elapsedRealtime(),thisHandle);
+            if(liveLocalProbe)live.enableLocalProbe(this);
             liveStarting=false;liveNotification(true);refreshWake();toast(GeminiLive.modelLabel(attemptModel)+" bağlanıyor · Ses Google’a gönderiliyor. Duraklatmak için dur de veya avatara dokun.");
             live.start(key);
         }catch(Exception e){stopLive();problem("Gemini Live başlatılamadı.");}
