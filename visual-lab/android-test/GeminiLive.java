@@ -37,7 +37,7 @@ final class GeminiLive implements AutoCloseable {
  private String closedDetail(int code,String reason){return modelLabel(model)+(research?" · Aramalı":"")+" bağlantısı kapandı (kod "+code+"). "+errorKind(reason)+".";}
  static final String ENDPOINT="wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
  private static final int MAX_MS=30*60*1000, FRAME=640;
- interface Listener {void state(String state,String detail);void ended(String message);default void ended(String message,boolean retryable){ended(message);}default void userTurn(String text){} default void researchSources(String detail){} default void promptText(String text){} default void localCandidate(String command,long elapsedMs){} }
+ interface Listener {void state(String state,String detail);void ended(String message);default void silent(){} default void ended(String message,boolean retryable){ended(message);}default void userTurn(String text){} default void researchSources(String detail){} default void promptText(String text){} default void localCandidate(String command,long elapsedMs){} }
  private final boolean floating,research;
  private final String model,resumeHandle;
  private volatile String latestResumeHandle;
@@ -113,6 +113,15 @@ final class GeminiLive implements AutoCloseable {
  private Thread capture,playback;
  private AcousticEchoCanceler echo;
  private final Runnable timeout=()->end("30 dakikalık Gemini Live süresi doldu. İstersen yeniden başlat.");
+ private volatile long lastVoice;
+ // shortcut: background speech that Google transcribes counts as talking; the 30-minute limit still applies.
+ private final Runnable silence=this::checkSilence;
+ private void checkSilence(){
+  if(closed.get())return;
+  long left=LiveModeCommand.silenceLeft(lastVoice,android.os.SystemClock.elapsedRealtime());
+  if(left>0){main.postDelayed(silence,left);return;}
+  listener.silent();end("60 saniye sessizlik oldu; mikrofon kapatıldı.");
+ }
  private final Runnable connectDeadline=()->{if(!ready.get())end("Gemini Live bağlantısı zamanında açılmadı.",true);};
  GeminiLive(Listener l){this(l,false);}
  GeminiLive(Listener l,boolean floating){this(l,floating,false);}
@@ -205,7 +214,7 @@ final class GeminiLive implements AutoCloseable {
     String words=input==null?"":input.optString("text","");
     // Input transcription is independently ordered from generation/turnComplete.
     // Only non-interim user input is eligible. Wait for the last input segment, not model output.
-    if(!words.isEmpty()&&!localCapturePaused){transcriptArrives();main.post(()->{
+    if(!words.isEmpty()&&!localCapturePaused){lastVoice=android.os.SystemClock.elapsedRealtime();transcriptArrives();main.post(()->{
      if(closed.get()||localCapturePaused){pendingTranscript=false;return;}
      pendingTranscript=true;if(firstInputAt==0){firstInputAt=android.os.SystemClock.elapsedRealtime();if(!voiceActivityStarted&&!sentenceEnded)serverTurnDone=false;cancelLocalInfo();}inputWords.append(words);prompt.input(words);
      scheduleInput();
@@ -253,7 +262,7 @@ final class GeminiLive implements AutoCloseable {
     .setAudioFormat(new AudioFormat.Builder().setSampleRate(24000).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
     .setBufferSizeInBytes(buffer).setTransferMode(AudioTrack.MODE_STREAM).build();
    if(speaker.getState()!=AudioTrack.STATE_INITIALIZED)throw new IllegalStateException();
-   mic.startRecording();speaker.play();
+   mic.startRecording();speaker.play();lastVoice=android.os.SystemClock.elapsedRealtime();checkSilence();
    state("listening",modelLabel(model)+" · Dinliyorum");
    capture=new Thread(this::capture,"anita-live-input");playback=new Thread(this::play,"anita-live-output");
    capture.start();playback.start();
@@ -293,7 +302,7 @@ final class GeminiLive implements AutoCloseable {
       // A confirmed local command or the server interruption still cancels playback.
       if(floating&&pendingTranscript){Thread.sleep(20);continue;}
       int written=speaker.write(pcm,offset,Math.min(2048,pcm.length-offset),AudioTrack.WRITE_BLOCKING);
-      if(written<=0){end("Gemini Live ses çıkışı kesildi.");return;}offset+=written;
+      if(written<=0){end("Gemini Live ses çıkışı kesildi.");return;}offset+=written;lastVoice=android.os.SystemClock.elapsedRealtime();
     }
    }
   }catch(Exception e){if(!closed.get())end("Gemini Live sesi oynatılamadı.");}
@@ -303,7 +312,7 @@ final class GeminiLive implements AutoCloseable {
  void end(String message,boolean retryable){
   if(!closed.compareAndSet(false,true))return;
   main.post(()->{
-   main.removeCallbacks(timeout);main.removeCallbacks(connectDeadline);main.removeCallbacks(flushInput);cancelLocalInfo();inputWords.clear();prompt.clear();
+   main.removeCallbacks(timeout);main.removeCallbacks(silence);main.removeCallbacks(connectDeadline);main.removeCallbacks(flushInput);cancelLocalInfo();inputWords.clear();prompt.clear();
    LiveLocalProbe probe=localProbe;if(probe!=null)probe.close();
    WebSocket ws=socket;socket=null;if(ws!=null){ws.close(1000,"");main.postDelayed(ws::cancel,400);}
    output.clear();if(capture!=null)capture.interrupt();if(playback!=null)playback.interrupt();

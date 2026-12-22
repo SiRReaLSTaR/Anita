@@ -703,7 +703,7 @@ function option(txt,cb){let el=document.createElement('button');el.textContent=t
 on('close',()=>dlg.close())
 on('settings',()=>{
  if(document.body.dataset.theme==='redwhite'){openControlCenter();return}
- show('Ayarlar','Gemini metin modu isteğe bağlıdır. Cihaz görevleri ve kalıcı notlar bağlı değil. Bakış için parmağını portrede gezdir. Gemini açıksa Konuş düğmesi Türkçe bas-konuş içindir. Kapalıysa Mikrofon dene yalnızca ses şiddetini ölçer. Ses dene yerel kaydın şiddetini ışığa ve çeneye aktarır. Ses kaydedilmez ve gönderilmez.')
+ show('Ayarlar','Gemini metin modu isteğe bağlıdır. Cihaz görevleri ve kalıcı notlar bağlı değil. Bakış için parmağını portrede gezdir. Gemini açıksa Konuş düğmesi Türkçe bas-konuş içindir. Kapalıysa Mikrofon dene yalnızca ses şiddetini ölçer. Ses dene yerel kaydın şiddetini ışığa ve çeneye aktarır. Bu iki denemede ses kaydedilmez ve gönderilmez. Gemini Live’ı başlatırsan mikrofon sesi Google’a gönderilir.')
  option('Red & White Glass · Yeni kontrol merkezi',()=>{dlg.close();selectControlTheme('redwhite');openControlCenter()})
  option('Avatar karakteri seç',toggleAvatarPalette)
  option('Görevler',()=>show('Geçici görevler',tasks.join(' • ')||'“Görev ekle markete git” yazabilirsin. Bildirim kurulmaz.'))
