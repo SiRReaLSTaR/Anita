@@ -134,12 +134,12 @@ public final class Lab extends Activity {
   android.widget.CheckBox wake=new android.widget.CheckBox(this);
   wake.setText("Anita deyince dinle (deneysel, çevrimdışı)");
   android.widget.CheckBox liveOpt=new android.widget.CheckBox(this);
-  liveOpt.setText("Yüzen Gemini Live (ses Google’a gönderilir; en çok 3 dakika)");
+  liveOpt.setText("Yüzen Gemini Live (ses Google’a gönderilir; en çok 30 dakika)");
   android.widget.LinearLayout opt=new android.widget.LinearLayout(this);opt.setOrientation(android.widget.LinearLayout.VERTICAL);
   int pad=(int)(20*getResources().getDisplayMetrics().density);
   opt.setPadding(pad,0,pad,0);opt.addView(system);opt.addView(wake);opt.addView(liveOpt);
   showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Yüzen ANITA’yı aç")
-   .setMessage("Tül’e dokununca bir cümle dinler. Uygulama açma komutları cihazda işlenir; YouTube arama metni YouTube’a gider. Gemini açıksa sohbet metni Gemini’ye gider. Balonu basılı tutarak kapatabilirsin. İsteğe bağlı uyandırma yalnızca tablet içinde “Anita” sesini arar, kayıt tutmaz. Yeşil nokta yanınca komut ver. Sistem tanıma seçeneği yalnızca komut sesini işlemek için internete gönderebilir. Yüzen Gemini Live seçilirse sadece “Canlı sohbete geç” veya “Gemini Live aç” komutundan sonra ses Google’a gider; en çok 3 dakika. “Anita canlı sohbeti kapat” diyerek veya avatara dokunarak kapat. Faturalandırması kapalı kendi anahtarını kullan; ANITA kotayı ve faturayı göremez.")
+   .setMessage("Tül’e dokununca bir cümle dinler. Uygulama açma komutları cihazda işlenir; YouTube arama metni YouTube’a gider. Gemini açıksa sohbet metni Gemini’ye gider. Balonu basılı tutarak kapatabilirsin. İsteğe bağlı uyandırma yalnızca tablet içinde “Anita” sesini arar, kayıt tutmaz. Yeşil nokta yanınca komut ver. Sistem tanıma seçeneği yalnızca komut sesini işlemek için internete gönderebilir. Yüzen Gemini Live seçilirse sadece “Canlı sohbete geç” veya “Gemini Live aç” komutundan sonra ses Google’a gider; en çok 30 dakika. “Anita canlı sohbeti kapat” diyerek veya avatara dokunarak kapat. Faturalandırması kapalı kendi anahtarını kullan; Uzun sohbet kotanı daha fazla kullanabilir. ANITA kotayı ve faturayı göremez.")
    .setView(opt)
    .setNegativeButton("Vazgeç",null).setPositiveButton("Aç",(d,w)->{
     floatSystem=system.isChecked();floatWake=wake.isChecked();floatLive=liveOpt.isChecked();
@@ -168,7 +168,7 @@ public final class Lab extends Activity {
    requestPermissions(new String[]{MIC},15);return;
   }
   showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Gemini Live · Ayrı sohbet modu")
-   .setMessage("Konuşmayı başlattığında mikrofon sesi Google Gemini Live’a gönderilir. Tablet komutları ve uyandırma bu oturumdan ayrıdır. En çok 3 dakika; durdurduğunda veya uygulamadan ayrıldığında bağlantı kapanır. Fatura oluşmaması için faturalandırması kapalı kendi Google AI Studio anahtarını kullan. ANITA faturalandırma durumunu göremez; otomatik model veya ücretli plana geçiş yoktur.")
+   .setMessage("Konuşmayı başlattığında mikrofon sesi Google Gemini Live’a gönderilir. Ana ekranda tablet komutları ve uyandırma bu oturumdan ayrıdır. En çok 30 dakika; durdurduğunda veya uygulamadan ayrıldığında bağlantı kapanır. Fatura oluşmaması için faturalandırması kapalı kendi Google AI Studio anahtarını kullan. Uzun sohbet kotanı daha fazla kullanabilir. ANITA faturalandırma durumunu göremez; otomatik model veya ücretli plana geçiş yoktur.")
    .setNegativeButton("Vazgeç",null).setPositiveButton("Sesli sohbeti başlat",(d,w)->startLive()).create());
  }
  private void startLive(){

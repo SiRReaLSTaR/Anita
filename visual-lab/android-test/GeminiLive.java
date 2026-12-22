@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 final class GeminiLive implements AutoCloseable {
  static final String MODEL="gemini-live-1";
  static final String ENDPOINT="wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
- private static final int MAX_MS=180000, FRAME=640;
+ private static final int MAX_MS=30*60*1000, FRAME=640;
  interface Listener {void state(String state,String detail);void ended(String message);default void userTurn(String text){} }
  private final boolean floating;
  private final LiveModeCommand.Input inputWords=new LiveModeCommand.Input();
@@ -48,7 +48,7 @@ final class GeminiLive implements AutoCloseable {
  private volatile boolean playing,interrupt;
  private Thread capture,playback;
  private AcousticEchoCanceler echo;
- private final Runnable timeout=()->end("Gemini Live süresi doldu. İstersen yeniden başlat.");
+ private final Runnable timeout=()->end("30 dakikalık Gemini Live süresi doldu. İstersen yeniden başlat.");
  private final Runnable connectDeadline=()->{if(!ready.get())end("Gemini Live bağlantısı zamanında açılmadı.");};
  GeminiLive(Listener l){this(l,false);}
  GeminiLive(Listener l,boolean floating){listener=l;this.floating=floating;}
@@ -58,6 +58,7 @@ final class GeminiLive implements AutoCloseable {
   if(floating)instructions="Sen ANITA By WHİTE AI adlı samimi Türkçe kişisel sohbet asistanısın. Kısa ve doğal konuş. Kullanıcı açıkça Anita diyerek bir tablet komutu veya komut moduna geçme isteği söylerse, cihazın yerel komut katmanı bunu ayrıca kontrol eder. Bu komutlarda uzun açıklama yapma, işlemi yaptığını söyleme; kısa bir sesli yanıt yerine bekle. Asla bir cihaz eylemini gerçekleştirdiğini iddia etme ve kullanıcıyı bir cihaz komutu vermeye yönlendirme. Kamera veya ekran içeriğine erişimin yok.";
   JSONObject config=new JSONObject().put("model","models/"+MODEL)
    .put("generationConfig",new JSONObject().put("responseModalities",new JSONArray().put("AUDIO")).put("maxOutputTokens",1024))
+   .put("contextWindowCompression",new JSONObject().put("slidingWindow",new JSONObject()))
    .put("systemInstruction",new JSONObject().put("parts",new JSONArray().put(new JSONObject().put("text",instructions))));
   if(floating)config.put("inputAudioTranscription",new JSONObject());
   return new JSONObject().put("setup",config);
