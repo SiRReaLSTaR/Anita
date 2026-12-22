@@ -51,21 +51,28 @@ final class GeminiLive implements AutoCloseable {
  private void deliverPrompt(){String value=prompt.take();if(value!=null)listener.promptText(value);}
  private final Runnable flushInput=this::dispatchInput;
  private volatile boolean pendingTranscript,droppingCommandReply;
- private boolean sentenceEnded;
- private void scheduleInput(){main.removeCallbacks(flushInput);main.postDelayed(flushInput,LiveModeCommand.delay(inputWords.peek(),floating&&sentenceEnded));}
+ private boolean sentenceEnded,voiceActivityStarted;
+ private long firstInputAt;
+ private void scheduleInput(){
+   main.removeCallbacks(flushInput);
+   // A live speech-start signal is evidence that a fragment may not be the complete command.
+   // Allow time for a delayed final segment, without blocking ordinary conversation forever.
+   long delay=LiveModeCommand.delay(inputWords.peek(),floating&&sentenceEnded,floating&&voiceActivityStarted,firstInputAt>0?android.os.SystemClock.elapsedRealtime()-firstInputAt:-1);
+   main.postDelayed(flushInput,delay);
+ }
  private void transcriptArrives(){if(!pendingTranscript){pendingTranscript=true;if(droppingCommandReply){output.clear();droppingCommandReply=false;}}}
  private void dispatchInput(){
    if(closed.get()||localCapturePaused){pendingTranscript=false;return;}
    String text=inputWords.take(android.os.SystemClock.elapsedRealtime());
    String request=prompt.inputDone();
-   sentenceEnded=false;
+   sentenceEnded=false;voiceActivityStarted=false;firstInputAt=0;
    try{if(LivePrompt.show(request)&&!prompt.last().isEmpty()){localCommandFeedback();prompt.discard();listener.promptText(prompt.last());}else if(text!=null&&floating)listener.userTurn(text);}finally{pendingTranscript=false;deliverPrompt();}
  }
  private volatile boolean localCapturePaused;
  private volatile long muteUntil;
  void localCommandFeedback(){prompt.discard();droppingCommandReply=true;muteUntil=0;output.clear();interrupt=true;}
  void pauseForLocalScreenshot(boolean pause){
-  localCapturePaused=pause;main.removeCallbacks(flushInput);inputWords.clear();pendingTranscript=false;
+  localCapturePaused=pause;main.removeCallbacks(flushInput);inputWords.clear();pendingTranscript=false;sentenceEnded=false;voiceActivityStarted=false;firstInputAt=0;
   output.clear();interrupt=true;
  }
  private final Handler main=new Handler(Looper.getMainLooper());
@@ -142,7 +149,12 @@ final class GeminiLive implements AutoCloseable {
     return;
    }
    JSONObject activity=json.optJSONObject("voiceActivity");
-   if(activity!=null&&floating){String kind=activity.optString("type","");main.post(()->{if(closed.get())return;if("ACTIVITY_START".equals(kind)){sentenceEnded=false;if(pendingTranscript)scheduleInput();}else if("ACTIVITY_END".equals(kind)){sentenceEnded=true;if(pendingTranscript)scheduleInput();}});}
+   if(activity!=null&&floating){String kind=activity.optString("type","");main.post(()->{if(closed.get())return;if("ACTIVITY_START".equals(kind)){
+    // Finish a buffered prior sentence before allowing a new genuine turn to merge with it.
+    if(sentenceEnded&&pendingTranscript&&!inputWords.peek().isEmpty()){main.removeCallbacks(flushInput);dispatchInput();}
+    sentenceEnded=false;voiceActivityStarted=true;inputWords.newActivity();
+    if(pendingTranscript)scheduleInput();
+   }else if("ACTIVITY_END".equals(kind)){sentenceEnded=true;if(pendingTranscript)scheduleInput();}});}
    JSONObject content=json.optJSONObject("serverContent");
    if(content==null||!ready.get())return;
    if(research){
@@ -169,7 +181,7 @@ final class GeminiLive implements AutoCloseable {
     // Only non-interim user input is eligible. Wait for the last input segment, not model output.
     if(!words.isEmpty()&&!localCapturePaused){transcriptArrives();main.post(()->{
      if(closed.get()||localCapturePaused){pendingTranscript=false;return;}
-     pendingTranscript=true;inputWords.append(words);prompt.input(words);
+     pendingTranscript=true;if(firstInputAt==0)firstInputAt=android.os.SystemClock.elapsedRealtime();inputWords.append(words);prompt.input(words);
      scheduleInput();
     });}
    }

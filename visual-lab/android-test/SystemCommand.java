@@ -56,6 +56,11 @@ final class SystemCommand {
             .replaceFirst("^ekran parlakligi ","ekran parlakligini ")
             .replaceFirst("^parlaklik seviyesini ","parlakligi ")
             .replaceFirst("^ses duzeyini ","ses seviyesini ");
+        // Explicit short user-defined brightness presets; relative variants remain available.
+        if(s.matches("(?:ekrani )?karart"))return new SystemCommand(Kind.BRIGHT_SET,20);
+        if(s.matches("(?:ekrani )?parlat"))return new SystemCommand(Kind.BRIGHT_SET,100);
+        if(s.matches("(?:sesi|medya sesini|ses seviyesini) (?:fulle|ful yap|full yap|full?le)"))return new SystemCommand(Kind.VOLUME_SET,100);
+        if(s.matches("(?:sesi|medya sesini|ses seviyesini) kis"))return new SystemCommand(Kind.VOLUME_SET,20);
         if(s.matches("ana ekrana (?:don|git|cik)|ana ekrani ac|eve don"))return command(Kind.HOME);
         if(s.matches("(?:bir )?geri (?:git|don|gel)|geri tusuna bas"))return command(Kind.BACK);
         if(s.matches("(?:(?:son|acik|son kullanilan) uygulamalari|son uygulamalar) (?:goster|ac)|coklu gorev ekranini ac"))return command(Kind.RECENTS);

@@ -23,7 +23,14 @@ public final class SystemCommandFixtures {
         expect("Sesi kapat",SystemCommand.Kind.VOLUME_MUTE,-1);
         expect("Sesi aç",SystemCommand.Kind.VOLUME_RESTORE,-1);
         expect("Parlaklığı artır",SystemCommand.Kind.BRIGHT_UP,-1);
-        expect("Ekranı karart",SystemCommand.Kind.BRIGHT_DOWN,-1);
+        expect("Ekranı karart",SystemCommand.Kind.BRIGHT_SET,20);
+        expect("Karart",SystemCommand.Kind.BRIGHT_SET,20);
+        expect("Anita karart?",SystemCommand.Kind.BRIGHT_SET,20);
+        expect("Ekranı parlat",SystemCommand.Kind.BRIGHT_SET,100);
+        expect("Parlat",SystemCommand.Kind.BRIGHT_SET,100);
+        expect("Anita parlat?",SystemCommand.Kind.BRIGHT_SET,100);
+        expect("Ekranı biraz karart",SystemCommand.Kind.BRIGHT_DOWN,-1);
+        expect("Ekranı biraz parlat",SystemCommand.Kind.BRIGHT_UP,-1);
         expect("Parlaklığı yüzde yetmiş yap",SystemCommand.Kind.BRIGHT_SET,70);
         expect("Ekran parlaklığını %100 ayarla",SystemCommand.Kind.BRIGHT_SET,100);
         expect("Ekran parlaklığını yüzde doksan dokuz yap",SystemCommand.Kind.BRIGHT_SET,99);
@@ -40,6 +47,10 @@ public final class SystemCommandFixtures {
         expect("Ekran parlaklığı yüzde 20'ye ayarla",SystemCommand.Kind.BRIGHT_SET,20);
         expect("Ekranı biraz karartır mısın?",SystemCommand.Kind.BRIGHT_DOWN,-1);
         expect("Sesi yüzde elliye ayarlar mısın?",SystemCommand.Kind.VOLUME_SET,50);
+        expect("Sesi fulle",SystemCommand.Kind.VOLUME_SET,100);
+        expect("Anita sesi fulle?",SystemCommand.Kind.VOLUME_SET,100);
+        expect("Sesi kıs",SystemCommand.Kind.VOLUME_SET,20);
+        expect("Anita sesi kıs?",SystemCommand.Kind.VOLUME_SET,20);
         expect("Sesi biraz kıs",SystemCommand.Kind.VOLUME_DOWN,-1);
         expect("Lütfen ekran parlaklığını yüzde 30 yap",SystemCommand.Kind.BRIGHT_SET,30);
         expect("Sesi sonuna kadar aç",SystemCommand.Kind.VOLUME_SET,100);

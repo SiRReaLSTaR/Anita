@@ -18,9 +18,11 @@ final class LiveModeCommand {
         private String text="",last="";
         private boolean overflow;
         private long lastAt=-10000;
+        void newActivity(){last="";lastAt=-10000;}
         void append(String part){
             if(part==null||part.trim().isEmpty()||overflow)return;
             if(part.startsWith(text)||(!text.isEmpty()&&normalized(part).startsWith(normalized(text)+" ")))text=part;
+            else if(!text.isEmpty()&&normalized(part).equals(normalized(text)))text=part;
             else if(!text.endsWith(part)){
                 // Some final segments carry their own whitespace; otherwise separate complete words.
                 text+=((text.endsWith(" ")||part.startsWith(" ")||part.matches("^[.,!?\u0027’].*"))?"":" ")+part;
@@ -42,10 +44,12 @@ final class LiveModeCommand {
         SystemCommand sys=SystemCommand.parse(cmd);if(sys!=null)return sys.kind==SystemCommand.Kind.BRIGHT_SET||sys.kind==SystemCommand.Kind.VOLUME_SET;
         VoiceCommand app=VoiceCommand.parse(cmd);return app!=null&&app.kind==VoiceCommand.Kind.OPEN&&normalized(cmd).matches(".+ ac");
     }
-    static long delay(String raw,boolean sentenceEnded){return sentenceEnded&&fast(raw)?250:1300;}
+    static long delay(String raw,boolean sentenceEnded){return sentenceEnded&&fast(raw)?450:1300;}
+    static long delay(String raw,boolean ended,boolean active,long elapsed){long d=delay(raw,ended);return active&&!ended&&elapsed>=0&&elapsed<2600?Math.max(d,2600-elapsed):d;}
     static String stopOrCommand(String raw) {
         if(raw==null||raw.length()>150)return null;
         boolean punctuationQuestion=raw.trim().endsWith("?");
+        raw=raw.replaceFirst("(?iu) +a +[cç]([.!?]*)$"," aç$1");
         String n=normalized(raw);
         if(start(raw))return null;
         boolean addressed=n.matches("^(?:hey )?anita .+");
@@ -58,7 +62,7 @@ final class LiveModeCommand {
             SystemCommand info=SystemCommand.parse(user);
             if(info!=null&&info.kind==SystemCommand.Kind.LOCK&&addressed&&normalized(user).matches("(?:ekrani|tableti) kilitle"))return user.replaceFirst("[?]+$","").trim();
             if(info!=null&&(info.kind==SystemCommand.Kind.BATTERY||info.kind==SystemCommand.Kind.STORAGE||info.kind==SystemCommand.Kind.WIFI_SETTINGS||info.kind==SystemCommand.Kind.BLUETOOTH_SETTINGS))return user;
-            if(info!=null&&(info.kind==SystemCommand.Kind.BRIGHT_SET||info.kind==SystemCommand.Kind.VOLUME_SET)&&normalized(user).matches(".* (?:yap|ayarla|getir|cikar|indir|dusur|yukselt|cek|sabitle|parlat|ac)"))return user.replaceFirst("[?]+$","").trim();
+            if(info!=null&&(info.kind==SystemCommand.Kind.BRIGHT_SET||info.kind==SystemCommand.Kind.VOLUME_SET)&&normalized(user).matches("(?:karart|parlat|.* (?:yap|ayarla|getir|cikar|indir|dusur|yukselt|cek|sabitle|karart|parlat|fulle|kis|ac))"))return user.replaceFirst("[?]+$","").trim();
             // ASR sometimes supplies question punctuation to a plainly imperative app launch.
             // No screen, system, stop, or indirect conversational question is authorized here.
             String bare=user.replaceFirst("[?]+$","").trim();

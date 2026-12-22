@@ -22,10 +22,14 @@ final class LiveModeCommandFixtures {
   if(LiveModeCommand.stopOrCommand(stream.take(5000))!=null)throw new AssertionError("not a complete command");
   for(String[] sample:new String[][]{{"Instagram","’ı"," aç?"},{"TikTok","u aç."},{"Opera"," yı","aç"},{"YouTube","YouTube’u aç"}}){stream.clear();for(String part:sample)stream.append(part);String joinedText=stream.take(7000);if(LiveModeCommand.stopOrCommand(joinedText)==null)throw new AssertionError("segment: "+joinedText);}
   for(String[] sample:new String[][]{{"Instagram’ı aç","instagram"},{"Instagram ı aç","instagram"},{"YouTube’u aç?","youtube"},{"TikTok’u aç","tiktok"},{"Opera’yı aç","opera"}}){String cmd=LiveModeCommand.stopOrCommand(sample[0]);VoiceCommand vc=VoiceCommand.parse(cmd);if(vc==null||AppNames.keys(vc.text,true).stream().noneMatch(k->AppNames.canonical(k).equals(sample[1])))throw new AssertionError("app name: "+sample[0]);}
+  stream.clear();stream.append("Instagram aç");if(stream.take(8000)==null)throw new AssertionError("first");
+  stream.newActivity();stream.append("Instagram aç");if(stream.take(8200)==null)throw new AssertionError("distinct repeat");
   for(String s:new String[]{"dur","Anita dur","duraklat","Anita duraklat","Anita uyku modu","Uyku moduna geç","Tamam dur?","bekleme moduna geç","canlı sohbeti duraklat","dinlemeyi durdur"})if(!LiveModeCommand.pause(s))throw new AssertionError(s);
   for(String s:new String[]{"durma","dur bakalım ne oldu","durum raporu","duraklatma","YouTube aç"})if(LiveModeCommand.pause(s))throw new AssertionError(s);
-  for(String v:new String[]{"Instagram aç","TikTok’u aç?","Opera’yı aç","Ekran parlaklığı %20 yap?","Sesi sonuna kadar aç","Anita ekranı %100 parlat?"}){if(LiveModeCommand.stopOrCommand(v)==null||LiveModeCommand.delay(v,true)!=250||LiveModeCommand.delay(v,false)!=1300)throw new AssertionError("fast: "+v);}
+  for(String v:new String[]{"Instagram aç","TikTok’u aç?","Opera’yı aç","Ekran parlaklığı %20 yap?","Sesi sonuna kadar aç","Anita ekranı %100 parlat?"}){if(LiveModeCommand.stopOrCommand(v)==null||LiveModeCommand.delay(v,true)!=450||LiveModeCommand.delay(v,false)!=1300)throw new AssertionError("fast: "+v);}
   for(String v:new String[]{"YouTube açma","Instagram aç dedim","Anita ekranı kilitle","Anita ekranı paylaş","YouTube hakkında konuşalım"})if(LiveModeCommand.delay(v,true)!=1300)throw new AssertionError("unsafe fast: "+v);
+  for(String v:new String[]{"sesi fulle","sesi kıs","sesi fulle?","sesi kıs?","karart","parlat","Anita karart?","Ekranı parlat?","Instagram a ç?","TikTok a ç","WhatsApp'ı aç","Play Store aç","Ses seviyesini %10'a düşür","Ekran parlaklığını %100 yap"})if(LiveModeCommand.stopOrCommand(v)==null)throw new AssertionError("tablet report: "+v);
+  if(LiveModeCommand.delay("Instagram",false,true,100)!=2500||LiveModeCommand.delay("Instagram aç",true,true,500)!=450||LiveModeCommand.delay("Instagram aç",false,false,500)!=1300)throw new AssertionError("timing");
   System.out.println("Live mode command fixtures passed.");
  }
 }
