@@ -22,14 +22,14 @@ final class AnitaVoice {
     private SpeechRecognizer recognizer;
     private TextToSpeech tts;
     private Voice turkishVoice;
-    private boolean ttsInitializing,closed;
+    private boolean ttsInitializing,closed,quietListen;
     private int recognitionGeneration, speechGeneration, engineGeneration;
     private String pendingSpeech, utterance;
     private final Runnable listenTimeout=this::onListenTimeout;
     private void onListenTimeout(){
         if(recognizer!=null){
-            cancelListening();
-            ui.problem("Dinleme süresi doldu. Konuş’a tekrar dokun.");
+            boolean quiet=quietListen;cancelListening();
+            if(!quiet)ui.problem("Dinleme süresi doldu. Konuş’a tekrar dokun.");
         }
     }
     private final Runnable ttsTimeout=this::onTtsTimeout;
@@ -59,8 +59,10 @@ final class AnitaVoice {
 
     void listenOnDevice(){listen(true);}
 
-    void listen(boolean offline){
+    void listen(boolean offline){listen(offline,false);}
+    void listen(boolean offline,boolean quiet){
         if(closed||recognizer!=null)return;
+        quietListen=quiet;
         stopSpeech();
         final int ticket=++recognitionGeneration;
         try{
@@ -77,6 +79,7 @@ final class AnitaVoice {
                     if(ticket!=recognitionGeneration)return;
                     ArrayList<String> matches=b==null?null:b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                     finishListening(false);
+                    if(quiet&&(matches==null||matches.isEmpty()||matches.get(0)==null||matches.get(0).trim().isEmpty()))return;
                     reportText(matches);
                 }
                 @Override public void onError(int error){
@@ -89,7 +92,7 @@ final class AnitaVoice {
                     }else if(error==SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS){
                         ui.problem("Mikrofon izni yok. İstersen uygulama izinlerinden aç.");
                     }else if(error==SpeechRecognizer.ERROR_NO_MATCH||error==SpeechRecognizer.ERROR_SPEECH_TIMEOUT){
-                        ui.problem("Söylemek istediğini anlayamadım. Bir daha dener misin?");
+                        if(!quiet)ui.problem("Söylemek istediğini anlayamadım. Bir daha dener misin?");
                     }else{
                         ui.problem("Android konuşmayı tanıyamadı ("+error+"). Tekrar deneyebilir veya yazabilirsin.");
                     }
@@ -97,7 +100,7 @@ final class AnitaVoice {
             });
             ui.state("starting");
             recognizer.startListening(recognizerIntent().putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,offline));
-            main.postDelayed(listenTimeout,16000);
+            main.postDelayed(listenTimeout,quiet?7500:16000);
         }catch(RuntimeException ex){
             finishListening(true);
             ui.systemFallback();

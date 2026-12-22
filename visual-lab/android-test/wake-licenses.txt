@@ -1,0 +1,12 @@
+ANITA By WHİTE AI – optional offline wake word experiment
+
+Phone recognition model: AnySpeech ZIPA small CRCTC 500k
+Original model: https://huggingface.co/anyspeech/zipa-small-crctc-500k
+License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+ONNX conversion provided by sherpa-onnx:
+https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-zipa-small-crctc-multi-lang-int8-2026-02-12.tar.bz2
+ANITA only checks the standalone phonetic sequence for "Anita". Model unmodified from the listed ONNX release.
+
+sherpa-onnx 2.0.4 – Apache-2.0; https://github.com/k2-fsa/sherpa-onnx
+ONNX Runtime – MIT; https://github.com/microsoft/onnxruntime
+Kotlin standard library – Apache-2.0; https://github.com/JetBrains/kotlin

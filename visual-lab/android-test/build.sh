@@ -14,16 +14,32 @@ done
 (cd .. && python3 build.py)
 B="$ANDROID_HOME/build-tools/35.0.0"
 J="$ANDROID_HOME/platforms/android-35/android.jar"
-OUT="${1:-$PWD/ANITA-Lab-0.4.18.apk}"
+OUT="${1:-$PWD/ANITA-Lab-0.4.19.apk}"
+ : "${ANITA_WAKE_DEPS:?Set ANITA_WAKE_DEPS to verified wake engine dependency directory}"
+ : "${ANITA_WAKE_MODEL:?Set ANITA_WAKE_MODEL to verified ZIPA model directory}"
+echo "Checking pinned wake assets..."
+printf '%s  %s\n' \
+ "0a8a733aeec4da28f0a22375606ee1c7d8b9c7125babd707a9a0d4e3a3975087" "$ANITA_WAKE_DEPS/sherpa.aar" \
+ "858b902696da9cf585ab9d98ffc1c2712269828354dfe9107e3711b084a36468" "$ANITA_WAKE_DEPS/kotlin-stdlib-1.9.24.jar" \
+ "d22fa851fccab37d19dd04f3adf40bbccd984cba66efffbe1d29c431ce24e61a" "$ANITA_WAKE_MODEL/model.int8.onnx" \
+ "f8e042a0c9130532b22d03ec7cae2f75a23fbec70c450c31a8efb51787b2b8fe" "$ANITA_WAKE_MODEL/tokens.txt" | sha256sum -c -
 D=$(mktemp -d)
 trap 'rm -rf "$D"' EXIT
 mkdir "$D"/{classes,assets}
 cp ../{index.html,float.html,concept.png,tul-overlay.webp} "$D/assets/"
+mkdir -p "$D/assets/wake" "$D/lib/arm64-v8a" "$D/lib/armeabi-v7a"
+cp "$ANITA_WAKE_MODEL/"{model.int8.onnx,tokens.txt} "$D/assets/wake/"
+cp wake-licenses.txt sherpa-APACHE.txt onnxruntime-MIT.txt kotlin-APACHE.txt "$D/assets/wake/"
+unzip -p "$ANITA_WAKE_DEPS/sherpa.aar" classes.jar > "$D/sherpa.jar"
+for abi in arm64-v8a armeabi-v7a; do
+ unzip -p "$ANITA_WAKE_DEPS/sherpa.aar" "jni/$abi/libsherpa-onnx-jni.so" > "$D/lib/$abi/libsherpa-onnx-jni.so"
+done
+cp "$ANITA_WAKE_DEPS/kotlin-stdlib-1.9.24.jar" "$D/kotlin.jar"
 "$B/aapt2" compile --dir res -o "$D/res.zip"
-"$B/aapt2" link -I "$J" -A "$D/assets" --manifest AndroidManifest.xml --java "$D" --min-sdk-version 26 --target-sdk-version 35 --version-code 22 --version-name 0.4.18 -o "$D/app.apk" "$D/res.zip"
-java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -source 8 -target 8 -bootclasspath "$B/core-lambda-stubs.jar:$J" -d "$D/classes" Lab.java GeminiChat.java GeminiKeyStore.java AnitaVoice.java AnitaFloat.java FloatPosition.java VoiceCommand.java AppNames.java TabletActions.java ScreenCommand.java AnitaScreen.java LocalScreenshots.java "$D/com/white/anita/R.java"
-"$B/d8" --min-api 26 --lib "$J" --output "$D" $(find "$D/classes" -name '*.class')
-(cd "$D";zip -q app.apk classes.dex)
+"$B/aapt2" link -I "$J" -A "$D/assets" --manifest AndroidManifest.xml --java "$D" --min-sdk-version 26 --target-sdk-version 35 --version-code 23 --version-name 0.4.19 -o "$D/app.apk" "$D/res.zip"
+java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -source 8 -target 8 -bootclasspath "$B/core-lambda-stubs.jar:$J" -classpath "$D/sherpa.jar:$D/kotlin.jar" -d "$D/classes" WakeHandoff.java WakeSegment.java AnitaWake.java Lab.java GeminiChat.java GeminiKeyStore.java AnitaVoice.java AnitaFloat.java FloatPosition.java VoiceCommand.java AppNames.java TabletActions.java ScreenCommand.java AnitaScreen.java LocalScreenshots.java "$D/com/white/anita/R.java"
+"$B/d8" --min-api 26 --lib "$J" --output "$D" $(find "$D/classes" -name '*.class') "$D/sherpa.jar" "$D/kotlin.jar"
+(cd "$D";zip -q app.apk classes*.dex;zip -qr app.apk lib)
 "$B/zipalign" -f 4 "$D/app.apk" "$D/aligned.apk"
 "$B/apksigner" sign --ks "$ANITA_TEST_KEYSTORE" --ks-type PKCS12 --ks-key-alias anita-lab --ks-pass "file:$ANITA_TEST_PASS_FILE" --out "$OUT" "$D/aligned.apk"
 "$B/apksigner" verify --verbose --print-certs "$OUT"
