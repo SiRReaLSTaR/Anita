@@ -62,6 +62,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     private GeminiLive live;
     private boolean liveAllowed,liveStarting;
     private String commandAfterLive;
+    private long liveAddressUntil;
     private int liveGeneration;
 
     private GeminiChat.Model model;
@@ -484,8 +485,8 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     }
     private boolean liveSurfaceVisible(){
         KeyguardManager lock=getSystemService(KeyguardManager.class);
-        return !closed&&!labVisible&&!captureHidden&&avatar!=null&&avatar.isAttachedToWindow()&&avatar.getVisibility()==View.VISIBLE
-          &&avatar.getWindowVisibility()==View.VISIBLE&&Settings.canDrawOverlays(this)
+        return !closed&&!labVisible&&avatar!=null&&avatar.isAttachedToWindow()&&((screenBusy&&captureHidden)||(avatar.getVisibility()==View.VISIBLE
+          &&avatar.getWindowVisibility()==View.VISIBLE))&&Settings.canDrawOverlays(this)
           &&checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED
           &&(lock==null||!lock.isDeviceLocked());
     }
@@ -498,7 +499,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     private void beginLive(){
         if(!liveAllowed){problem("ANITA’da Yüzen ANITA’yı yeniden açarken Yüzen Gemini Live seçeneğini işaretle.");return;}
         if(!liveSurfaceVisible()||busy||screenBusy||live!=null||liveStarting)return;
-        liveStarting=true;commandAfterLive=null;int token=++liveGeneration;
+        liveStarting=true;commandAfterLive=null;liveAddressUntil=0;int token=++liveGeneration;
         voice.cancelListening();voice.stopSpeech();refreshWake();
         stateUi("Gemini Live hazırlanıyor",0xffe8b971);
         main.postDelayed(()->startAfterMicReleased(token,0),800);
@@ -521,8 +522,21 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                 }
                 @Override public void userTurn(String text){
                     if(closed||live==null||!liveSurfaceVisible())return;
-                    String cmd=LiveModeCommand.stopOrCommand(text);
-                    if(cmd!=null){commandAfterLive=cmd;live.close();}
+                    if(screenBusy||captureHidden)return;
+                    String normalized=LiveModeCommand.normalized(text);
+                    long now=android.os.SystemClock.elapsedRealtime();
+                    if(normalized.matches("(?:hey )?anita")){liveAddressUntil=now+8000;return;}
+                    String candidate=text;
+                    if(!normalized.matches("^(?:hey )?anita .+")&&now<=liveAddressUntil)candidate="Anita "+text;
+                    liveAddressUntil=0;
+                    String cmd=LiveModeCommand.stopOrCommand(candidate);
+                    if(cmd==null){
+                        if(normalized.matches("^(?:hey )?anita .+")&&normalized.length()<=100)
+                            toast("Live duydu: "+text);
+                        return;
+                    }
+                    if(cmd.isEmpty()){commandAfterLive="";live.close();return;}
+                    executeLiveLocal(cmd);
                 }
                 @Override public void ended(String message){
                     live=null;liveStarting=false;
@@ -538,6 +552,49 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
             liveStarting=false;liveNotification(true);refreshWake();toast("Gemini Live açık · Ses Google’a gönderiliyor. Durdurmak için avatara dokun veya Anita Live'ı kapat de.");
             live.start(key);
         }catch(Exception e){stopLive();problem("Gemini Live başlatılamadı.");}
+    }
+    private void executeLiveLocal(String cmd){
+        GeminiLive session=live;
+        if(session==null||!liveSurfaceVisible()||screenBusy||captureHidden)return;
+        session.localCommandFeedback();
+        ScreenCommand screen=ScreenCommand.parse(cmd);
+        if(screen!=null){
+            AnitaScreen access=AnitaScreen.active;
+            if(access==null){toast("ANITA’da Ekran komutları iznini aç.");return;}
+            screenBusy=true;refreshWake();
+            access.run(screen,new AnitaScreen.Client(){
+                @Override public boolean canAct(){
+                    return live==session&&!closed&&!labVisible&&liveSurfaceVisible();
+                }
+                @Override public void hideForScreenshot(boolean hide){
+                    if(live!=session||closed)return;
+                    if(hide)session.pauseForLocalScreenshot(true);
+                    captureHidden=hide;
+                    if(avatar!=null)avatar.setVisibility(hide||labVisible?View.GONE:View.VISIBLE);
+                    if(!hide)session.pauseForLocalScreenshot(false);
+                    refreshWake();
+                }
+                @Override public void done(String message){
+                    captureHidden=false;screenBusy=false;
+                    if(avatar!=null&&!closed&&!labVisible)avatar.setVisibility(View.VISIBLE);
+                    if(live==session){session.pauseForLocalScreenshot(false);if(message!=null)toast(message);}
+                    refreshWake();
+                }
+            });
+            return;
+        }
+        SystemCommand system=SystemCommand.parse(cmd);
+        if(system!=null){
+            if(system.kind==SystemCommand.Kind.LOCK||system.kind==SystemCommand.Kind.BRIGHT_PERMISSION||system.kind==SystemCommand.Kind.INVALID_PERCENT)return;
+            TabletSystem.Result result=TabletSystem.run(this,system);
+            if(result.text!=null)toast(result.text);
+            return;
+        }
+        VoiceCommand app=VoiceCommand.parse(cmd);
+        if(app!=null&&(app.kind==VoiceCommand.Kind.OPEN||app.kind==VoiceCommand.Kind.YOUTUBE_SEARCH)){
+            TabletActions.Result result=TabletActions.run(this,app);
+            if(result!=null&&result.message!=null)toast(result.message);
+        }
     }
     private void stopLive(){
         liveGeneration++;liveStarting=false;commandAfterLive=null;

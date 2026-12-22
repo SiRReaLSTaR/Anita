@@ -22,14 +22,19 @@ final class GeminiLive implements AutoCloseable {
  private static final int MAX_MS=180000, FRAME=640;
  interface Listener {void state(String state,String detail);void ended(String message);default void userTurn(String text){} }
  private final boolean floating;
- private final StringBuilder inputWords=new StringBuilder();
- private boolean inputOverflow,turnComplete;
+ private final LiveModeCommand.Input inputWords=new LiveModeCommand.Input();
  private final Runnable flushInput=this::dispatchInput;
  private void dispatchInput(){
-   if(closed.get()||!turnComplete)return;
-   final String text=inputOverflow?"":inputWords.toString().trim();
-   inputWords.setLength(0);inputOverflow=false;turnComplete=false;
-   if(!text.isEmpty())listener.userTurn(text);
+   if(closed.get()||localCapturePaused)return;
+   String text=inputWords.take(android.os.SystemClock.elapsedRealtime());
+   if(text!=null)listener.userTurn(text);
+ }
+ private volatile boolean localCapturePaused;
+ private volatile long muteUntil;
+ void localCommandFeedback(){ muteUntil=android.os.SystemClock.elapsedRealtime()+2200;output.clear();interrupt=true; }
+ void pauseForLocalScreenshot(boolean pause){
+  localCapturePaused=pause;main.removeCallbacks(flushInput);inputWords.clear();
+  output.clear();interrupt=true;
  }
  private final Handler main=new Handler(Looper.getMainLooper());
  private final AtomicBoolean closed=new AtomicBoolean(),ready=new AtomicBoolean();
@@ -50,7 +55,7 @@ final class GeminiLive implements AutoCloseable {
  static JSONObject setup() throws JSONException {return setup(false);}
  static JSONObject setup(boolean floating) throws JSONException {
   String instructions="Sen ANITA By WHİTE AI adlı Türkçe kişisel sohbet asistanısın. Kısa ve doğal konuş. Tablet komutlarını çalıştıramazsın; kullanıcıya yerel komut moduna dönmesini söyle. Hiçbir cihaz eylemini gerçekleştirdiğini iddia etme.";
-  if(floating)instructions="Sen ANITA By WHİTE AI adlı samimi Türkçe kişisel sohbet asistanısın. Kısa ve doğal konuş. Kullanıcı açıkça Anita diyerek bir tablet komutu veya komut moduna geçme isteği söylerse, cihazın yerel komut katmanı bunu ayrıca kontrol edip Live oturumunu kapatabilir. Asla bir cihaz eylemini gerçekleştirdiğini iddia etme ve kullanıcıyı bir cihaz komutu vermeye yönlendirme. Kamera veya ekran içeriğine erişimin yok.";
+  if(floating)instructions="Sen ANITA By WHİTE AI adlı samimi Türkçe kişisel sohbet asistanısın. Kısa ve doğal konuş. Kullanıcı açıkça Anita diyerek bir tablet komutu veya komut moduna geçme isteği söylerse, cihazın yerel komut katmanı bunu ayrıca kontrol eder. Bu komutlarda uzun açıklama yapma, işlemi yaptığını söyleme; kısa bir sesli yanıt yerine bekle. Asla bir cihaz eylemini gerçekleştirdiğini iddia etme ve kullanıcıyı bir cihaz komutu vermeye yönlendirme. Kamera veya ekran içeriğine erişimin yok.";
   JSONObject config=new JSONObject().put("model","models/"+MODEL)
    .put("generationConfig",new JSONObject().put("responseModalities",new JSONArray().put("AUDIO")).put("maxOutputTokens",1024))
    .put("systemInstruction",new JSONObject().put("parts",new JSONArray().put(new JSONObject().put("text",instructions))));
@@ -92,21 +97,13 @@ final class GeminiLive implements AutoCloseable {
     // User transcription only; never use model output or model-generated tool arguments.
     JSONObject input=content.optJSONObject("inputTranscription");
     String words=input==null?"":input.optString("text","");
-    boolean finished=content.optBoolean("turnComplete");
-    boolean interruptedTurn=content.optBoolean("interrupted");
-    main.post(()->{
-     if(closed.get())return;
-     if(interruptedTurn){inputWords.setLength(0);inputOverflow=false;turnComplete=false;main.removeCallbacks(flushInput);}
-     if(!words.isEmpty()){
-      if(inputWords.length()+words.length()>150)inputOverflow=true;
-      else if(!inputOverflow){
-       String current=inputWords.toString();
-       if(words.startsWith(current)) { inputWords.setLength(0);inputWords.append(words); }
-       else if(!current.endsWith(words))inputWords.append(words);
-      }
-     }
-     if(finished)turnComplete=true;
-     if(turnComplete){main.removeCallbacks(flushInput);main.postDelayed(flushInput,700);}
+    // Input transcription is independently ordered from generation/turnComplete.
+    // Only non-interim user input is eligible. Wait for the last input segment, not model output.
+    if(!words.isEmpty())main.post(()->{
+     if(closed.get()||localCapturePaused)return;
+     inputWords.append(words);
+     main.removeCallbacks(flushInput);
+     main.postDelayed(flushInput,1000);
     });
    }
 
@@ -119,7 +116,7 @@ final class GeminiLive implements AutoCloseable {
      JSONObject data=p==null?null:p.optJSONObject("inlineData");
      if(data==null||!data.optString("mimeType").startsWith("audio/pcm"))continue;
      byte[] pcm=Base64.decode(data.getString("data"),Base64.DEFAULT);
-     if(pcm.length>0&&!output.offer(pcm)){end("Gemini Live ses akışı yetişemedi.");return;}
+     if(pcm.length>0&&!localCapturePaused&&android.os.SystemClock.elapsedRealtime()>=muteUntil&&!output.offer(pcm)){end("Gemini Live ses akışı yetişemedi.");return;}
     }
    }
   }catch(Exception ex){end("Gemini Live yanıtı okunamadı.");}
@@ -151,7 +148,7 @@ final class GeminiLive implements AutoCloseable {
    while(!closed.get()){
     int n=mic.read(frame,0,FRAME);
     if(n<=0){if(!closed.get())end("Mikrofon akışı kesildi.");return;}
-    if(!hasEcho&&playing)continue;
+    if(localCapturePaused||(!hasEcho&&playing))continue;
     WebSocket ws=socket;
     if(ws==null||ws.queueSize()>128000||!ws.send(audio(frame,n).toString())){
       end("Gemini Live bağlantısı yavaşladı veya kesildi.");return;
@@ -178,7 +175,7 @@ final class GeminiLive implements AutoCloseable {
  void end(String message){
   if(!closed.compareAndSet(false,true))return;
   main.post(()->{
-   main.removeCallbacks(timeout);main.removeCallbacks(connectDeadline);main.removeCallbacks(flushInput);inputWords.setLength(0);
+   main.removeCallbacks(timeout);main.removeCallbacks(connectDeadline);main.removeCallbacks(flushInput);inputWords.clear();
    WebSocket ws=socket;socket=null;if(ws!=null){ws.close(1000,"");main.postDelayed(ws::cancel,400);}
    output.clear();if(capture!=null)capture.interrupt();if(playback!=null)playback.interrupt();
    AudioRecord r=mic;AudioTrack t=speaker;

@@ -11,7 +11,29 @@ final class LiveModeCommand {
     }
     static boolean start(String raw) {
         String s=normalized(raw).replaceFirst("^(?:hey )?anita +","");
-        return s.matches("(?:(?:gemini|geminay|cemini|ceminay|cemina|gemina) )?(?:live|layv|layf)(?: ?i| ?yi)? (?:ac|baslat)|(?:canli|dogal) (?:sesli )?(?:sohbeti|sohbet modunu|modu) (?:ac|baslat)|(?:canli|dogal) (?:sesli )?(?:sohbete|sohbet moduna|moda) gec|canli mod");
+        return s.matches("(?:(?:gemini|geminay|cemini|ceminay|cemina|gemina) )?(?:live|layv|layf)(?: ?i| ?yi)? (?:ac|baslat)|(?:canli|dogal) (?:sesli )?(?:sohbeti|sohbet modunu|modu) (?:ac|baslat)|(?:canli|dogal) (?:sesli )?(?:sohbete|sohbet moduna|moda) (?:gec|basla)|canli (?:mod|sohbet)");
+    }
+    static final class Input {
+        private String text="",last="";
+        private boolean overflow;
+        private long lastAt=-10000;
+        void append(String part){
+            if(part==null||part.trim().isEmpty()||overflow)return;
+            if(part.startsWith(text))text=part;
+            else if(!text.endsWith(part)){
+                // Some final segments carry their own whitespace; otherwise separate complete words.
+                text+=((text.endsWith(" ")||part.startsWith(" ")||part.matches("^[.,!?].*"))?"":" ")+part;
+            }
+            if(text.length()>150){text="";overflow=true;}
+        }
+        String take(long now){
+            String result=overflow?"":text.trim();text="";overflow=false;
+            if(result.isEmpty())return null;
+            String key=normalized(result);
+            if(key.equals(last)&&now-lastAt<1400)return null;
+            last=key;lastAt=now;return result;
+        }
+        void clear(){text="";overflow=false;last="";lastAt=-10000;}
     }
     static String stopOrCommand(String raw) {
         if(raw==null||raw.length()>150||raw.trim().endsWith("?"))return null;
@@ -20,7 +42,7 @@ final class LiveModeCommand {
         String s=n.replaceFirst("^(?:hey )?anita +","");
         if(s.matches("(?:(?:gemini|geminay|cemini|ceminay|cemina|gemina) )?(?:live|layv|layf)(?: ?i| ?yi)? (?:kapat|durdur|bitir)|(?:yerel )?komut moduna (?:gec|don)|(?:canli (?:sesli )?)?(?:sohbeti|sohbet modunu|modu) (?:kapat|bitir|durdur)"))return "";
         // Explicit addressing distinguishes a command from a general conversation.
-        String user=raw.trim().replaceFirst("(?iu)^(?:hey +)?anita[ ,:]+","").replaceFirst("(?iu)^komut[ ,:]+","");
+        String user=raw.trim().replaceFirst("(?iu)^(?:hey +)?anita[\\s,.:!]+","").replaceFirst("(?iu)^komut[ ,:]+","");
         if(user.equals(raw.trim()))return null;
         SystemCommand device=SystemCommand.parse(user);
         if(device!=null&&device.kind!=SystemCommand.Kind.INVALID_PERCENT&&device.kind!=SystemCommand.Kind.LOCK&&device.kind!=SystemCommand.Kind.BRIGHT_PERMISSION)return user;
