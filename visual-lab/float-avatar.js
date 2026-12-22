@@ -34,6 +34,7 @@ function wink(){
  }
 }
 window.anitaAvatarEvent=(kind,value)=>{
+ if(kind==='palette'){document.body.dataset.avatarPalette=['white','red','human','ruby'].includes(value)?value:'white';return}
  if(kind==='visible'){
   mini=value!=='true'
   field.classList.toggle('paused',mini)
@@ -48,7 +49,7 @@ window.anitaAvatarEvent=(kind,value)=>{
  }
  if(kind==='heard'){
   const t=value.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i')
-  if(/\bgoz(?:unu)? kirp\b/.test(t)){wink();return}
+  if(approved(value)||/\bgoz(?:unu)? kirp\b/.test(t)){wink();return}
   const mood=sentiment(value);if(mood)reactTo(mood)
  }
 }

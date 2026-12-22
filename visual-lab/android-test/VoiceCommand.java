@@ -12,7 +12,7 @@ final class VoiceCommand {
     private VoiceCommand(Kind kind,String text){this.kind=kind;this.text=text;}
     private static final int FLAGS=Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE;
     private static final Pattern WAKE=Pattern.compile("^(?:hey +)?anita[ ,:]+",FLAGS);
-    private static final Pattern YOUTUBE=Pattern.compile("^you *tube(?: *' *| *)[dt][ae] +(.+?) +(?:bul(?:ur musun)?|ara(?:r m[ıi]s[ıi]n)?|arat(?:[ıi]r m[ıi]s[ıi]n)?|bulabilir misin|arayabilir misin|g[oö]ster)(?: +l[uü]tfen)?$",FLAGS);
+    private static final Pattern YOUTUBE=Pattern.compile("^you *tube(?: *' *| *)[dt][ae]n? +(.+?) +(?:bul(?:ur musun)?|ara(?:r m[ıi]s[ıi]n)?|arat(?:[ıi]r m[ıi]s[ıi]n)?|bulabilir misin|arayabilir misin|g[oö]ster|a[cç])(?: +l[uü]tfen)?$",FLAGS);
     private static final Pattern END_OPEN=Pattern.compile("^(.{1,80}?) +a[cç](?:ar m[ıi]s[ıi]n|abilir misin)?(?: +l[uü]tfen)?$",FLAGS);
     private static final Pattern START_OPEN=Pattern.compile("^a[cç] +(.{1,80}?)(?: +l[uü]tfen)?$",FLAGS);
     private static final Pattern APP_NAME=Pattern.compile("^[\\p{L}\\p{N}][\\p{L}\\p{N} +'&_.-]*$");

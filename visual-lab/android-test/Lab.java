@@ -18,6 +18,7 @@ public final class Lab extends Activity {
  private boolean requesting;
  private GeminiKeyStore geminiKeys;
  private AnitaVoice voice;
+ private GeminiLive live;
  private boolean foreground,systemRecognition,voicePermissionPending,voiceNoticeSeen;
  private static final int VOICE_MIC=12,VOICE_SYSTEM=13,FLOAT_MIC=14;
  private GeminiChat.Model geminiModel;
@@ -38,10 +39,16 @@ public final class Lab extends Activity {
   @JavascriptInterface public void apps(){runOnUiThread(()->openAppCatalog());}
   @JavascriptInterface public void floating(){runOnUiThread(()->floatPressed());}
   @JavascriptInterface public void voice(){runOnUiThread(()->voicePressed());}
+  @JavascriptInterface public void live(){runOnUiThread(()->livePressed());}
   @JavascriptInterface public void status(){runOnUiThread(()->showGeminiStatus());}
   @JavascriptInterface public void setTheme(String theme){runOnUiThread(()->{
    if(closed||!foreground||!("classic".equals(theme)||"redwhite".equals(theme)))return;
    getSharedPreferences("anita_appearance",MODE_PRIVATE).edit().putString("theme",theme).apply();
+  });}
+  @JavascriptInterface public void setAvatarPalette(String palette){runOnUiThread(()->{
+   if(closed||!foreground||!("white".equals(palette)||"red".equals(palette)||"human".equals(palette)||"ruby".equals(palette)))return;
+   getSharedPreferences("anita_appearance",MODE_PRIVATE).edit().putString("avatarPalette",palette).apply();
+   AnitaFloat.updateAvatarPalette();showControlStatus();
   });}
   @JavascriptInterface public void controlStatus(){runOnUiThread(()->showControlStatus());}
 
@@ -112,7 +119,7 @@ public final class Lab extends Activity {
   if(AnitaFloat.active!=null){
    stopFloat();floatNotice("Yüzen ANITA kapatıldı.");return;
   }
-  if(geminiBusy||voice.isListening()||systemRecognition){floatNotice("Önce açık konuşma turunu bitir.");return;}
+  if(live!=null||geminiBusy||voice.isListening()||systemRecognition){floatNotice("Önce açık konuşma turunu bitir.");return;}
   if(!android.provider.Settings.canDrawOverlays(this)){
    showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Yüzen ANITA")
     .setMessage("Tül avatarını ana ekranda ve diğer uygulamaların üzerinde göstermek için Android ayarından ANITA’ya izin ver. Sonra buraya dönüp Yüzen ANITA’ya tekrar dokun.")
@@ -150,8 +157,36 @@ public final class Lab extends Activity {
  private void voiceEvent(String type,String value){
   if(!closed&&page!=null)page.evaluateJavascript("window.anitaVoiceEvent&&window.anitaVoiceEvent("+jsText(type)+","+jsText(value)+")",null);
  }
+ private void livePressed(){
+  if(live!=null){live.close();return;}
+  if(closed||!foreground||geminiBusy||geminiDialog!=null||systemRecognition||voice.isListening()||voice.isSpeaking())return;
+  if(!geminiKeys.hasKey()){floatNotice("Önce Gemini ayarlarından kendi API anahtarını kaydet.");return;}
+  if(checkSelfPermission(MIC)!=PackageManager.PERMISSION_GRANTED){
+   floatNotice("Gemini Live için Android mikrofon iznini aç; sonra yeniden başlat.");
+   requestPermissions(new String[]{MIC},15);return;
+  }
+  showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Gemini Live · Ayrı sohbet modu")
+   .setMessage("Konuşmayı başlattığında mikrofon sesi Google Gemini Live’a gönderilir. Tablet komutları ve uyandırma bu oturumdan ayrıdır. En çok 3 dakika; durdurduğunda veya uygulamadan ayrıldığında bağlantı kapanır. Fatura oluşmaması için faturalandırması kapalı kendi Google AI Studio anahtarını kullan. ANITA faturalandırma durumunu göremez; otomatik model veya ücretli plana geçiş yoktur.")
+   .setNegativeButton("Vazgeç",null).setPositiveButton("Sesli sohbeti başlat",(d,w)->startLive()).create());
+ }
+ private void startLive(){
+  if(closed||!foreground||live!=null)return;
+  try{
+   String key=geminiKeys.read();
+   if(key==null){floatNotice("Gemini anahtarı bulunamadı.");return;}
+   live=new GeminiLive(new GeminiLive.Listener(){
+    @Override public void state(String phase,String detail){if(!closed&&live!=null){liveEvent(true,phase,detail);}}
+    @Override public void ended(String message){live=null;if(!closed){liveEvent(false,"idle",message);}}
+   });
+   liveEvent(true,"starting","Gemini Live bağlanıyor…");live.start(key);
+  }catch(Exception ex){if(live!=null)live.close();else floatNotice("Gemini Live başlatılamadı.");}
+ }
+ private void liveEvent(boolean active,String phase,String detail){
+  if(closed||page==null)return;
+  page.evaluateJavascript("window.anitaLiveEvent&&window.anitaLiveEvent("+active+","+org.json.JSONObject.quote(phase)+","+org.json.JSONObject.quote(detail)+")",null);
+ }
  private void voicePressed(){
-  if(closed||!foreground||!geminiOn||geminiBusy||systemRecognition||voicePermissionPending||geminiDialog!=null)return;
+  if(closed||!foreground||live!=null||!geminiOn||geminiBusy||systemRecognition||voicePermissionPending||geminiDialog!=null)return;
   if(voice.isSpeaking()){voice.stopSpeech();return;}
   if(voice.isListening()){voice.cancelListening();return;}
   if(!voiceNoticeSeen){
@@ -164,7 +199,7 @@ public final class Lab extends Activity {
   startVoice();
  }
  private void startVoice(){
-  if(closed||!foreground||!geminiOn||geminiBusy||systemRecognition)return;
+  if(closed||!foreground||live!=null||!geminiOn||geminiBusy||systemRecognition)return;
   if(!voice.canListenOnDevice()){offerSystemVoice();return;}
   if(checkSelfPermission(MIC)!=PackageManager.PERMISSION_GRANTED){
    voicePermissionPending=true;requestPermissions(new String[]{MIC},VOICE_MIC);return;
@@ -172,7 +207,7 @@ public final class Lab extends Activity {
   voice.listenOnDevice();
  }
  private void offerSystemVoice(){
-  if(closed||!foreground||!geminiOn||geminiBusy)return;
+  if(closed||!foreground||live!=null||!geminiOn||geminiBusy)return;
   showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Sistem konuşma tanıma")
    .setMessage("Cihaz içi Türkçe tanıma kullanılamadı. Android’in konuşma hizmetini seçersen hizmet, sesi işlemek için internete gönderebilir. ANITA, çıkan metni Gemini’ye gönderir.")
    .setNegativeButton("Vazgeç",null).setPositiveButton("Sistemle dene",(d,w)->{
@@ -190,6 +225,7 @@ public final class Lab extends Activity {
   try{
    org.json.JSONObject state=new org.json.JSONObject();
    state.put("theme",getSharedPreferences("anita_appearance",MODE_PRIVATE).getString("theme","classic"));
+   state.put("avatarPalette",getSharedPreferences("anita_appearance",MODE_PRIVATE).getString("avatarPalette","white"));
    state.put("floating",AnitaFloat.active!=null);
    state.put("gemini",geminiOn);
    state.put("key",geminiKeys.hasKey());
@@ -222,7 +258,7 @@ public final class Lab extends Activity {
   dialog.show();
  }
  private void openGeminiSettings(){
-  if(closed||geminiBusy||geminiDialog!=null||voice.isListening()||systemRecognition)return;
+  if(closed||live!=null||geminiBusy||geminiDialog!=null||voice.isListening()||systemRecognition)return;
   if(!geminiKeys.hasKey()){askGeminiKey();return;}
   String[] items={geminiOn?"Gemini’yi kapat":"Gemini’yi bu oturumda aç","Model seç · "+geminiModel.label,"API anahtarını değiştir","API anahtarını sil"};
   showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Gemini metin sohbeti")
@@ -287,10 +323,34 @@ public final class Lab extends Activity {
  }
  private void sendGemini(String raw,boolean spoken){
   if(closed)return;
+  if(live!=null){geminiResult(false,"Önce Gemini Live sohbetini kapat.");return;}
   if(!geminiOn){geminiResult(false,"Gemini kapalı. Ayarlardan etkinleştir.");return;}
   if(geminiBusy){geminiResult(false,"Önceki Gemini yanıtı bekleniyor.");return;}
   String text=raw==null?"":raw.trim();
   if(text.isEmpty()||text.length()>400){geminiResult(false,"Bir iletide en fazla 400 karakter gönderebilirsin.");return;}
+  String reaction=LocalReaction.reply(text);
+  if(reaction!=null){geminiResult(true,reaction);if(spoken&&foreground)voice.speak(reaction);return;}
+  SystemCommand command=SystemCommand.parse(text);
+  if(command!=null){
+   TabletSystem.Result result=TabletSystem.run(this,command);
+   geminiResult(result.success,result.text==null?"Komut tamamlandı.":result.text);
+   if(spoken&&foreground&&result.speak&&result.text!=null)voice.speak(result.text);
+   return;
+  }
+  VoiceCommand app=VoiceCommand.parse(text);
+  if(app!=null){
+   TabletActions.Result result=TabletActions.run(this,app);
+   if(result!=null){
+    geminiResult(result.success,result.message==null?"Komut tamamlandı.":result.message);
+    if(!result.success&&spoken&&foreground)voice.speak("Uygulamayı açamadım.");
+    return;
+   }
+  }
+  ScreenCommand screen=ScreenCommand.parse(text);
+  if(screen!=null||SystemCommand.looksLikeLocal(text)){
+   geminiResult(false,screen!=null?"Ekran görüntüsü için yüzen ANITA üzerinden komut ver.":"Komutu tam anlayamadım. Örneğin ekran parlaklığını yüzde yirmi yap diyebilirsin.");
+   return;
+  }
   String history=geminiHistory.toString();
   GeminiChat.Model requestModel=geminiModel;
   geminiBusy=true;
@@ -355,6 +415,7 @@ public final class Lab extends Activity {
     try{
      if(url.equals(HOME+"index.html"))return new WebResourceResponse("text/html","UTF-8",getAssets().open("index.html"));
      if(url.equals(HOME+"concept.png"))return new WebResourceResponse("image/png",null,getAssets().open("concept.png"));
+     if(url.equals(HOME+"tul-human.webp"))return new WebResourceResponse("image/webp",null,getAssets().open("tul-human.webp"));
      if(url.equals(HOME+"tul-overlay.webp"))return new WebResourceResponse("image/webp",null,getAssets().open("tul-overlay.webp"));
     }catch(IOException ignored){}
     return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
@@ -379,6 +440,7 @@ public final class Lab extends Activity {
   setContentView(root);page.loadUrl(HOME+"index.html");
  }
  @Override public void onRequestPermissionsResult(int code,String[] names,int[] result){
+  if(code==15){super.onRequestPermissionsResult(code,names,result);floatNotice(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED?"Mikrofon izni açık. Gemini Live’a tekrar dokun.":"Mikrofon izni verilmedi.");return;}
   if(code==FLOAT_MIC){
    super.onRequestPermissionsResult(code,names,result);
    if(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED)startFloat();
@@ -410,14 +472,15 @@ public final class Lab extends Activity {
   cb.onReceiveValue(u!=null&&"content".equals(u.getScheme())?new Uri[]{u}:null);
  }
  @Override public void onBackPressed(){
+  if(live!=null){live.close();return;}
   if(voice.isListening()){voice.cancelListening();return;}
   if(voice.isSpeaking()){voice.stopSpeech();return;}
   page.evaluateJavascript("(function(){if(typeof stop!=='function'||typeof panel==='undefined')return false;if(typeof closeControlCenter==='function'&&closeControlCenter())return true;if(dlg.open)dlg.close();else if(mode)stop();else if(!document.getElementById('resetview').hidden)document.getElementById('resetview').click();else if(panel.classList.contains('focus'))document.getElementById('expand').click();else if(mini)restore();else if(panel.classList.contains('float'))document.getElementById('float').click();else return false;return true})()",value->{if(!"true".equals(value))finish();});
  }
- @Override protected void onStop(){foreground=false;AnitaFloat.inLab(false);voice.cancelListening();voice.stopSpeech();page.evaluateJavascript("if(typeof mode!=='undefined')stop()",null);page.onPause();super.onStop();}
+ @Override protected void onStop(){foreground=false;if(live!=null)live.close();AnitaFloat.inLab(false);voice.cancelListening();voice.stopSpeech();page.evaluateJavascript("if(typeof mode!=='undefined')stop()",null);page.onPause();super.onStop();}
  @Override protected void onStart(){super.onStart();foreground=true;AnitaFloat.inLab(true);page.onResume();showControlStatus();}
  @Override protected void onDestroy(){
-  closed=true;voice.close();geminiWorker.shutdownNow();
+  closed=true;if(live!=null)live.close();voice.close();geminiWorker.shutdownNow();
   if(geminiDialog!=null)geminiDialog.dismiss();
   page.removeJavascriptInterface("AnitaNative");
   if(mic!=null)mic.deny();if(files!=null)files.onReceiveValue(null);

@@ -42,6 +42,17 @@ function sentiment(msg){
  if(/\b(?:begendim|begendik|bayildim|guzel|harika|mukemmel|tesekkurler|sevindim|basardin|eline saglik|cok iyi|aferin|super|hosuma gitti|gulumse)\b/.test(part))return 1
  return 0
 }
+function approved(msg){
+ const t=msg.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9 ]/g,' ').trim().replace(/ +/g,' ')
+ return /^(?:anita )?(?:aynen|tamam|tamamdir|oldu|onayliyorum|onayladim|dogru|evet)(?: ortak| anita)?$/.test(t)
+}
+function applyAvatarPalette(palette,persist=false){
+ if(!['white','red','human','ruby'].includes(palette))return
+ document.body.dataset.avatarPalette=palette;
+ const button=$('#ccAvatarPalette');if(button){button.textContent=({white:'Beyaz',red:'Kırmızı',human:'İnsan yüzlü',ruby:'Tam kırmızı'})[palette];button.setAttribute('aria-label','Avatar rengi: '+button.textContent+'. Değiştir')}
+ if(persist&&window.AnitaNative&&typeof window.AnitaNative.setAvatarPalette==='function')window.AnitaNative.setAvatarPalette(palette)
+}
+function toggleAvatarPalette(){show('Avatar karakteri','Karakter seçenekleri bağımsızdır.');for(const [id,label] of [['white','Klasik beyaz'],['red','Klasik kırmızı'],['human','İnsan yüzlü ANITA'],['ruby','Tam kırmızı hologram']])option(label,()=>{applyAvatarPalette(id,true);dlg.close()})}
 function readyTul(){
  try{startTul(true)}catch(err){console.warn(err);renderer='Sabit portre';state(s)}
 }
@@ -75,6 +86,7 @@ on('settings',()=>{
  if(document.body.dataset.theme==='redwhite'){openControlCenter();return}
  show('Ayarlar','Gemini metin modu isteğe bağlıdır. Cihaz görevleri ve kalıcı notlar bağlı değil. Bakış için parmağını portrede gezdir. Gemini açıksa Konuş düğmesi Türkçe bas-konuş içindir. Kapalıysa Mikrofon dene yalnızca ses şiddetini ölçer. Ses dene yerel kaydın şiddetini ışığa ve çeneye aktarır. Ses kaydedilmez ve gönderilmez.')
  option('Red & White Glass · Yeni kontrol merkezi',()=>{dlg.close();selectControlTheme('redwhite');openControlCenter()})
+ option('Avatar karakteri seç',toggleAvatarPalette)
  option('Görevler',()=>show('Geçici görevler',tasks.join(' • ')||'“Görev ekle markete git” yazabilirsin. Bildirim kurulmaz.'))
  option('Hafıza',()=>show('Geçici hafıza',memory.join(' • ')||'“Not al mavi klasör” yazabilirsin. Sekme kapandığında silinir.'))
  option(low?'Hareketi artır':'Hareketi azalt',()=>{low=!low;dlg.close()})
@@ -110,6 +122,7 @@ $('#file').onchange=e=>{let f=e.target.files[0];if(f)show('Belge seçildi',f.nam
 on('write',()=>$('#entry').focus())
 const geminiBridge=window.AnitaNative
 let geminiOn=false,geminiBusy=false,geminiPending='',geminiFailed='',geminiModelLabel=''
+let liveActive=false;
 let voicePhase='idle',geminiPendingVoice=false,geminiFailedVoice=false
 const geminiButton=$('#gemini'), geminiSend=$('#send'),geminiRetry=$('#geminiRetry'),geminiWait=$('#geminiWait')
 function paintVoiceButton(){
@@ -119,6 +132,15 @@ function paintVoiceButton(){
  const button=$('#speak')
  button.innerHTML=icon('mic')+label
  button.setAttribute('aria-label',label)
+}
+window.anitaLiveEvent=(active,phase,detail)=>{
+ liveActive=active;
+ $('#live').textContent=active?'Live · Bitir':'Gemini Live';
+ $('#live').setAttribute('aria-pressed',String(active));
+ $('#ccLive').textContent=active?'Bitir':'Başlat';
+ $('#send').disabled=active;$('#speak').disabled=active;$('#audio').disabled=active;
+ if(active){state(phase==='speaking'?3:phase==='listening'?1:2,detail)}
+ else{state(navigator.onLine?0:8);say(detail)}
 }
 window.anitaVoiceEvent=(type,value)=>{
  if(type==='problem'){say(value);return}
@@ -160,6 +182,7 @@ geminiRetry.onclick=()=>askGemini(geminiFailed,geminiFailedVoice)
 if(geminiBridge){
  geminiButton.hidden=false
  geminiButton.onclick=()=>geminiBridge.configure()
+ if(typeof geminiBridge.live==='function'){$('#live').hidden=false;$('#live').onclick=()=>{if(mode)stop();geminiBridge.live()}}
  geminiBridge.status()
 }
 $('form').onsubmit=e=>{
@@ -168,12 +191,13 @@ $('form').onsubmit=e=>{
 }
 function submitChat(raw,spoken){
  const value=String(raw||'').trim()
- if(!value||geminiBusy||voicePhase==='starting'||voicePhase==='listening'||voicePhase==='processing')return false
+ if(!value||liveActive||geminiBusy||voicePhase==='starting'||voicePhase==='listening'||voicePhase==='processing')return false
  if(!spoken&&voicePhase!=='idle')return false
  say(value,true)
  let m=value.match(/^(görev ekle|not al)[: ]+(.+)/iu)
  if(m){let list=/^g/i.test(m[1])?tasks:memory;list.push(m[2]);say('Bu sekmedeki '+(list===tasks?'görevlere':'notlara')+' ekledim.');run([5,6],950);return true}
  let feeling=sentiment(value)
+ if(approved(value)){$('#wink').click();if(!geminiOn){say('Tamamdır.');return true}}
  if(feeling){
   stop();reactTo(feeling)
   if(!geminiOn){say(feeling>0?'Beğenmene sevindim.':'Anladım. En çok hangi kısmı değiştirmemi istersin?');return true}
@@ -231,6 +255,7 @@ function selectControlTheme(theme){
 window.anitaControlStatus=(data)=>{
  if(!data||typeof data!=='object')return;
  if(data.theme==='redwhite'||data.theme==='classic')document.body.dataset.theme=data.theme;
+ if(['white','red','human','ruby'].includes(data.avatarPalette))applyAvatarPalette(data.avatarPalette);
  const val=(id,text)=>{const el=$(id);if(el)el.textContent=text};
  val('#ccFloatState',data.floating?'Yüzen ANITA açık (uygulamada gizli)':'Yüzen ANITA kapalı');
  val('#ccGeminiState',data.gemini?(data.model||'Gemini')+' · açık':'Gemini kapalı');
@@ -255,9 +280,11 @@ ccRoot.querySelectorAll('.ccCardHead').forEach(h=>h.onclick=()=>ccTab(h.closest(
 ccRoot.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>{
  const k=b.dataset.action;
  if(k==='classic'){selectControlTheme('classic');window.closeControlCenter();$('#settings').click();return;}
+ if(k==='palette'){toggleAvatarPalette();return;}
  if(k==='commands'){ccTab('tablet');$('#ccCommands').scrollIntoView({block:'nearest'});return;}
  if(!geminiBridge)return;
- if(k==='gemini')geminiBridge.configure();
+ if(k==='live'&&typeof geminiBridge.live==='function'){window.closeControlCenter();geminiBridge.live();}
+ else if(k==='gemini')geminiBridge.configure();
  else if(k==='floating')geminiBridge.floating();
  else if(k==='screen')geminiBridge.screenSettings();
  else if(k==='apps')geminiBridge.apps();

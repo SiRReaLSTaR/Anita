@@ -21,6 +21,10 @@
 @keyframes blink{0%,93%,100%{opacity:0}96%,97%{opacity:1}}
 @keyframes focusblink{0%,100%{opacity:0}26%,55%{opacity:1}}
 @media(prefers-reduced-motion:reduce){.fallback #art,.fallback .eye{animation:none}}
+body[data-avatar-palette="human"] #portrait{content:url(tul-human.webp)}
+body[data-avatar-palette="human"] .fallback .eye{opacity:0;animation:none}
+body[data-avatar-palette="ruby"] #portrait{filter:sepia(1) hue-rotate(305deg) saturate(4) brightness(1.02)}
+body[data-avatar-palette="red"] #portrait{filter:sepia(.45) hue-rotate(310deg) saturate(1.6) brightness(1.04)}
 </style>
 <div id="field" class="fallback paused"><div id="art"><img draggable="false" src="tul-overlay.webp" id="portrait" alt=""><canvas id="bust"></canvas><div id="fallbackFace"><i class="eye" id="left"></i><i class="eye" id="right"></i></div></div></div>
 <button id="wink" hidden></button><button id="look" hidden></button>

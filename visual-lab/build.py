@@ -6,7 +6,7 @@ html = source('ui').replace('</style>',source('radiance.css')+'</style>')+source
 Path('index.html').write_text(html)
 # Reuse the production Tül mesh and sentiment rules in the isolated Android overlay.
 app = source('app.js')
-sentiment = app[app.index('function sentiment('):app.index('function readyTul(')]
+sentiment = app[app.index('function sentiment('):app.index('function applyAvatarPalette(')]
 floating = source('float-ui.html') + source('tul.js') + '\n' + sentiment + source('float-avatar.js') + '</script></html>'
 Path('float.html').write_text(floating)
 

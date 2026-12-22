@@ -23,6 +23,22 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         labVisible=shown;
         if(active!=null)active.visibility();
     }
+    static void updateAvatarPalette(){
+        if(active!=null){
+            String palette=active.getSharedPreferences("anita_appearance",MODE_PRIVATE).getString("avatarPalette","white");
+            active.avatarEvent("palette",palette);
+            if(active.still!=null){
+                boolean human="human".equals(palette);
+                String asset=human?"tul-human.webp":"tul-overlay.webp";
+                if(!asset.equals(active.stillAsset)){
+                    try(java.io.InputStream source=active.getAssets().open(asset)){active.still.setImageBitmap(BitmapFactory.decodeStream(source));active.stillAsset=asset;}catch(java.io.IOException ignored){}
+                }
+                if("ruby".equals(palette))active.still.setColorFilter(new ColorMatrixColorFilter(new float[]{.2f,.2f,.65f,0,0,.06f,.06f,.17f,0,0,.06f,.07f,.23f,0,0,0,0,0,1,0}));
+                else if("red".equals(palette))active.still.setColorFilter(new ColorMatrixColorFilter(new float[]{.82f,.18f,.22f,0,5, .12f,.34f,.12f,0,2, .15f,.13f,.37f,0,3, 0,0,0,1,0}));
+                else active.still.clearColorFilter();
+            }
+        }
+    }
     private static final int ID=47;
     private final Handler main=new Handler(Looper.getMainLooper());
     private final java.util.concurrent.ExecutorService worker=java.util.concurrent.Executors.newSingleThreadExecutor();
@@ -32,6 +48,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     private FrameLayout avatar;
     private WebView animated;
     private ImageView still;
+    private String stillAsset="tul-overlay.webp";
     private View indicator;
     private boolean animatedReady;
     private boolean captureHidden;
@@ -140,6 +157,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
             still.setImageBitmap(BitmapFactory.decodeStream(source));
         }catch(java.io.IOException e){throw new IllegalStateException("Tül texture unavailable",e);}
         avatar.addView(still,new FrameLayout.LayoutParams(-1,-1));
+        updateAvatarPalette();
         try{makeAnimatedView(ctx);}catch(RuntimeException e){removeAnimated();}
         indicator=new View(ctx);
         FrameLayout.LayoutParams dot=new FrameLayout.LayoutParams(dp(7),dp(7),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
@@ -179,6 +197,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                 String url=r.getUrl().toString();
                 try{
                     if((WEB+"float.html").equals(url))return new WebResourceResponse("text/html","UTF-8",getAssets().open("float.html"));
+                    if((WEB+"tul-human.webp").equals(url))return new WebResourceResponse("image/webp",null,getAssets().open("tul-human.webp"));
                     if((WEB+"tul-overlay.webp").equals(url))return new WebResourceResponse("image/webp",null,getAssets().open("tul-overlay.webp"));
                 }catch(java.io.IOException ignored){}
                 return new WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream(new byte[0]));
@@ -189,6 +208,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                 if(still!=null)still.setVisibility(View.INVISIBLE);
                 avatarEvent("visible",Boolean.toString(!labVisible));
                 avatarEvent("voice",motion);
+                updateAvatarPalette();
             }
             @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail detail){
                 if(v==animated)removeAnimated();
@@ -375,6 +395,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     @Override public void transcript(String value){
         if(closed||labVisible||busy||avatar==null||avatar.getWindowVisibility()!=View.VISIBLE
            ||!Settings.canDrawOverlays(this))return;
+        avatarEvent("heard",value);
         ScreenCommand screen=ScreenCommand.parse(value);
         if(screen!=null){
             AnitaScreen access=AnitaScreen.active;
@@ -421,8 +442,11 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                 return;
             }
         }
+        String reaction=LocalReaction.reply(value);
+        if(reaction!=null){voice.speak(reaction);return;}
+        if(SystemCommand.looksLikeLocal(value)){problem("Komutu tam anlayamadım. Örneğin ekran parlaklığını yüzde yirmi yap diyebilirsin.");return;}
         if(!geminiOn){problem("Uygulama açabilirim. Sohbet için ANITA’da Gemini’yi aç.");return;}
-        avatarEvent("heard",value);motion="processing";avatarEvent("voice",motion);
+        motion="processing";avatarEvent("voice",motion);
         busy=true;refreshWake();stateUi("Yanıt hazırlanıyor",0xffffcf89);
         final int ticket=++generation;
         final String snapshot=history.toString();

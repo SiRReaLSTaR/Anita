@@ -11,9 +11,9 @@ enum ScreenCommand {
             .replaceAll("\\p{M}","").replaceAll("[^a-z0-9 ]+"," ").trim().replaceAll(" +"," ")
             .replaceFirst("^(?:hey )?anita +","").replaceFirst("^(?:lutfen|simdi) +","")
             .replaceFirst(" +lutfen$","");
-        if(s.matches("(?:son )?(?:ekrani|ekran|ekran goruntusu(?:nu)?|son goruntuyu|goruntuyu) (?:paylas|paylasir misin)"))
+        if(s.matches("(?:son )?(?:ekrani|ekran|ekran goruntusu(?:nu)?|son goruntuyu|goruntuyu) (?:paylas|paylasir misin|paylasabilir misin)"))
             return SHARE;
-        if(s.matches("(?:ekran goruntusu|ekranin goruntusunu|ekran goruntusunu|ekran resmi|ekran fotosu|screenshot|ss) (?:al|cek|kaydet)"))
+        if(s.matches("(?:ekran goruntusu|ekranin goruntusunu|ekran goruntusunu|ekran resmi|ekran fotosu|screenshot|ss) (?:al|cek|kaydet|alir misin|alabilir misin|ceker misin|cekebilir misin)"))
             return SHOT;
         return null;
     }

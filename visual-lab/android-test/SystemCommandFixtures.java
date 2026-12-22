@@ -35,6 +35,13 @@ public final class SystemCommandFixtures {
         expect("Bluetooth ayarlarını aç",SystemCommand.Kind.BLUETOOTH_SETTINGS,-1);
         expect("Şarjım yüzde kaç?",SystemCommand.Kind.BATTERY,-1);
         expect("Ne kadar boş depolama alanım var?",SystemCommand.Kind.STORAGE,-1);
+        expect("Anita ekran parlaklığını yüzde yirmi yap",SystemCommand.Kind.BRIGHT_SET,20);
+        expect("Ekranın parlaklığını yüzde yirmiye düşür",SystemCommand.Kind.BRIGHT_SET,20);
+        expect("Ekran parlaklığı yüzde 20'ye ayarla",SystemCommand.Kind.BRIGHT_SET,20);
+        expect("Ekranı biraz karartır mısın?",SystemCommand.Kind.BRIGHT_DOWN,-1);
+        expect("Sesi yüzde elliye ayarlar mısın?",SystemCommand.Kind.VOLUME_SET,50);
+        expect("Sesi biraz kıs",SystemCommand.Kind.VOLUME_DOWN,-1);
+        expect("Lütfen ekran parlaklığını yüzde 30 yap",SystemCommand.Kind.BRIGHT_SET,30);
         for(String s:new String[]{"YouTube'u aç","Anita Instagram'ı aç","Ekran resmi al","Ekranı paylaş",
           "Sesi artırma","Sesi kapatma","Ekranı kilitleme","Ekranı kilitle ve geri dön","sesi yüzde elli yapma",
           "Anita sana ses seviyesini anlatayım","ekranı kaydır","Anita","ekran görüntüsü al","parlaklığı niye azaltıyorsun","WhatsApp'ı aç"})

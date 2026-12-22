@@ -48,21 +48,89 @@ function startTul(transparent=false){
  varying vec2 uv;
  varying float rim;
  uniform sampler2D art;
+ uniform sampler2D humanArt;
+ uniform float humanMode;
+ uniform float rubyMode;
+ uniform float redMode;
  uniform vec4 face;
  uniform vec2 eyes;
  uniform vec2 expression;
  float bell(float t){return exp(-t*t);}
+ vec4 humanPixel(vec2 pos){
+   return texture2D(humanArt,clamp(pos,vec2(1.),vec2(625.))/627.);
+ }
+ vec3 humanFace(vec2 pos,vec3 base){
+   // The new portrait has real eyes. Compress only each eyelid region during a blink.
+   float direction=pos.x<315.?-1.:1.;
+   vec2 center=vec2(direction<0.?266.5:362.5,192.5);
+   vec2 ep=pos-center;
+   float open=direction<0.?eyes.x:eyes.y;
+   open*=1.-.16*max(expression.y,0.)-.18*max(-expression.y,0.);
+   float zone=(1.-smoothstep(19.,28.,abs(ep.x)))*(1.-smoothstep(10.,17.,abs(ep.y)));
+   float scale=.12+.88*open;
+   float compressed=ep.y/scale;
+   float warp=clamp(compressed,-16.,16.);
+   vec3 blinkColor=humanPixel(vec2(pos.x,center.y+warp)).rgb;
+   // Closed lid uses adjacent skin, so a wink never draws an artificial dark rectangle.
+   float lidMask=smoothstep(7.0,13.,abs(compressed));
+   vec3 lidSkin=humanPixel(vec2(pos.x,center.y+sign(ep.y)*14.)).rgb;
+   blinkColor=mix(blinkColor,lidSkin,lidMask*(1.-open));
+   base=mix(base,blinkColor,zone*(1.-open)*.96);
+   float lash=bell(ep.y/1.25)*(1.-smoothstep(15.,24.,abs(ep.x)))*(1.-open);
+   base=mix(base,vec3(.24,.105,.105),lash*.72);
+   vec2 lp=pos-vec2(313.,289.5);
+   float u=lp.x/36.;
+   float span=sqrt(max(0.,1.-u*u));
+   float happy=max(expression.y,0.),sad=max(-expression.y,0.);
+   float curve=lp.y+u*u*(happy*4.-sad*2.);
+   float jaw=clamp(face.w,0.,1.);
+   float opening=span*(.55+6.0*jaw);
+   float cavity=(1.-smoothstep(opening,opening+1.3,abs(curve)))*span*smoothstep(.12,.7,jaw);
+   base=mix(base,vec3(.19,.052,.068),cavity*.95);
+   float lipEdge=bell((abs(curve)-opening)/1.4)*span*jaw*.12;
+   base+=vec3(.14,.045,.045)*lipEdge;
+   return base;
+ }
+ vec3 rubyColor(vec3 base,vec2 pos){
+   float lum=max(base.r,max(base.g,base.b));
+   vec3 ruby=vec3(lum*.98,lum*.18,lum*.25);
+   float y=pos.y;
+   float width=mix(40.,98.,smoothstep(68.,153.,y));
+   width=mix(width,30.,smoothstep(244.,344.,y));
+   float faceMask=(1.-smoothstep(width-10.,width+8.,abs(pos.x-320.)))*smoothstep(68.,115.,y)*(1.-smoothstep(323.,346.,y));
+   float detail=pow(lum,.65);
+   float light=bell((pos.x-320.)/80.)*(.7+.3*bell((y-210.)/120.));
+   return mix(ruby,vec3(detail*.78,detail*.56,detail*.59)+vec3(.16,.10,.11)*light,faceMask*.88);
+ }
  void main(){
  const float textureSide=${transparent?'627.':'1254.'};
  vec4 portrait=texture2D(art,clamp(uv,vec2(1.),vec2(625.))/textureSide);
- vec3 color=portrait.rgb;
+ if(humanMode>.5){
+   vec4 human=humanPixel(uv);
+   gl_FragColor=vec4(humanFace(uv,human.rgb)*(1.+rim*.5),human.a);
+   return;
+ }
+ vec3 color=rubyMode>.5?rubyColor(portrait.rgb,uv):portrait.rgb;
  color*=1.+rim;
+ if(redMode>.5){
+   float lum=max(color.r,max(color.g,color.b));
+   float hair=smoothstep(75.,135.,abs(uv.x-320.)) + (1.-smoothstep(65.,120.,uv.y));
+   hair=clamp(hair,0.,1.);
+   vec3 warm=vec3(lum*.98,lum*.14,lum*.21);
+   color=mix(color,warm,hair*.78);
+   float faceMask=(1.-smoothstep(86.,103.,abs(uv.x-320.)))*smoothstep(115.,145.,uv.y)*(1.-smoothstep(315.,355.,uv.y));
+   color+=faceMask*vec3(.075,.048,.054);
+ }
  vec2 p=uv-vec2(320.,187.);
  float dx=abs(p.x)-46.;
  if(abs(p.x)<92. && abs(p.y)<26.){
    float mask=(1.-smoothstep(7.,23.,abs(p.y)))*(1.-smoothstep(77.,92.,abs(p.x)));
    vec3 dark=texture2D(art,vec2(uv.x,211.)/textureSide).rgb;
-   color=mix(color,dark,mask);
+   if(rubyMode>.5){
+     // Rounded separate eye regions, no rectangular band through the face.
+     float eyeRegion=bell(dx/23.)*bell(p.y/10.);
+     color=mix(color,rubyColor(dark,vec2(uv.x,211.)),eyeRegion*.88);
+   }else color=mix(color,dark,mask);
    float gaze=p.x-sign(p.x)*46.-face.x;
    float joy=max(expression.y,0.);
    float sad=max(-expression.y,0.);
@@ -76,12 +144,12 @@ function startTul(transparent=false){
    float lid=bell(top/1.05)*arch;
    float gleam=bell(gaze/3.7)*bell(cy/3.5)*openness;
    float ray=bell(cy/.95)*bell(gaze/24.)*openness;
-   vec3 ice=vec3(.56,.82,1.);
+   vec3 ice=mix(vec3(.56,.82,1.),vec3(1.,.28,.35),max(redMode,rubyMode));
    color+=ice*(.46*lid+.36*iris+gleam+ray*.63+bell(gaze/12.)*bell(cy/8.)*.32*openness);
    float brow=dx/23.;
    float curve=max(0.,1.-brow*brow);
    float lift=13.+4.*curve+joy*2.+sad*(2.-6.5*brow);
-   color+=vec3(.7,.84,1.)*bell((p.y+lift)/1.75)*curve*(.17+.21*sad+.09*joy);
+   color+=mix(vec3(.7,.84,1.),vec3(1.,.51,.55),max(redMode,rubyMode))*bell((p.y+lift)/1.75)*curve*(.17+.21*sad+.09*joy);
  }
  vec2 lips=uv-vec2(321.,291.);
  if(abs(lips.x)<42. && abs(lips.y)<28.){
@@ -92,7 +160,7 @@ function startTul(transparent=false){
    float lower=seam-span*(.35+face.w*6.2);
    float cavity=smoothstep(-1.,1.,upper)*(1.-smoothstep(-1.,1.,lower))*span;
    color=mix(color,vec3(.004,.013,.031),cavity);
-   color+=vec3(.46,.75,1.)*span*(.30*bell(upper/1.15)+.43*bell(lower/1.45)+.085*bell((lower-3.)/2.4));
+   color+=mix(vec3(.46,.75,1.),vec3(1.,.25,.36),max(redMode,rubyMode))*span*(.30*bell(upper/1.15)+.43*bell(lower/1.45)+.085*bell((lower-3.)/2.4));
  }
  gl_FragColor=vec4(color,${transparent?"portrait.a":"1."});
  }`)
@@ -130,7 +198,22 @@ function startTul(transparent=false){
  for(let p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE)
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img)
- const [H,F,E,eyes]=['head','face','expression','eyes'].map(k=>gl.getUniformLocation(P,k))
+ // A separate texture keeps both previously approved avatars byte-identical.
+ const originalTexture=gl.getParameter(gl.TEXTURE_BINDING_2D);
+ gl.activeTexture(gl.TEXTURE1);
+ const humanTexture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,humanTexture);
+ for(let p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,0]));
+ gl.uniform1i(gl.getUniformLocation(P,'art'),0);
+ gl.uniform1i(gl.getUniformLocation(P,'humanArt'),1);
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,originalTexture);
+ let humanReady=false;
+ const humanImage=new Image();
+ humanImage.onload=()=>{if(gl.isContextLost())return;gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,humanTexture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,humanImage);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,originalTexture);humanReady=true;};
+ humanImage.src='tul-human.webp';
+ const [H,F,E,eyes,red,human,ruby]=['head','face','expression','eyes','redMode','humanMode','rubyMode'].map(k=>gl.getUniformLocation(P,k))
  let last=0,blink=-Infinity,wink=-Infinity,next=1.8,yaw=0,pitch=0,gx=0,gy=0,tap=0,x=0,y=0,jaw=0,smile=0,manual=0
  const time=()=>performance.now()*.001
  next+=time()
@@ -178,6 +261,10 @@ function startTul(transparent=false){
    gl.uniform4f(F,gx,gy,0,jaw)
    gl.uniform2f(eyes,min(open,winkOpen),open)
    gl.uniform2f(E,jaw*(.5+.5*cos(t*8)),smile)
+   gl.uniform1f(red,document.body.dataset.avatarPalette==='red'?1:0)
+   const wantsHuman=document.body.dataset.avatarPalette==='human'
+   gl.uniform1f(human,wantsHuman&&humanReady?1:0)
+   gl.uniform1f(ruby,document.body.dataset.avatarPalette==='ruby'?1:0)
    if(transparent)gl.clearColor(0,0,0,0);else gl.clearColor(.018,.04,.08,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
    gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0)
    if(cv.style.opacity!=='1'){cv.style.opacity='1';renderer='Tül 3B';state(s,mode==='file'?'Yerel ses':'Simülasyon')}

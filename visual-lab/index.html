@@ -1,4 +1,4 @@
-<!doctype html><html lang="tr"><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob: data:; frame-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><title>ANITA Lab 0.4.24</title>
+<!doctype html><html lang="tr"><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob: data:; frame-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><title>ANITA Lab 0.4.26</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#050a15;color:#eef6ff;font:16px system-ui,sans-serif;color-scheme:dark}button,input{font:inherit;color:inherit;background:none;border:0;min-width:0}button{cursor:pointer;border-radius:30px;padding:0 14px;display:inline-flex;justify-content:center;align-items:center;gap:8px;min-height:44px;font-size:14px}button:hover,button:focus-visible{background:#93ceff20}svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.55}i{display:inline-flex}
 #desk{position:fixed;inset:0;display:grid;place-content:center;background:radial-gradient(ellipse at 5% 96%,#45639b,transparent 53%),radial-gradient(ellipse at 93% 28%,#504079,transparent 65%),#091321;color:#d5e7ff}
@@ -146,6 +146,16 @@ body[data-theme="redwhite"] dialog button{background:#783940;color:#fff4f5}
  #controlCenter .ccCard{padding:7px 9px}
  #controlCenter .ccRow{min-height:26px;padding:3px 0}
 }
+/* Refined, thin glass chat; preserve layout, theme and touch targets. */
+body[data-theme="redwhite"] #app article{border-color:#fedbdf28;background:linear-gradient(140deg,#ffffff09,#29070d16);border-radius:18px;padding:clamp(8px,1.2vw,18px);gap:7px}
+body[data-theme="redwhite"] #app form{border-color:#efc0c333;background:#27080d80;padding:2px;border-radius:23px}
+body[data-theme="redwhite"] #app #log .me{background:#9d424d44;border-color:#ffd7da22}
+body[data-avatar-palette="human"] #portrait{content:url(tul-human.webp)}
+body[data-avatar-palette="ruby"] #portrait{filter:sepia(1) hue-rotate(305deg) saturate(4) brightness(1.02)}
+body[data-avatar-palette="red"] #portrait{filter:sepia(.45) hue-rotate(310deg) saturate(1.6) brightness(1.04)}
+body[data-avatar-palette="red"] #bust{filter:drop-shadow(0 0 6px #cc33496e)}
+#glint{display:none}
+.chat-mode #live{min-height:27px;padding:3px 9px;font-size:11px;border:1px solid #fff3}.chat-mode #live[aria-pressed="true"]{border-color:#ef8a8a;color:#ffd1d1}
 #app{background:radial-gradient(ellipse at 33% 32%,#0c2038 0%,#040b16 54%,#050812)}
 #field{display:grid;place-items:center;container-type:size;isolation:isolate;touch-action:manipulation;overflow:hidden}
 #art{position:absolute;width:min(99cqw,99cqh);aspect-ratio:1;left:50%;top:50%;transform:translate(-50%,-50%);overflow:hidden;-webkit-mask-image:linear-gradient(transparent 0%,black 1%,black 88%,transparent 100%),linear-gradient(90deg,transparent,black 12%,black 88%,transparent);-webkit-mask-composite:source-in;mask-composite:intersect}
@@ -191,17 +201,17 @@ article{background:linear-gradient(140deg,#102036b0,#080e1fab);box-shadow:inset 
 </style>
 <button hidden id="resetview">Önizlemeyi kapat</button><div id="viewport"><div id="desk">Yüzen pencere denemesi</div>
 <div id="app">
-<header><b><i data-i="mark"></i>ANITA</b><small>LAB 0.4.24</small><nav>
+<header><b><i data-i="mark"></i>ANITA</b><small>LAB 0.4.26</small><nav>
 <button id="expand" aria-label="Portreyi büyüt" data-i="full"></button><button id="gallery" aria-label="Konseptler" data-i="gallery"></button><button id="settings" aria-label="Ayarlar" data-i="settings"></button><button id="float" aria-label="Yüzen panel" data-i="float"></button><button hidden id="min" aria-label="Simgeye küçült" data-i="min"></button>
 </nav></header>
 <main><section id="hero"><div id="field"><div id="art"><img id="portrait" src="tul-overlay.webp" alt="ANITA" draggable="false"><canvas id="bust" aria-label="Tül"></canvas><canvas id="light" aria-hidden="true"></canvas></div></div>
 <div id="state" aria-live="polite">Hazırım</div><small id="caption">Görsel prototip · Simülasyon</small>
-<div id="variants" aria-label="Tül hareketleri"><button id="wink">Göz kırp</button><button id="look">Sağ / sol</button><button id="happy">Gülümse</button><button id="sad">Üzül</button><button id="talk">Konuşma</button></div></section>
+<div id="variants" hidden aria-label="Avatar hareket testleri"><button id="wink">Göz kırp</button><button id="look">Sağ / sol</button><button id="happy">Gülümse</button><button id="sad">Üzül</button><button id="talk">Konuşma</button></div></section>
 <article><div class="bar"><h2>Sohbet</h2><button id="demo"><i data-i="play"></i>Akışı izle</button></div>
 <div id="log" aria-live="polite"><p><strong>ANITA</strong>“Çok beğendim” veya “Projeyi beğenmedim” yazıp yüzümdeki değişimi izle.</p></div>
 <div class="row"><button id="speak"><i data-i="mic"></i>Mikrofon dene</button><button class="glass" id="audio"><i data-i="audio"></i>Ses dene</button><button id="write"><i data-i="pen"></i>Yaz</button></div>
 <form><button type="button" aria-label="Belge seç" id="attach" data-i="clip"></button><input id="entry" placeholder="Mesaj yaz" autocomplete="off" maxlength="400" aria-label="Mesaj"><button aria-label="Gönder" id="send" data-i="send"></button></form>
-<div class="chat-mode"><small id="info">ANITA By WHİTE AI</small><button type="button" id="screenSettings" hidden>Ekran komutları</button><button type="button" id="apps" hidden>Uygulamalar</button><button type="button" id="nativeFloat" hidden>Yüzen ANITA</button><button type="button" id="gemini" hidden>Gemini kapalı · Ayarla</button><button type="button" id="geminiRetry" hidden>Yeniden dene</button><small id="geminiWait" role="status" hidden>Gemini yanıtı bekleniyor…</small></div></article>
+<div class="chat-mode"><small id="info">ANITA By WHİTE AI</small><button type="button" id="screenSettings" hidden>Ekran komutları</button><button type="button" id="apps" hidden>Uygulamalar</button><button type="button" id="nativeFloat" hidden>Yüzen ANITA</button><button type="button" id="gemini" hidden>Gemini kapalı · Ayarla</button><button type="button" id="live" hidden aria-pressed="false">Gemini Live</button><button type="button" id="geminiRetry" hidden>Yeniden dene</button><small id="geminiWait" role="status" hidden>Gemini yanıtı bekleniyor…</small></div></article>
 </main></div>
 <button hidden id="bubble" data-i="mark" aria-label="Paneli aç"></button>
 </div><dialog><div class="bar"><h2></h2><button id="close" aria-label="Kapat" data-i="close"></button></div><div id="details"></div></dialog>
@@ -224,11 +234,11 @@ article{background:linear-gradient(140deg,#102036b0,#080e1fab);box-shadow:inset 
   <div class="ccBanner"><div><strong>Yerel komutlar, güvenli kontrol</strong><small>Tablet yönetimi cihazında • Ayrı yapay zekâ sohbeti</small></div><span class="ccBadge">Yerel motor</span></div>
   <div class="ccGrid" id="ccGrid">
    <div class="ccCard" data-card="voice"><div class="ccCardHead"><div class="ccIcon" data-i="audio"></div><div><h2>Ses ve uyandırma</h2><small>CİHAZ İÇİ</small></div></div><div class="ccRow"><div><strong>Yüzen ANITA</strong><small id="ccFloatState">Durum bekleniyor</small></div><button data-action="floating">Yönet</button></div><div class="ccRow"><div><strong>Anita deyince dinle</strong><small>Yüzen ANITA açılırken seçilir</small></div><span class="ccBadge">Yerel</span></div></div>
-   <div class="ccCard" data-card="ai"><div class="ccCardHead"><div class="ccIcon" data-i="mic"></div><div><h2>Yapay zekâ motoru</h2><small>SOHBET</small></div></div><div class="ccRow"><div><strong>Gemini sohbet</strong><small id="ccGeminiState">Durum bekleniyor</small></div><button data-action="gemini">Ayarla</button></div><div class="ccRow"><div><strong>Gemini Live</strong><small>Karşılıklı sesli sohbet</small></div><span class="ccBadge">Planlanan</span></div><div class="ccRow"><div><strong>API anahtarı</strong><small>Cihazda şifreli saklama</small></div><span id="ccKey" class="ccBadge">Kontrol</span></div></div>
+   <div class="ccCard" data-card="ai"><div class="ccCardHead"><div class="ccIcon" data-i="mic"></div><div><h2>Yapay zekâ motoru</h2><small>SOHBET</small></div></div><div class="ccRow"><div><strong>Gemini sohbet</strong><small id="ccGeminiState">Durum bekleniyor</small></div><button data-action="gemini">Ayarla</button></div><div class="ccRow"><div><strong>Gemini Live</strong><small>Ayrı karşılıklı sesli sohbet</small></div><button data-action="live" id="ccLive">Başlat</button></div><div class="ccRow"><div><strong>API anahtarı</strong><small>Cihazda şifreli saklama</small></div><span id="ccKey" class="ccBadge">Kontrol</span></div></div>
    <div class="ccCard" data-card="tablet"><div class="ccCardHead"><div class="ccIcon" data-i="float"></div><div><h2>Tablet kontrolü</h2><small>TEMEL KONTROLLER</small></div></div><div class="ccRow"><div><strong>Sistem ve ekran komutları</strong><small id="ccScreenState">İzin kontrol ediliyor</small></div><button data-action="screen">İzinler</button></div><div class="ccRow"><div><strong>Sesli komut listesi</strong><small>Ses, parlaklık, uygulamalar</small></div><button data-action="commands">Göster</button></div><div class="ccRow"><div><strong>Uygulamalar</strong><small>Tabletteki yüklü uygulamalar</small></div><button data-action="apps">Liste</button></div></div>
    <div class="ccCard" data-card="routines"><div class="ccCardHead"><div class="ccIcon" data-i="play"></div><div><h2>Kestirmeler</h2><small>YOL HARİTASI</small></div></div><div class="ccRow"><div><strong>Video modu</strong><small>YouTube · ses · parlaklık</small></div><span class="ccBadge">Planlanan</span></div><div class="ccRow"><div><strong>Kişisel rutinler</strong><small>Tek komut, birden fazla işlem</small></div><span class="ccBadge">Planlanan</span></div></div>
    <div class="ccCard" data-card="privacy"><div class="ccCardHead"><div class="ccIcon" data-i="settings"></div><div><h2>Gizlilik ve izinler</h2><small>KONTROL SENDE</small></div></div><div class="ccRow"><div><strong>Mikrofon</strong><small id="ccMic">İzin kontrol ediliyor</small></div><button data-action="floating">Yönet</button></div><div class="ccRow"><div><strong>Parlaklık ve erişilebilirlik</strong><small id="ccBrightness">İzin kontrol ediliyor</small></div><button data-action="screen">Ayarla</button></div><div class="ccRow"><div><strong>Yerel uyandırma</strong><small>Ortam sesi kaydedilmez</small></div><span class="ccBadge">Cihaz içi</span></div></div>
-   <div class="ccCard" data-card="about"><div class="ccCardHead"><div class="ccIcon" data-i="mark"></div><div><h2>Sistem bilgisi</h2><small>WHİTE AI</small></div></div><div class="ccRow"><div><strong>ANITA sürümü</strong><small>Tablet teması test sürümü</small></div><span class="ccBadge">0.4.24</span></div><div class="ccRow"><div><strong>Görünüm</strong><small>Red &amp; White Glass</small></div><button data-action="classic">Klasik tema</button></div><div class="ccRow"><div><strong>Donanım</strong><small id="ccDevice">Android</small></div></div></div>
+   <div class="ccCard" data-card="about"><div class="ccCardHead"><div class="ccIcon" data-i="mark"></div><div><h2>Sistem bilgisi</h2><small>WHİTE AI</small></div></div><div class="ccRow"><div><strong>ANITA sürümü</strong><small>Geliştirme test sürümü</small></div><span class="ccBadge">0.4.26</span></div><div class="ccRow"><div><strong>Görünüm</strong><small>Red &amp; White Glass</small></div><button data-action="classic">Klasik tema</button></div><div class="ccRow"><div><strong>Avatar karakteri</strong><small>Klasik / İnsan yüzlü / Tam kırmızı</small></div><button data-action="palette" id="ccAvatarPalette">Beyaz</button></div><div class="ccRow"><div><strong>Donanım</strong><small id="ccDevice">Android</small></div></div></div>
    <div class="ccDetails" id="ccCommands" hidden><h2>Sesli komutlar</h2>Uygulamalar: “YouTube’u aç”, “Instagram’ı aç”, “YouTube’da Galatasaray maç özetini bul”.
 Tablet: “Ana ekrana dön”, “Geri git”, “Son uygulamaları göster”, “Bildirim panelini aç/kapat”, “Hızlı ayarları aç”, “Ekranı kilitle”.
 Ses: “Sesi artır”, “Sesi azalt”, “Sesi kapat”, “Sesi aç”, “Sesi yüzde 50 yap”.
@@ -354,21 +364,89 @@ function startTul(transparent=false){
  varying vec2 uv;
  varying float rim;
  uniform sampler2D art;
+ uniform sampler2D humanArt;
+ uniform float humanMode;
+ uniform float rubyMode;
+ uniform float redMode;
  uniform vec4 face;
  uniform vec2 eyes;
  uniform vec2 expression;
  float bell(float t){return exp(-t*t);}
+ vec4 humanPixel(vec2 pos){
+   return texture2D(humanArt,clamp(pos,vec2(1.),vec2(625.))/627.);
+ }
+ vec3 humanFace(vec2 pos,vec3 base){
+   // The new portrait has real eyes. Compress only each eyelid region during a blink.
+   float direction=pos.x<315.?-1.:1.;
+   vec2 center=vec2(direction<0.?266.5:362.5,192.5);
+   vec2 ep=pos-center;
+   float open=direction<0.?eyes.x:eyes.y;
+   open*=1.-.16*max(expression.y,0.)-.18*max(-expression.y,0.);
+   float zone=(1.-smoothstep(19.,28.,abs(ep.x)))*(1.-smoothstep(10.,17.,abs(ep.y)));
+   float scale=.12+.88*open;
+   float compressed=ep.y/scale;
+   float warp=clamp(compressed,-16.,16.);
+   vec3 blinkColor=humanPixel(vec2(pos.x,center.y+warp)).rgb;
+   // Closed lid uses adjacent skin, so a wink never draws an artificial dark rectangle.
+   float lidMask=smoothstep(7.0,13.,abs(compressed));
+   vec3 lidSkin=humanPixel(vec2(pos.x,center.y+sign(ep.y)*14.)).rgb;
+   blinkColor=mix(blinkColor,lidSkin,lidMask*(1.-open));
+   base=mix(base,blinkColor,zone*(1.-open)*.96);
+   float lash=bell(ep.y/1.25)*(1.-smoothstep(15.,24.,abs(ep.x)))*(1.-open);
+   base=mix(base,vec3(.24,.105,.105),lash*.72);
+   vec2 lp=pos-vec2(313.,289.5);
+   float u=lp.x/36.;
+   float span=sqrt(max(0.,1.-u*u));
+   float happy=max(expression.y,0.),sad=max(-expression.y,0.);
+   float curve=lp.y+u*u*(happy*4.-sad*2.);
+   float jaw=clamp(face.w,0.,1.);
+   float opening=span*(.55+6.0*jaw);
+   float cavity=(1.-smoothstep(opening,opening+1.3,abs(curve)))*span*smoothstep(.12,.7,jaw);
+   base=mix(base,vec3(.19,.052,.068),cavity*.95);
+   float lipEdge=bell((abs(curve)-opening)/1.4)*span*jaw*.12;
+   base+=vec3(.14,.045,.045)*lipEdge;
+   return base;
+ }
+ vec3 rubyColor(vec3 base,vec2 pos){
+   float lum=max(base.r,max(base.g,base.b));
+   vec3 ruby=vec3(lum*.98,lum*.18,lum*.25);
+   float y=pos.y;
+   float width=mix(40.,98.,smoothstep(68.,153.,y));
+   width=mix(width,30.,smoothstep(244.,344.,y));
+   float faceMask=(1.-smoothstep(width-10.,width+8.,abs(pos.x-320.)))*smoothstep(68.,115.,y)*(1.-smoothstep(323.,346.,y));
+   float detail=pow(lum,.65);
+   float light=bell((pos.x-320.)/80.)*(.7+.3*bell((y-210.)/120.));
+   return mix(ruby,vec3(detail*.78,detail*.56,detail*.59)+vec3(.16,.10,.11)*light,faceMask*.88);
+ }
  void main(){
  const float textureSide=${transparent?'627.':'1254.'};
  vec4 portrait=texture2D(art,clamp(uv,vec2(1.),vec2(625.))/textureSide);
- vec3 color=portrait.rgb;
+ if(humanMode>.5){
+   vec4 human=humanPixel(uv);
+   gl_FragColor=vec4(humanFace(uv,human.rgb)*(1.+rim*.5),human.a);
+   return;
+ }
+ vec3 color=rubyMode>.5?rubyColor(portrait.rgb,uv):portrait.rgb;
  color*=1.+rim;
+ if(redMode>.5){
+   float lum=max(color.r,max(color.g,color.b));
+   float hair=smoothstep(75.,135.,abs(uv.x-320.)) + (1.-smoothstep(65.,120.,uv.y));
+   hair=clamp(hair,0.,1.);
+   vec3 warm=vec3(lum*.98,lum*.14,lum*.21);
+   color=mix(color,warm,hair*.78);
+   float faceMask=(1.-smoothstep(86.,103.,abs(uv.x-320.)))*smoothstep(115.,145.,uv.y)*(1.-smoothstep(315.,355.,uv.y));
+   color+=faceMask*vec3(.075,.048,.054);
+ }
  vec2 p=uv-vec2(320.,187.);
  float dx=abs(p.x)-46.;
  if(abs(p.x)<92. && abs(p.y)<26.){
    float mask=(1.-smoothstep(7.,23.,abs(p.y)))*(1.-smoothstep(77.,92.,abs(p.x)));
    vec3 dark=texture2D(art,vec2(uv.x,211.)/textureSide).rgb;
-   color=mix(color,dark,mask);
+   if(rubyMode>.5){
+     // Rounded separate eye regions, no rectangular band through the face.
+     float eyeRegion=bell(dx/23.)*bell(p.y/10.);
+     color=mix(color,rubyColor(dark,vec2(uv.x,211.)),eyeRegion*.88);
+   }else color=mix(color,dark,mask);
    float gaze=p.x-sign(p.x)*46.-face.x;
    float joy=max(expression.y,0.);
    float sad=max(-expression.y,0.);
@@ -382,12 +460,12 @@ function startTul(transparent=false){
    float lid=bell(top/1.05)*arch;
    float gleam=bell(gaze/3.7)*bell(cy/3.5)*openness;
    float ray=bell(cy/.95)*bell(gaze/24.)*openness;
-   vec3 ice=vec3(.56,.82,1.);
+   vec3 ice=mix(vec3(.56,.82,1.),vec3(1.,.28,.35),max(redMode,rubyMode));
    color+=ice*(.46*lid+.36*iris+gleam+ray*.63+bell(gaze/12.)*bell(cy/8.)*.32*openness);
    float brow=dx/23.;
    float curve=max(0.,1.-brow*brow);
    float lift=13.+4.*curve+joy*2.+sad*(2.-6.5*brow);
-   color+=vec3(.7,.84,1.)*bell((p.y+lift)/1.75)*curve*(.17+.21*sad+.09*joy);
+   color+=mix(vec3(.7,.84,1.),vec3(1.,.51,.55),max(redMode,rubyMode))*bell((p.y+lift)/1.75)*curve*(.17+.21*sad+.09*joy);
  }
  vec2 lips=uv-vec2(321.,291.);
  if(abs(lips.x)<42. && abs(lips.y)<28.){
@@ -398,7 +476,7 @@ function startTul(transparent=false){
    float lower=seam-span*(.35+face.w*6.2);
    float cavity=smoothstep(-1.,1.,upper)*(1.-smoothstep(-1.,1.,lower))*span;
    color=mix(color,vec3(.004,.013,.031),cavity);
-   color+=vec3(.46,.75,1.)*span*(.30*bell(upper/1.15)+.43*bell(lower/1.45)+.085*bell((lower-3.)/2.4));
+   color+=mix(vec3(.46,.75,1.),vec3(1.,.25,.36),max(redMode,rubyMode))*span*(.30*bell(upper/1.15)+.43*bell(lower/1.45)+.085*bell((lower-3.)/2.4));
  }
  gl_FragColor=vec4(color,${transparent?"portrait.a":"1."});
  }`)
@@ -436,7 +514,22 @@ function startTul(transparent=false){
  for(let p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE)
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img)
- const [H,F,E,eyes]=['head','face','expression','eyes'].map(k=>gl.getUniformLocation(P,k))
+ // A separate texture keeps both previously approved avatars byte-identical.
+ const originalTexture=gl.getParameter(gl.TEXTURE_BINDING_2D);
+ gl.activeTexture(gl.TEXTURE1);
+ const humanTexture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,humanTexture);
+ for(let p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,0]));
+ gl.uniform1i(gl.getUniformLocation(P,'art'),0);
+ gl.uniform1i(gl.getUniformLocation(P,'humanArt'),1);
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,originalTexture);
+ let humanReady=false;
+ const humanImage=new Image();
+ humanImage.onload=()=>{if(gl.isContextLost())return;gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,humanTexture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,humanImage);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,originalTexture);humanReady=true;};
+ humanImage.src='tul-human.webp';
+ const [H,F,E,eyes,red,human,ruby]=['head','face','expression','eyes','redMode','humanMode','rubyMode'].map(k=>gl.getUniformLocation(P,k))
  let last=0,blink=-Infinity,wink=-Infinity,next=1.8,yaw=0,pitch=0,gx=0,gy=0,tap=0,x=0,y=0,jaw=0,smile=0,manual=0
  const time=()=>performance.now()*.001
  next+=time()
@@ -484,6 +577,10 @@ function startTul(transparent=false){
    gl.uniform4f(F,gx,gy,0,jaw)
    gl.uniform2f(eyes,min(open,winkOpen),open)
    gl.uniform2f(E,jaw*(.5+.5*cos(t*8)),smile)
+   gl.uniform1f(red,document.body.dataset.avatarPalette==='red'?1:0)
+   const wantsHuman=document.body.dataset.avatarPalette==='human'
+   gl.uniform1f(human,wantsHuman&&humanReady?1:0)
+   gl.uniform1f(ruby,document.body.dataset.avatarPalette==='ruby'?1:0)
    if(transparent)gl.clearColor(0,0,0,0);else gl.clearColor(.018,.04,.08,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
    gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0)
    if(cv.style.opacity!=='1'){cv.style.opacity='1';renderer='Tül 3B';state(s,mode==='file'?'Yerel ses':'Simülasyon')}
@@ -536,6 +633,17 @@ function sentiment(msg){
  if(/\b(?:begendim|begendik|bayildim|guzel|harika|mukemmel|tesekkurler|sevindim|basardin|eline saglik|cok iyi|aferin|super|hosuma gitti|gulumse)\b/.test(part))return 1
  return 0
 }
+function approved(msg){
+ const t=msg.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9 ]/g,' ').trim().replace(/ +/g,' ')
+ return /^(?:anita )?(?:aynen|tamam|tamamdir|oldu|onayliyorum|onayladim|dogru|evet)(?: ortak| anita)?$/.test(t)
+}
+function applyAvatarPalette(palette,persist=false){
+ if(!['white','red','human','ruby'].includes(palette))return
+ document.body.dataset.avatarPalette=palette;
+ const button=$('#ccAvatarPalette');if(button){button.textContent=({white:'Beyaz',red:'Kırmızı',human:'İnsan yüzlü',ruby:'Tam kırmızı'})[palette];button.setAttribute('aria-label','Avatar rengi: '+button.textContent+'. Değiştir')}
+ if(persist&&window.AnitaNative&&typeof window.AnitaNative.setAvatarPalette==='function')window.AnitaNative.setAvatarPalette(palette)
+}
+function toggleAvatarPalette(){show('Avatar karakteri','Karakter seçenekleri bağımsızdır.');for(const [id,label] of [['white','Klasik beyaz'],['red','Klasik kırmızı'],['human','İnsan yüzlü ANITA'],['ruby','Tam kırmızı hologram']])option(label,()=>{applyAvatarPalette(id,true);dlg.close()})}
 function readyTul(){
  try{startTul(true)}catch(err){console.warn(err);renderer='Sabit portre';state(s)}
 }
@@ -569,6 +677,7 @@ on('settings',()=>{
  if(document.body.dataset.theme==='redwhite'){openControlCenter();return}
  show('Ayarlar','Gemini metin modu isteğe bağlıdır. Cihaz görevleri ve kalıcı notlar bağlı değil. Bakış için parmağını portrede gezdir. Gemini açıksa Konuş düğmesi Türkçe bas-konuş içindir. Kapalıysa Mikrofon dene yalnızca ses şiddetini ölçer. Ses dene yerel kaydın şiddetini ışığa ve çeneye aktarır. Ses kaydedilmez ve gönderilmez.')
  option('Red & White Glass · Yeni kontrol merkezi',()=>{dlg.close();selectControlTheme('redwhite');openControlCenter()})
+ option('Avatar karakteri seç',toggleAvatarPalette)
  option('Görevler',()=>show('Geçici görevler',tasks.join(' • ')||'“Görev ekle markete git” yazabilirsin. Bildirim kurulmaz.'))
  option('Hafıza',()=>show('Geçici hafıza',memory.join(' • ')||'“Not al mavi klasör” yazabilirsin. Sekme kapandığında silinir.'))
  option(low?'Hareketi artır':'Hareketi azalt',()=>{low=!low;dlg.close()})
@@ -604,6 +713,7 @@ $('#file').onchange=e=>{let f=e.target.files[0];if(f)show('Belge seçildi',f.nam
 on('write',()=>$('#entry').focus())
 const geminiBridge=window.AnitaNative
 let geminiOn=false,geminiBusy=false,geminiPending='',geminiFailed='',geminiModelLabel=''
+let liveActive=false;
 let voicePhase='idle',geminiPendingVoice=false,geminiFailedVoice=false
 const geminiButton=$('#gemini'), geminiSend=$('#send'),geminiRetry=$('#geminiRetry'),geminiWait=$('#geminiWait')
 function paintVoiceButton(){
@@ -613,6 +723,15 @@ function paintVoiceButton(){
  const button=$('#speak')
  button.innerHTML=icon('mic')+label
  button.setAttribute('aria-label',label)
+}
+window.anitaLiveEvent=(active,phase,detail)=>{
+ liveActive=active;
+ $('#live').textContent=active?'Live · Bitir':'Gemini Live';
+ $('#live').setAttribute('aria-pressed',String(active));
+ $('#ccLive').textContent=active?'Bitir':'Başlat';
+ $('#send').disabled=active;$('#speak').disabled=active;$('#audio').disabled=active;
+ if(active){state(phase==='speaking'?3:phase==='listening'?1:2,detail)}
+ else{state(navigator.onLine?0:8);say(detail)}
 }
 window.anitaVoiceEvent=(type,value)=>{
  if(type==='problem'){say(value);return}
@@ -654,6 +773,7 @@ geminiRetry.onclick=()=>askGemini(geminiFailed,geminiFailedVoice)
 if(geminiBridge){
  geminiButton.hidden=false
  geminiButton.onclick=()=>geminiBridge.configure()
+ if(typeof geminiBridge.live==='function'){$('#live').hidden=false;$('#live').onclick=()=>{if(mode)stop();geminiBridge.live()}}
  geminiBridge.status()
 }
 $('form').onsubmit=e=>{
@@ -662,12 +782,13 @@ $('form').onsubmit=e=>{
 }
 function submitChat(raw,spoken){
  const value=String(raw||'').trim()
- if(!value||geminiBusy||voicePhase==='starting'||voicePhase==='listening'||voicePhase==='processing')return false
+ if(!value||liveActive||geminiBusy||voicePhase==='starting'||voicePhase==='listening'||voicePhase==='processing')return false
  if(!spoken&&voicePhase!=='idle')return false
  say(value,true)
  let m=value.match(/^(görev ekle|not al)[: ]+(.+)/iu)
  if(m){let list=/^g/i.test(m[1])?tasks:memory;list.push(m[2]);say('Bu sekmedeki '+(list===tasks?'görevlere':'notlara')+' ekledim.');run([5,6],950);return true}
  let feeling=sentiment(value)
+ if(approved(value)){$('#wink').click();if(!geminiOn){say('Tamamdır.');return true}}
  if(feeling){
   stop();reactTo(feeling)
   if(!geminiOn){say(feeling>0?'Beğenmene sevindim.':'Anladım. En çok hangi kısmı değiştirmemi istersin?');return true}
@@ -725,6 +846,7 @@ function selectControlTheme(theme){
 window.anitaControlStatus=(data)=>{
  if(!data||typeof data!=='object')return;
  if(data.theme==='redwhite'||data.theme==='classic')document.body.dataset.theme=data.theme;
+ if(['white','red','human','ruby'].includes(data.avatarPalette))applyAvatarPalette(data.avatarPalette);
  const val=(id,text)=>{const el=$(id);if(el)el.textContent=text};
  val('#ccFloatState',data.floating?'Yüzen ANITA açık (uygulamada gizli)':'Yüzen ANITA kapalı');
  val('#ccGeminiState',data.gemini?(data.model||'Gemini')+' · açık':'Gemini kapalı');
@@ -749,9 +871,11 @@ ccRoot.querySelectorAll('.ccCardHead').forEach(h=>h.onclick=()=>ccTab(h.closest(
 ccRoot.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>{
  const k=b.dataset.action;
  if(k==='classic'){selectControlTheme('classic');window.closeControlCenter();$('#settings').click();return;}
+ if(k==='palette'){toggleAvatarPalette();return;}
  if(k==='commands'){ccTab('tablet');$('#ccCommands').scrollIntoView({block:'nearest'});return;}
  if(!geminiBridge)return;
- if(k==='gemini')geminiBridge.configure();
+ if(k==='live'&&typeof geminiBridge.live==='function'){window.closeControlCenter();geminiBridge.live();}
+ else if(k==='gemini')geminiBridge.configure();
  else if(k==='floating')geminiBridge.floating();
  else if(k==='screen')geminiBridge.screenSettings();
  else if(k==='apps')geminiBridge.apps();
