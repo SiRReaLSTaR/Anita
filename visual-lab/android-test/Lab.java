@@ -53,7 +53,7 @@ public final class Lab extends Activity {
   @JavascriptInterface public void controlStatus(){runOnUiThread(()->showControlStatus());}
 
  }
- private boolean floatSystem,floatWake;
+ private boolean floatSystem,floatWake,floatLive;
  private void floatNotice(String message){android.widget.Toast.makeText(this,message,android.widget.Toast.LENGTH_LONG).show();}
  private void stopFloat(){stopService(new Intent(this,AnitaFloat.class));}
  private void openScreenSettings(){
@@ -133,14 +133,16 @@ public final class Lab extends Activity {
   system.setText("Gerekirse Android sistem tanımasını kullan");
   android.widget.CheckBox wake=new android.widget.CheckBox(this);
   wake.setText("Anita deyince dinle (deneysel, çevrimdışı)");
+  android.widget.CheckBox liveOpt=new android.widget.CheckBox(this);
+  liveOpt.setText("Yüzen Gemini Live (ses Google’a gönderilir; en çok 3 dakika)");
   android.widget.LinearLayout opt=new android.widget.LinearLayout(this);opt.setOrientation(android.widget.LinearLayout.VERTICAL);
   int pad=(int)(20*getResources().getDisplayMetrics().density);
-  opt.setPadding(pad,0,pad,0);opt.addView(system);opt.addView(wake);
+  opt.setPadding(pad,0,pad,0);opt.addView(system);opt.addView(wake);opt.addView(liveOpt);
   showGeminiDialog(new android.app.AlertDialog.Builder(this).setTitle("Yüzen ANITA’yı aç")
-   .setMessage("Tül’e dokununca bir cümle dinler. Uygulama açma komutları cihazda işlenir; YouTube arama metni YouTube’a gider. Gemini açıksa sohbet metni Gemini’ye gider. Balonu basılı tutarak kapatabilirsin. İsteğe bağlı uyandırma yalnızca tablet içinde “Anita” sesini arar, kayıt tutmaz. Yeşil nokta yanınca komut ver. Sistem tanıma seçeneği yalnızca komut sesini işlemek için internete gönderebilir.")
+   .setMessage("Tül’e dokununca bir cümle dinler. Uygulama açma komutları cihazda işlenir; YouTube arama metni YouTube’a gider. Gemini açıksa sohbet metni Gemini’ye gider. Balonu basılı tutarak kapatabilirsin. İsteğe bağlı uyandırma yalnızca tablet içinde “Anita” sesini arar, kayıt tutmaz. Yeşil nokta yanınca komut ver. Sistem tanıma seçeneği yalnızca komut sesini işlemek için internete gönderebilir. Yüzen Gemini Live seçilirse sadece “Gemini Live aç” komutundan sonra ses Google’a gider; en çok 3 dakika. “Anita Live’ı kapat” diyerek veya avatara dokunarak kapat. Faturalandırması kapalı kendi anahtarını kullan; ANITA kotayı ve faturayı göremez.")
    .setView(opt)
    .setNegativeButton("Vazgeç",null).setPositiveButton("Aç",(d,w)->{
-    floatSystem=system.isChecked();floatWake=wake.isChecked();
+    floatSystem=system.isChecked();floatWake=wake.isChecked();floatLive=liveOpt.isChecked();
     if(checkSelfPermission(MIC)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{MIC},FLOAT_MIC);
     else startFloat();
    }).create());
@@ -148,7 +150,7 @@ public final class Lab extends Activity {
  private void startFloat(){
   if(isFinishing()||closed||!foreground||!android.provider.Settings.canDrawOverlays(this))return;
   voice.stopSpeech();
-  try{startForegroundService(AnitaFloat.enable(this,geminiModel,floatSystem,geminiOn,floatWake));}
+  try{startForegroundService(AnitaFloat.enable(this,geminiModel,floatSystem,geminiOn,floatWake,floatLive));}
   catch(RuntimeException e){floatNotice("Yüzen ANITA başlatılamadı. İzinleri kontrol edip tekrar dene.");}
  }
  private String jsText(String value){
