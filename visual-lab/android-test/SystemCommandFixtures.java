@@ -42,6 +42,9 @@ public final class SystemCommandFixtures {
         expect("Sesi yüzde elliye ayarlar mısın?",SystemCommand.Kind.VOLUME_SET,50);
         expect("Sesi biraz kıs",SystemCommand.Kind.VOLUME_DOWN,-1);
         expect("Lütfen ekran parlaklığını yüzde 30 yap",SystemCommand.Kind.BRIGHT_SET,30);
+        expect("Sesi sonuna kadar aç",SystemCommand.Kind.VOLUME_SET,100);
+        expect("Ekran parlaklığını %20",SystemCommand.Kind.BRIGHT_SET,20);
+        expect("Anita ekranı %100 parlat",SystemCommand.Kind.BRIGHT_SET,100);
         for(String s:new String[]{"YouTube'u aç","Anita Instagram'ı aç","Ekran resmi al","Ekranı paylaş",
           "Sesi artırma","Sesi kapatma","Ekranı kilitleme","Ekranı kilitle ve geri dön","sesi yüzde elli yapma",
           "Anita sana ses seviyesini anlatayım","ekranı kaydır","Anita","ekran görüntüsü al","parlaklığı niye azaltıyorsun","WhatsApp'ı aç"})

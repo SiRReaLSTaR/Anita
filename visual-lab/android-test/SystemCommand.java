@@ -71,6 +71,9 @@ final class SystemCommand {
         if(s.matches("(?:parlakligi|ekran parlakligini) (?:biraz )?(?:azalt|dusur|kis)|ekrani (?:biraz )?karart"))return command(Kind.BRIGHT_DOWN);
         if(s.matches("otomatik parlakligi ac|parlakligi otomatik yap"))return command(Kind.BRIGHT_AUTO);
         if(s.matches("parlaklik iznini ac|parlaklik izni ver|parlaklik ayarlarina git"))return command(Kind.BRIGHT_PERMISSION);
+        if(s.matches("(?:sesi|medya sesini|ses seviyesini) (?:sonuna kadar|tamamen|en yuksege|maksimuma) (?:ac|cikar|yap|ayarla)"))return new SystemCommand(Kind.VOLUME_SET,100);
+        if(s.matches("(?:parlakligi|ekran parlakligini|ekrani) (?:sonuna kadar|en yuksege|maksimuma) (?:ac|cikar|yap|ayarla|parlat)"))return new SystemCommand(Kind.BRIGHT_SET,100);
+        if(s.matches("^(?:ses(?:i| seviyesini)?|medya sesi(?:ni)?|parlakligi|ekran parlakligini|ekrani) yuzde (?:[0-9]{1,3}|sifir|bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz|yuz|(?:on|yirmi|otuz|kirk|elli|altmis|yetmis|seksen|doksan)(?: (?:bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz))?)$"))s+=" yap";
         Matcher m=LEVEL.matcher(s);
         if(m.matches()){
             int value=percentage(m.group(2).replaceFirst(" +(?:ye|ya|e|a)$",""));

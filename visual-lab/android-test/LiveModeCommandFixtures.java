@@ -24,6 +24,8 @@ final class LiveModeCommandFixtures {
   for(String[] sample:new String[][]{{"Instagram’ı aç","instagram"},{"Instagram ı aç","instagram"},{"YouTube’u aç?","youtube"},{"TikTok’u aç","tiktok"},{"Opera’yı aç","opera"}}){String cmd=LiveModeCommand.stopOrCommand(sample[0]);VoiceCommand vc=VoiceCommand.parse(cmd);if(vc==null||AppNames.keys(vc.text,true).stream().noneMatch(k->AppNames.canonical(k).equals(sample[1])))throw new AssertionError("app name: "+sample[0]);}
   for(String s:new String[]{"dur","Anita dur","duraklat","Anita duraklat","Anita uyku modu","Uyku moduna geç","Tamam dur?","bekleme moduna geç","canlı sohbeti duraklat","dinlemeyi durdur"})if(!LiveModeCommand.pause(s))throw new AssertionError(s);
   for(String s:new String[]{"durma","dur bakalım ne oldu","durum raporu","duraklatma","YouTube aç"})if(LiveModeCommand.pause(s))throw new AssertionError(s);
+  for(String v:new String[]{"Instagram aç","TikTok’u aç?","Opera’yı aç","Ekran parlaklığı %20 yap?","Sesi sonuna kadar aç","Anita ekranı %100 parlat?"}){if(LiveModeCommand.stopOrCommand(v)==null||LiveModeCommand.delay(v,true)!=250||LiveModeCommand.delay(v,false)!=1300)throw new AssertionError("fast: "+v);}
+  for(String v:new String[]{"YouTube açma","Instagram aç dedim","Anita ekranı kilitle","Anita ekranı paylaş","YouTube hakkında konuşalım"})if(LiveModeCommand.delay(v,true)!=1300)throw new AssertionError("unsafe fast: "+v);
   System.out.println("Live mode command fixtures passed.");
  }
 }

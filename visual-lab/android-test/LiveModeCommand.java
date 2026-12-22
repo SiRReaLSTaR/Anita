@@ -27,6 +27,7 @@ final class LiveModeCommand {
             }
             if(text.length()>150){text="";overflow=true;}
         }
+        String peek(){return overflow?"":text.trim();}
         String take(long now){
             String result=overflow?"":text.trim();text="";overflow=false;
             if(result.isEmpty())return null;
@@ -36,6 +37,12 @@ final class LiveModeCommand {
         }
         void clear(){text="";overflow=false;last="";lastAt=-10000;}
     }
+    static boolean fast(String raw){
+        String cmd=stopOrCommand(raw);if(cmd==null||cmd.isEmpty()||ScreenCommand.parse(cmd)!=null)return false;
+        SystemCommand sys=SystemCommand.parse(cmd);if(sys!=null)return sys.kind==SystemCommand.Kind.BRIGHT_SET||sys.kind==SystemCommand.Kind.VOLUME_SET;
+        VoiceCommand app=VoiceCommand.parse(cmd);return app!=null&&app.kind==VoiceCommand.Kind.OPEN&&normalized(cmd).matches(".+ ac");
+    }
+    static long delay(String raw,boolean sentenceEnded){return sentenceEnded&&fast(raw)?250:1300;}
     static String stopOrCommand(String raw) {
         if(raw==null||raw.length()>150)return null;
         boolean punctuationQuestion=raw.trim().endsWith("?");
@@ -51,6 +58,7 @@ final class LiveModeCommand {
             SystemCommand info=SystemCommand.parse(user);
             if(info!=null&&info.kind==SystemCommand.Kind.LOCK&&addressed&&normalized(user).matches("(?:ekrani|tableti) kilitle"))return user.replaceFirst("[?]+$","").trim();
             if(info!=null&&(info.kind==SystemCommand.Kind.BATTERY||info.kind==SystemCommand.Kind.STORAGE||info.kind==SystemCommand.Kind.WIFI_SETTINGS||info.kind==SystemCommand.Kind.BLUETOOTH_SETTINGS))return user;
+            if(info!=null&&(info.kind==SystemCommand.Kind.BRIGHT_SET||info.kind==SystemCommand.Kind.VOLUME_SET)&&normalized(user).matches(".* (?:yap|ayarla|getir|cikar|indir|dusur|yukselt|cek|sabitle|parlat|ac)"))return user.replaceFirst("[?]+$","").trim();
             // ASR sometimes supplies question punctuation to a plainly imperative app launch.
             // No screen, system, stop, or indirect conversational question is authorized here.
             String bare=user.replaceFirst("[?]+$","").trim();

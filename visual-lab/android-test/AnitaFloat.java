@@ -599,7 +599,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         if(system!=null){
             if(system.kind==SystemCommand.Kind.BRIGHT_PERMISSION||system.kind==SystemCommand.Kind.INVALID_PERCENT)return;
             TabletSystem.Result result=TabletSystem.run(this,system);
-            if(result.text!=null){toast(result.text);if(result.speak&&(system.kind==SystemCommand.Kind.BATTERY||system.kind==SystemCommand.Kind.STORAGE||system.kind==SystemCommand.Kind.VOLUME_SET||system.kind==SystemCommand.Kind.BRIGHT_SET)){localFeedbackSpeech=true;session.pauseForLocalScreenshot(true);voice.speak(result.text);}}
+            if(result.text!=null)toast(result.text);
             return;
         }
         VoiceCommand app=VoiceCommand.parse(cmd);
