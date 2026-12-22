@@ -11,14 +11,14 @@ final class LiveModeCommand {
     }
     static boolean start(String raw) {
         String s=normalized(raw).replaceFirst("^(?:hey )?anita +","");
-        return s.matches("(?:gemini )?(?:live|layv)(?: i| yi)? (?:ac|baslat)|(?:canli|dogal) sesli sohbeti baslat");
+        return s.matches("(?:(?:gemini|geminay|cemini|ceminay|cemina|gemina) )?(?:live|layv|layf)(?: ?i| ?yi)? (?:ac|baslat)|(?:canli|dogal) (?:sesli )?(?:sohbeti|sohbet modunu|modu) (?:ac|baslat)|(?:canli|dogal) (?:sesli )?(?:sohbete|sohbet moduna|moda) gec|canli mod");
     }
     static String stopOrCommand(String raw) {
         if(raw==null||raw.length()>150||raw.trim().endsWith("?"))return null;
         String n=normalized(raw);
         if(!n.matches("^(?:hey )?anita .+"))return null;
         String s=n.replaceFirst("^(?:hey )?anita +","");
-        if(s.matches("(?:gemini )?(?:live|layv)(?: i| yi)? (?:kapat|durdur|bitir)|(?:yerel )?komut moduna (?:gec|don)|sohbeti bitir"))return "";
+        if(s.matches("(?:(?:gemini|geminay|cemini|ceminay|cemina|gemina) )?(?:live|layv|layf)(?: ?i| ?yi)? (?:kapat|durdur|bitir)|(?:yerel )?komut moduna (?:gec|don)|(?:canli (?:sesli )?)?(?:sohbeti|sohbet modunu|modu) (?:kapat|bitir|durdur)"))return "";
         // Explicit addressing distinguishes a command from a general conversation.
         String user=raw.trim().replaceFirst("(?iu)^(?:hey +)?anita[ ,:]+","").replaceFirst("(?iu)^komut[ ,:]+","");
         if(user.equals(raw.trim()))return null;
