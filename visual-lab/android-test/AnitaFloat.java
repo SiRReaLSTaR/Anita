@@ -541,12 +541,10 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         if(SystemCommand.looksLikeLocal(value)){problem("Komutu tam anlayamadım. Örneğin ekran parlaklığını yüzde yirmi yap diyebilirsin.");return;}
         problem(liveAllowed?"Sohbet için avatara dokun veya Anita de.":"Yerel komut modu. Sohbet için Yüzen Gemini Live’ı aç.");
     }
-    /** Sends one screen image to Gemini and speaks the answer. Nothing is stored. */
-    private void look(byte[] jpeg){
-        if(closed||labVisible)return;
-        final int ticket=++generation;
+    private interface LookResult{void done(String answer,String failure);}
+    /** Sends one screen image to Gemini over REST. Nothing is stored. The result arrives on the main thread. */
+    private void askAboutScreen(byte[] jpeg,LookResult result){
         final GeminiChat.Model model=lookModel;
-        busy=true;refreshWake();stateUi("Ekrana bakıyorum",0xffffcf89);
         new Thread(()->{
             String text=null,error=null;
             try{
@@ -558,14 +556,35 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
             catch(Exception e){error="Gemini yanıtı işlenemedi.";}
             final String answer=text,failure=error;
             main.post(()->{
-                if(closed||ticket!=generation)return;
-                busy=false;
+                if(closed)return;
                 KeyguardManager lock=getSystemService(KeyguardManager.class);
-                if(lock!=null&&lock.isDeviceLocked())return;
-                if(failure!=null){problem(failure);return;}
-                idle();refreshWake();toast(answer);voice.speak(answer);
+                if(lock==null||!lock.isDeviceLocked())result.done(answer,failure);
+                else if(busy){busy=false;idle();refreshWake();}
             });
         },"anita-look").start();
+    }
+    private void look(byte[] jpeg){
+        if(closed||labVisible)return;
+        final int ticket=++generation;
+        busy=true;refreshWake();stateUi("Ekrana bakıyorum",0xffffcf89);
+        askAboutScreen(jpeg,(answer,failure)->{
+            if(ticket!=generation)return;
+            busy=false;
+            if(failure!=null){problem(failure);return;}
+            idle();refreshWake();toast(answer);voice.speak(answer);
+        });
+    }
+    /** Live: the image never enters the session; only its description is read by the Live voice. */
+    private void lookLive(GeminiLive session,byte[] jpeg){
+        if(closed||labVisible||live!=session||livePaused)return;
+        final int ticket=++generation,heard=session.speechCount();
+        toast("Ekrana bakıyorum.");
+        askAboutScreen(jpeg,(answer,failure)->{
+            if(ticket!=generation||live!=session||livePaused||!liveSurfaceVisible())return;
+            if(failure!=null){toast(failure);return;}
+            if(session.speechCount()!=heard){toast("Yeniden konuştun; ekran yanıtı okunmadı.");return;}
+            session.speakScreen(answer);
+        });
     }
     private boolean liveSurfaceVisible(){
         KeyguardManager lock=getSystemService(KeyguardManager.class);
@@ -670,7 +689,6 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         if(session==null||!liveSurfaceVisible()||screenBusy||captureHidden)return;
         session.localCommandFeedback();closeCards();
         ScreenCommand screen=ScreenCommand.parse(cmd);
-        if(screen==ScreenCommand.LOOK){toast("Ekrana bakma canlı sohbette henüz yok.");return;}
         if(screen!=null){
             AnitaScreen access=AnitaScreen.active;
             if(access==null){toast("ANITA’da Ekran komutları iznini aç.");return;}
@@ -681,18 +699,19 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                 }
                 @Override public void hideForScreenshot(boolean hide){
                     if(live!=session||closed)return;
-                    if(hide)session.pauseForLocalScreenshot(true);
+                    if(hide&&screen!=ScreenCommand.LOOK)session.pauseForLocalScreenshot(true);
                     captureHidden=hide;hideCards(hide);
                     if(avatar!=null)avatar.setVisibility(hide||labVisible?View.GONE:View.VISIBLE);
-                    if(!hide)session.pauseForLocalScreenshot(false);
+                    if(!hide&&screen!=ScreenCommand.LOOK)session.pauseForLocalScreenshot(false);
                     refreshWake();
                 }
                 @Override public void done(String message){
                     captureHidden=false;screenBusy=false;hideCards(false);
                     if(avatar!=null&&!closed&&!labVisible)avatar.setVisibility(View.VISIBLE);
-                    if(live==session){session.pauseForLocalScreenshot(false);if(message!=null)toast(message);}
+                    if(live==session){if(screen!=ScreenCommand.LOOK)session.pauseForLocalScreenshot(false);if(message!=null)toast(message);}
                     refreshWake();
                 }
+                @Override public void image(byte[] jpeg){lookLive(session,jpeg);}
             });
             return;
         }

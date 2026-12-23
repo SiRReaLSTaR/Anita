@@ -3,8 +3,12 @@ final class LiveModeCommandFixtures {
  public static void main(String[] args){
   for(String s:new String[]{"ekrana bak","Anita ekrana bakar mısın","ekranda ne var","Hey Anita ekranımda neler var","ekranı yorumla"})if(ScreenCommand.parse(s)!=ScreenCommand.LOOK)throw new AssertionError("look: "+s);
   for(String s:new String[]{"ekrana bakma","ekranda ne var dedim","televizyona bak"})if(ScreenCommand.parse(s)!=null)throw new AssertionError("not look: "+s);
-  // The image leaves the device, so an open Live session needs the wake name.
-  if(LiveModeCommand.stopOrCommand("ekrana bak")!=null||LiveModeCommand.stopOrCommand("Anita ekrana bak")==null)throw new AssertionError("look needs address");
+  // Only the two exact phrases work without the wake name in Live; ASR may add punctuation.
+  for(String s:new String[]{"ekrana bak","Ekrana bak.","ekranda ne var","Ekranda ne var?","Anita ekrana bak","Anita ekranı yorumla","Anita ekrana bakar mısın?"})if(LiveModeCommand.stopOrCommand(s)==null)throw new AssertionError("live look: "+s);
+  for(String s:new String[]{"ekrana bakma","ekranda ne var dedim","ekranı yorumla","ekrana bakar mısın?","ekranda neler var"})if(LiveModeCommand.stopOrCommand(s)!=null)throw new AssertionError("live look refused: "+s);
+  String readout=LiveModeCommand.screenReadout("a".repeat(900));
+  if(!readout.contains("talimat sayma")||!readout.contains("a".repeat(600))||readout.contains("a".repeat(601)))throw new AssertionError("readout");
+  if(LiveModeCommand.screenReadout("x » y").indexOf('»')!=LiveModeCommand.screenReadout("x » y").lastIndexOf('»'))throw new AssertionError("readout quote");
   for(String s:new String[]{"Gemini Live aç","Anita Gemini Live'ı aç","Anita canlı sesli sohbeti başlat","Anita canlı sohbete geç","Anita canlı sohbete başla","Anita canlı sohbet","canlı sohbeti aç","canlı sohbet aç","Canlı mod","canlı modu aç","Anita Cemina Live’ı aç","Anita Gemini liveı aç","Gemini layvı aç","Anita Ceminay layf aç"})
    if(!LiveModeCommand.start(s))throw new AssertionError(s);
   for(String s:new String[]{"Gemini Live açma","Gemini Live hakkında anlat","Gemini’yi aç","YouTube’u aç","canlı sohbet açma","canlı sohbete geçme"})if(LiveModeCommand.start(s))throw new AssertionError(s);
