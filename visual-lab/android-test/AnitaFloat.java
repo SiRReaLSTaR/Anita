@@ -78,6 +78,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     private int liveGeneration;
 
     
+    private GeminiChat.Model lookModel;
     private boolean allowSystem,systemOnly,geminiOn,busy,registered,closed;
     private int generation,side,startX,startY,slop;
     private float downX,downY;
@@ -126,6 +127,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
             allowSystem=intent.getBooleanExtra("system",false);
             
             geminiOn=intent.getBooleanExtra("gemini",false);
+            lookModel=GeminiChat.Model.saved(intent.getStringExtra("model"));
             liveAllowed=geminiOn&&intent.getBooleanExtra("live",false);
             liveResearch=liveAllowed&&intent.getBooleanExtra("research",false);liveLocalProbe=liveAllowed&&intent.getBooleanExtra("liveLocalProbe",false);
             liveModel=GeminiLive.savedModel(intent.getStringExtra("liveModel"));liveFallback=liveAllowed&&intent.getBooleanExtra("liveFallback",false)&&GeminiLive.MODEL.equals(liveModel);
@@ -490,6 +492,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         if(screen!=null){
             AnitaScreen access=AnitaScreen.active;
             if(access==null){problem("ANITA’da Ekran komutları iznini aç.");return;}
+            if(screen==ScreenCommand.LOOK&&!geminiOn){problem("Ekrana bakmak için ANITA’da Gemini’yi aç.");return;}
             screenBusy=true;refreshWake();stateUi("Ekran komutu uygulanıyor",0xffffcf89);
             access.run(screen,new AnitaScreen.Client(){
                 @Override public boolean canAct(){
@@ -506,6 +509,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                 @Override public void done(String message){
                     screenBusy=false;if(!closed){if(message!=null)problem(message);else idle();refreshWake();}
                 }
+                @Override public void image(byte[] jpeg){look(jpeg);}
             });
             return;
         }
@@ -536,6 +540,32 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         if(reaction!=null){voice.speak(reaction);return;}
         if(SystemCommand.looksLikeLocal(value)){problem("Komutu tam anlayamadım. Örneğin ekran parlaklığını yüzde yirmi yap diyebilirsin.");return;}
         problem(liveAllowed?"Sohbet için avatara dokun veya Anita de.":"Yerel komut modu. Sohbet için Yüzen Gemini Live’ı aç.");
+    }
+    /** Sends one screen image to Gemini and speaks the answer. Nothing is stored. */
+    private void look(byte[] jpeg){
+        if(closed||labVisible)return;
+        final int ticket=++generation;
+        final GeminiChat.Model model=lookModel;
+        busy=true;refreshWake();stateUi("Ekrana bakıyorum",0xffffcf89);
+        new Thread(()->{
+            String text=null,error=null;
+            try{
+                String key=keys.read();
+                if(key==null)error="Gemini anahtarını ANITA’da kaydet.";
+                else text=GeminiChat.post(model,key,GeminiChat.lookBody(jpeg)).text;
+            }catch(GeminiChat.ChatException e){error=e.getMessage();}
+            catch(java.io.IOException e){error="Gemini bağlantısı kurulamadı. İnterneti kontrol et.";}
+            catch(Exception e){error="Gemini yanıtı işlenemedi.";}
+            final String answer=text,failure=error;
+            main.post(()->{
+                if(closed||ticket!=generation)return;
+                busy=false;
+                KeyguardManager lock=getSystemService(KeyguardManager.class);
+                if(lock!=null&&lock.isDeviceLocked())return;
+                if(failure!=null){problem(failure);return;}
+                idle();refreshWake();toast(answer);voice.speak(answer);
+            });
+        },"anita-look").start();
     }
     private boolean liveSurfaceVisible(){
         KeyguardManager lock=getSystemService(KeyguardManager.class);
@@ -640,6 +670,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         if(session==null||!liveSurfaceVisible()||screenBusy||captureHidden)return;
         session.localCommandFeedback();closeCards();
         ScreenCommand screen=ScreenCommand.parse(cmd);
+        if(screen==ScreenCommand.LOOK){toast("Ekrana bakma canlı sohbette henüz yok.");return;}
         if(screen!=null){
             AnitaScreen access=AnitaScreen.active;
             if(access==null){toast("ANITA’da Ekran komutları iznini aç.");return;}
