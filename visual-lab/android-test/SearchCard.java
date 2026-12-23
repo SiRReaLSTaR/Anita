@@ -1,43 +1,52 @@
 package com.white.anita;
 
-import android.animation.ValueAnimator;
 import android.content.*;
 import android.graphics.*;
-import android.graphics.drawable.*;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.view.*;
 import android.webkit.*;
 import android.widget.*;
 
-/** Grounded reply shown unchanged with Google's search suggestions. No history or storage. */
+/** Grounded reply shown unchanged with Google's search suggestions, filled while it arrives. No history or storage. */
 final class SearchCard {
-    static LinearLayout view(Context c,SearchTurn.Result result,Runnable close){
-        int pad=PromptCard.dp(c,16),edge=pad+PromptCard.dp(c,3);
-        LinearLayout card=new LinearLayout(c);card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(edge,edge,edge,edge);
-        Glass glass=new Glass(c.getResources().getDisplayMetrics().density);card.setBackground(glass);
+    private static final int INK=0xffeaf6ff,LINK=0xff7dd3fc;
+    final LinearLayout root;
+    /** Turn currently shown. */
+    int turn=-1;
+    private final Context c;private final Runnable close;
+    private final TextView title,body;private final ScrollView scroll;private final LinearLayout sources;private final WebView suggestions;
+    private final Typeface regular,semibold;
+    private String html="";
+
+    SearchCard(Context c,Runnable close){
+        this.c=c;this.close=close;
+        regular=c.getResources().getFont(R.font.ibm_plex_sans_regular);semibold=c.getResources().getFont(R.font.ibm_plex_sans_semibold);
+        int pad=dp(16);
+        root=new LinearLayout(c);root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackground(new Hologram(c,true));root.setPadding(pad,pad,pad,pad);
+
         LinearLayout header=new LinearLayout(c);header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title=new TextView(c);title.setText(result.query.isEmpty()?"ANITA  ·  ARAMA":result.query);title.setTextColor(0xff06182f);title.setTextSize(18);title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));title.setMaxLines(2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        title=text(18,INK,semibold);title.setMaxLines(2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-        Button dismiss=new Button(c);dismiss.setText("Kapat");dismiss.setAllCaps(false);dismiss.setTextColor(0xff06182f);dismiss.setTextSize(15);dismiss.setOnClickListener(v->close.run());
-        GradientDrawable pill=new GradientDrawable();pill.setColor(0x99ffffff);pill.setCornerRadius(PromptCard.dp(c,24));pill.setStroke(PromptCard.dp(c,1),0xff0891b2);
-        dismiss.setBackground(pill);dismiss.setStateListAnimator(null);
-        LinearLayout.LayoutParams dismissLp=new LinearLayout.LayoutParams(-2,PromptCard.dp(c,48));dismissLp.leftMargin=pad/2;
+        Button dismiss=new Button(c);dismiss.setText("Kapat");dismiss.setAllCaps(false);dismiss.setTextColor(INK);dismiss.setTextSize(14);dismiss.setTypeface(semibold);
+        dismiss.setBackground(new Hologram(c,false));dismiss.setStateListAnimator(null);dismiss.setPadding(dp(14),0,dp(14),0);dismiss.setOnClickListener(v->close.run());
+        LinearLayout.LayoutParams dismissLp=new LinearLayout.LayoutParams(-2,dp(48));dismissLp.leftMargin=dp(8);
         header.addView(dismiss,dismissLp);
-        card.addView(header);
-        ScrollView scroll=new ScrollView(c);
+        root.addView(header);
+
+        scroll=new ScrollView(c);
         LinearLayout content=new LinearLayout(c);content.setOrientation(LinearLayout.VERTICAL);
-        TextView body=new TextView(c);body.setText(result.text);body.setTextSize(17);body.setTextColor(0xff0b1f3a);body.setLineSpacing(0,1.25f);body.setPadding(0,pad/2,0,pad/2);
+        body=text(16,INK,regular);body.setLineSpacing(0,1.25f);panel(body);
         content.addView(body);
-        for(SearchTurn.Source source:result.sources){
-            TextView link=new TextView(c);link.setText("Kaynak: "+source.title);link.setTextSize(15);link.setTextColor(0xff0b57d0);link.setPadding(0,pad/2,0,pad/2);
-            link.setOnClickListener(v->open(c,Uri.parse(source.url),close));
-            content.addView(link);
-        }
+        sources=new LinearLayout(c);sources.setOrientation(LinearLayout.VERTICAL);
+        content.addView(sources);
         scroll.addView(content,new ScrollView.LayoutParams(-1,-2));
         // Wraps a short reply; shrinks and scrolls a long one.
-        card.addView(scroll,new LinearLayout.LayoutParams(-1,-2,1));
-        WebView suggestions=new WebView(c);
+        LinearLayout.LayoutParams scrollLp=new LinearLayout.LayoutParams(-1,-2,1);scrollLp.topMargin=dp(10);
+        root.addView(scroll,scrollLp);
+
+        suggestions=new WebView(c);
         WebSettings settings=suggestions.getSettings();settings.setJavaScriptEnabled(false);settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);
         suggestions.setBackgroundColor(0);
         suggestions.setWebViewClient(new WebViewClient(){
@@ -47,47 +56,61 @@ final class SearchCard {
             @Override public void onViewAttachedToWindow(View v){}
             @Override public void onViewDetachedFromWindow(View v){v.post(((WebView)v)::destroy);}
         });
-        suggestions.loadDataWithBaseURL(null,result.html,"text/html","UTF-8",null);
-        card.addView(suggestions,new LinearLayout.LayoutParams(-1,PromptCard.dp(c,64)));
-        animateOpen(card,glass,PromptCard.dp(c,24));
-        return card;
+        LinearLayout.LayoutParams webLp=new LinearLayout.LayoutParams(-1,dp(64));webLp.topMargin=dp(8);
+        root.addView(suggestions,webLp);
+        animateOpen(root,dp(48));
     }
-    /** Fade and rise once, with one light sweep. Android's animator scale setting applies. */
-    private static void animateOpen(View card,Glass glass,int rise){
-        card.setAlpha(0);card.setTranslationY(rise);card.setScaleX(.96f);card.setScaleY(.96f);
-        ValueAnimator sweep=ValueAnimator.ofFloat(0,1);sweep.setDuration(900);
-        sweep.addUpdateListener(a->{glass.shine=(float)a.getAnimatedValue();glass.invalidateSelf();});
+    /** Fills the card in place, so a growing reply neither flickers nor reloads the suggestions. */
+    void update(SearchTurn.Result result){
+        if(turn!=result.turn){turn=result.turn;scroll.scrollTo(0,0);sources.removeAllViews();}
+        title.setText(result.query.isEmpty()?"ANITA  ·  ARAMA":result.query);
+        body.setText(result.text);
+        // Sources of one turn are only ever appended.
+        for(int i=sources.getChildCount();i<result.sources.size();i++){
+            SearchTurn.Source source=result.sources.get(i);
+            TextView link=text(14,LINK,regular);link.setText("↗  "+source.title);link.setMinHeight(dp(48));link.setGravity(Gravity.CENTER_VERTICAL);panel(link);
+            link.setOnClickListener(v->open(c,Uri.parse(source.url),close));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(8);
+            sources.addView(link,lp);
+        }
+        if(!html.equals(result.html)){html=result.html;suggestions.loadDataWithBaseURL(null,html,"text/html","UTF-8",null);}
+    }
+    private TextView text(int sp,int color,Typeface face){TextView v=new TextView(c);v.setTextSize(sp);v.setTextColor(color);v.setTypeface(face);return v;}
+    private void panel(TextView v){v.setBackground(new Hologram(c,false));v.setPadding(dp(12),dp(10),dp(12),dp(10));}
+    private int dp(int v){return PromptCard.dp(c,v);}
+    /** Slides in from the right once. Android's animator scale setting applies. */
+    private static void animateOpen(View card,int shift){
+        card.setAlpha(0);card.setTranslationX(shift);
         card.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
-            @Override public void onViewAttachedToWindow(View v){
-                v.animate().alpha(1).translationY(0).scaleX(1).scaleY(1).setDuration(260).setInterpolator(new android.view.animation.DecelerateInterpolator());
-                sweep.start();
-            }
-            @Override public void onViewDetachedFromWindow(View v){sweep.cancel();}
+            @Override public void onViewAttachedToWindow(View v){v.animate().alpha(1).translationX(0).setDuration(260).setInterpolator(new android.view.animation.DecelerateInterpolator());}
+            @Override public void onViewDetachedFromWindow(View v){}
         });
     }
-    /** Ice-blue glass, holographic band and neon edge. No real blur: overlay windows cannot blur only themselves. */
-    private static final class Glass extends Drawable{
-        private final float d;private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
-        float shine;
-        Glass(float density){d=density;}
+    /** Navy glass with cyan neon. The frame has a double edge and HUD corners; a panel has one bright corner. */
+    private static final class Hologram extends Drawable{
+        private final float d;private final boolean frame;private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        Hologram(Context c,boolean frame){d=c.getResources().getDisplayMetrics().density;this.frame=frame;}
         @Override public void draw(Canvas canvas){
-            RectF r=new RectF(getBounds());r.inset(3*d,3*d);float radius=22*d;
+            RectF r=new RectF(getBounds());r.inset((frame?3:1)*d,(frame?3:1)*d);float radius=(frame?14:10)*d;
             paint.setStyle(Paint.Style.FILL);paint.setColor(0xffffffff);
-            paint.setShader(new LinearGradient(r.left,r.top,r.right,r.bottom,0xf2eef8ff,0xf2cfe6ff,Shader.TileMode.CLAMP));
+            if(frame)paint.setShader(new LinearGradient(r.left,r.top,r.right,r.bottom,0xe6081028,0xe612204a,Shader.TileMode.CLAMP));
+            else paint.setColor(0x2638bdf8);
             canvas.drawRoundRect(r,radius,radius,paint);
-            paint.setShader(new LinearGradient(r.left,r.top,r.right,r.top+120*d,
-                new int[]{0x0022d3ee,0x4022d3ee,0x40a78bfa,0x33f472b6,0x00f472b6},null,Shader.TileMode.CLAMP));
-            canvas.drawRoundRect(r,radius,radius,paint);
-            if(shine>0&&shine<1){
-                float x=r.left+(r.width()+160*d)*shine-80*d;
-                paint.setShader(new LinearGradient(x-80*d,r.top,x+80*d,r.top+60*d,
-                    new int[]{0x00ffffff,0xb3ffffff,0x00ffffff},null,Shader.TileMode.CLAMP));
-                canvas.drawRoundRect(r,radius,radius,paint);
-            }
             paint.setShader(null);paint.setStyle(Paint.Style.STROKE);
-            paint.setColor(0x5522d3ee);paint.setStrokeWidth(5*d);canvas.drawRoundRect(r,radius,radius,paint);
-            paint.setColor(0xff22d3ee);paint.setStrokeWidth(1.5f*d);canvas.drawRoundRect(r,radius,radius,paint);
+            if(frame){
+                line(canvas,r,radius,0x3322d3ee,5);line(canvas,r,radius,0xff22d3ee,1.5f);
+                RectF inner=new RectF(r);inner.inset(5*d,5*d);line(canvas,inner,radius-4*d,0x8022d3ee,1);
+                paint.setColor(0xff67e8f9);paint.setStrokeWidth(3*d);
+                float a=22*d;
+                corner(canvas,r.left,r.top,a,a);corner(canvas,r.right,r.top,-a,a);corner(canvas,r.left,r.bottom,a,-a);corner(canvas,r.right,r.bottom,-a,-a);
+            }else{
+                line(canvas,r,radius,0x9922d3ee,1);
+                paint.setColor(0xffa5f3fc);paint.setStrokeWidth(2*d);
+                canvas.drawLine(r.left+radius,r.top,Math.min(r.left+radius+28*d,r.right-radius),r.top,paint);
+            }
         }
+        private void line(Canvas canvas,RectF r,float radius,int color,float width){paint.setColor(color);paint.setStrokeWidth(width*d);canvas.drawRoundRect(r,radius,radius,paint);}
+        private void corner(Canvas canvas,float x,float y,float dx,float dy){canvas.drawLine(x,y,x+dx,y,paint);canvas.drawLine(x,y,x,y+dy,paint);}
         @Override public void setAlpha(int alpha){}
         @Override public void setColorFilter(ColorFilter filter){}
         @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}

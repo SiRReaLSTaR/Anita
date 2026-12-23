@@ -16,6 +16,14 @@ final class SearchTurnFixtures {
         expect("Kaynak".equals(r.sources.get(1).title));
         expect(t.take()==null);
 
+        // The card fills while the reply arrives: peek keeps the data and the turn number.
+        t=filled();SearchTurn.Result first=t.peek();t.spoken(" Devamı.");SearchTurn.Result more=t.peek();
+        expect(first.turn==more.turn&&more.text.endsWith("Devamı.")&&t.take().turn==first.turn);
+        expect(t.peek()==null&&filled().peek()!=null);
+        t.suggestions("<div/>");t.spoken("yeni");expect(t.peek().turn!=first.turn);
+        t.suppress();expect(t.peek()==null);
+        expect(filled().peek().turn!=filled().peek().turn);
+
         // No search suggestions or no transcript: no card.
         t=new SearchTurn();t.spoken("Merhaba");expect(t.take()==null);
         t=new SearchTurn();t.suggestions("<div/>");expect(t.take()==null);

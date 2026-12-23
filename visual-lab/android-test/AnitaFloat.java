@@ -46,6 +46,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     private WindowManager.LayoutParams lp;
     private FrameLayout avatar;
     private View promptCard;
+    private SearchCard searchCard;private int dismissedTurn=-1;
     private Context overlayContext;
     private WebView animated;
     private ImageView still;
@@ -342,26 +343,46 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         main.postDelayed(()->refreshWake(),250);
         main.postDelayed(()->refreshWake(),1000);
     }
-    private void closePromptCard(){if(promptCard!=null){try{window.removeViewImmediate(promptCard);}catch(RuntimeException ignored){}promptCard=null;}}
+    private void closePromptCard(){if(promptCard!=null){try{window.removeViewImmediate(promptCard);}catch(RuntimeException ignored){}promptCard=null;searchCard=null;}}
     private void showPromptCard(String text){
         if(text==null||text.isEmpty()||!cardAllowed())return;
         closePromptCard();
-        try{addCard(PromptCard.view(overlayContext,text,this::closePromptCard),320,false,"ANITA Prompt");}
+        try{addCard(PromptCard.view(overlayContext,text,this::closePromptCard),320,"ANITA Prompt");}
         catch(RuntimeException ex){closePromptCard();toast("Prompt kartı açılamadı.");}
     }
+    /** Called repeatedly while a searched reply arrives; Kapat keeps the card away for that turn. */
     private void showSearchCard(SearchTurn.Result result){
-        if(!cardAllowed())return;
-        closePromptCard();
-        try{addCard(SearchCard.view(overlayContext,result,this::closePromptCard),440,true,"ANITA Arama");}
-        catch(RuntimeException ex){closePromptCard();toast("Arama kartı açılamadı.");}
+        if(!cardAllowed()||result.turn==dismissedTurn)return;
+        try{
+            if(searchCard==null){
+                closePromptCard();
+                SearchCard card=new SearchCard(overlayContext,()->{if(searchCard!=null)dismissedTurn=searchCard.turn;closePromptCard();});
+                card.update(result);addSearchCard(card);
+            }else{searchCard.update(result);sizeSearchCard((WindowManager.LayoutParams)searchCard.root.getLayoutParams());}
+        }catch(RuntimeException ex){dismissedTurn=result.turn;closePromptCard();toast("Arama kartı açılamadı.");}
+    }
+    /** Right edge, top fixed so the card grows downwards, at most 75% of the usable height. */
+    private void addSearchCard(SearchCard card){
+        WindowManager.LayoutParams cardLp=cardParams(0,0);
+        int[] space=room();cardLp.gravity=Gravity.TOP|Gravity.RIGHT;cardLp.x=dp(8);cardLp.y=(space[1]+side)/8;cardLp.setTitle("ANITA Arama");
+        searchCard=card;promptCard=card.root;sizeSearchCard(cardLp);window.addView(card.root,cardLp);
+    }
+    private void sizeSearchCard(WindowManager.LayoutParams cardLp){
+        int[] space=room();int width=Math.min(dp(340),space[0]+side-dp(16));
+        searchCard.root.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec((space[1]+side)*3/4,View.MeasureSpec.AT_MOST));
+        int height=searchCard.root.getMeasuredHeight();
+        boolean changed=cardLp.width!=width||cardLp.height!=height;cardLp.width=width;cardLp.height=height;
+        if(changed&&searchCard.root.isAttachedToWindow())window.updateViewLayout(searchCard.root,cardLp);
+    }
+    private WindowManager.LayoutParams cardParams(int width,int height){
+        return new WindowManager.LayoutParams(width,height,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL|WindowManager.LayoutParams.FLAG_SECURE,PixelFormat.TRANSLUCENT);
     }
     private boolean cardAllowed(){return liveSurfaceVisible()&&!captureHidden&&!screenBusy;}
     /** One card slot: promptCard holds whichever card is on screen. */
-    private void addCard(View card,int maxHeight,boolean fit,String name){
+    private void addCard(View card,int maxHeight,String name){
         promptCard=card;
         int[] space=room();int width=Math.min(dp(480),space[0]+side-dp(24));int height=Math.min(dp(maxHeight),Math.max(dp(140),space[1]+side-dp(36)));
-        if(fit){card.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.AT_MOST));height=card.getMeasuredHeight();}
-        WindowManager.LayoutParams cardLp=new WindowManager.LayoutParams(width,height,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL|WindowManager.LayoutParams.FLAG_SECURE,PixelFormat.TRANSLUCENT);
+        WindowManager.LayoutParams cardLp=cardParams(width,height);
         cardLp.gravity=Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL;cardLp.y=dp(16);cardLp.setTitle(name);window.addView(card,cardLp);
     }
     private void visibility(){

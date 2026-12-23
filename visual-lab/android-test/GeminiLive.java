@@ -207,6 +207,7 @@ final class GeminiLive implements AutoCloseable {
        JSONObject chunk=chunks.optJSONObject(i),web=chunk==null?null:chunk.optJSONObject("web");
        if(web!=null)search.source(web.optString("title","").replaceAll("[\\p{Cntrl}\\p{Cf}]"," ").trim(),web.optString("uri",""));
       }
+      showSearch(search.peek());
      });
     }
     if(chunks!=null){
@@ -240,9 +241,9 @@ final class GeminiLive implements AutoCloseable {
    String written=spoken==null?"":spoken.optString("text","");
    boolean complete=content.optBoolean("generationComplete")||content.optBoolean("turnComplete");
    if(content.optBoolean("turnComplete"))main.post(()->{if(closed.get())return;serverTurnDone=true;if(localInfoPending!=null)sendLocalInfo();});
-   if(!written.isEmpty()||complete)main.post(()->{if(closed.get()||localCapturePaused||droppingCommandReply)return;prompt.output(written);search.spoken(written);if(complete)prompt.done();if(!pendingTranscript&&complete)deliverPrompt();});
+   if(!written.isEmpty()||complete)main.post(()->{if(closed.get()||localCapturePaused||droppingCommandReply)return;prompt.output(written);search.spoken(written);if(!written.isEmpty())showSearch(search.peek());if(complete)prompt.done();if(!pendingTranscript&&complete)deliverPrompt();});
    // Posted after the transcript above so the card gets the whole reply.
-   if(content.optBoolean("turnComplete"))main.post(()->{SearchTurn.Result result=search.take();if(result!=null&&!closed.get()&&!localCapturePaused&&!droppingCommandReply)listener.searchResult(result);});
+   if(content.optBoolean("turnComplete"))main.post(()->showSearch(search.take()));
    JSONObject turn=content.optJSONObject("modelTurn");
    if(turn!=null){
     JSONArray parts=turn.optJSONArray("parts");
@@ -256,6 +257,7 @@ final class GeminiLive implements AutoCloseable {
    }
   }catch(Exception ex){end("Gemini Live yanıtı okunamadı.");}
  }
+ private void showSearch(SearchTurn.Result result){if(result!=null&&!closed.get()&&!localCapturePaused&&!droppingCommandReply)listener.searchResult(result);}
  private boolean enableSearchAfterSetup(){
   try{
    JSONObject config=setup(floating,true,model).getJSONObject("setup");
