@@ -347,7 +347,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     private void showPromptCard(String text){
         if(text==null||text.isEmpty()||!cardAllowed())return;
         closePromptCard();
-        try{addCard(PromptCard.view(overlayContext,text,this::closePromptCard),320,"ANITA Prompt");}
+        try{addCard(PromptCard.view(overlayContext,text,this::closePromptCard),"ANITA Prompt");}
         catch(RuntimeException ex){closePromptCard();toast("Prompt kartı açılamadı.");}
     }
     /** Called repeatedly while a searched reply arrives; Kapat keeps the card away for that turn. */
@@ -357,33 +357,23 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
             if(searchCard==null){
                 closePromptCard();
                 SearchCard card=new SearchCard(overlayContext,()->{if(searchCard!=null)dismissedTurn=searchCard.turn;closePromptCard();});
-                card.update(result);addSearchCard(card);
-            }else{searchCard.update(result);sizeSearchCard((WindowManager.LayoutParams)searchCard.root.getLayoutParams());}
+                addCard(card.card,"ANITA Arama");searchCard=card;
+            }
+            searchCard.update(result);
         }catch(RuntimeException ex){dismissedTurn=result.turn;closePromptCard();toast("Arama kartı açılamadı.");}
     }
-    /** Right edge, top fixed so the card grows downwards, at most 75% of the usable height. */
-    private void addSearchCard(SearchCard card){
-        WindowManager.LayoutParams cardLp=cardParams(0,0);
-        int[] space=room();cardLp.gravity=Gravity.TOP|Gravity.RIGHT;cardLp.x=dp(8);cardLp.y=(space[1]+side)/8;cardLp.setTitle("ANITA Arama");
-        searchCard=card;promptCard=card.root;sizeSearchCard(cardLp);window.addView(card.root,cardLp);
-    }
-    private void sizeSearchCard(WindowManager.LayoutParams cardLp){
-        int[] space=room();int width=Math.min(dp(340),space[0]+side-dp(16));
-        searchCard.root.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec((space[1]+side)*3/4,View.MeasureSpec.AT_MOST));
-        int height=searchCard.root.getMeasuredHeight();
-        boolean changed=cardLp.width!=width||cardLp.height!=height;cardLp.width=width;cardLp.height=height;
-        if(changed&&searchCard.root.isAttachedToWindow())window.updateViewLayout(searchCard.root,cardLp);
-    }
-    private WindowManager.LayoutParams cardParams(int width,int height){
-        return new WindowManager.LayoutParams(width,height,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL|WindowManager.LayoutParams.FLAG_SECURE,PixelFormat.TRANSLUCENT);
-    }
     private boolean cardAllowed(){return liveSurfaceVisible()&&!captureHidden&&!screenBusy;}
-    /** One card slot: promptCard holds whichever card is on screen. */
-    private void addCard(View card,int maxHeight,String name){
-        promptCard=card;
-        int[] space=room();int width=Math.min(dp(480),space[0]+side-dp(24));int height=Math.min(dp(maxHeight),Math.max(dp(140),space[1]+side-dp(36)));
-        WindowManager.LayoutParams cardLp=cardParams(width,height);
-        cardLp.gravity=Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL;cardLp.y=dp(16);cardLp.setTitle(name);window.addView(card,cardLp);
+    /** One card slot: promptCard holds whichever card is on screen. Right edge, top fixed, at most 75% of the usable height. */
+    private void addCard(HoloCard card,String name){
+        int[] space=room();int width=Math.min(dp(340),space[0]+side-dp(16)),max=(space[1]+side)*3/4;
+        WindowManager.LayoutParams cardLp=new WindowManager.LayoutParams(width,max,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL|WindowManager.LayoutParams.FLAG_SECURE,PixelFormat.TRANSLUCENT);
+        cardLp.gravity=Gravity.TOP|Gravity.RIGHT;cardLp.x=dp(8);cardLp.y=(space[1]+side)/8;cardLp.setTitle(name);
+        card.height=px->{
+            int height=Math.min(px,max);
+            if(promptCard!=card.view||cardLp.height==height)return;
+            cardLp.height=height;window.updateViewLayout(card.view,cardLp);
+        };
+        promptCard=card.view;window.addView(card.view,cardLp);
     }
     private void visibility(){
         if(avatar==null||closed)return;

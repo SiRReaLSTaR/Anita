@@ -1,0 +1,128 @@
+<!doctype html><html lang="tr"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self' file:">
+<style>
+@font-face{font-family:Plex;font-weight:400;src:url(ibm_plex_sans_regular.ttf),url(android-test/fonts/ibm_plex_sans_regular.ttf)}
+@font-face{font-family:Plex;font-weight:600;src:url(ibm_plex_sans_semibold.ttf),url(android-test/fonts/ibm_plex_sans_semibold.ttf)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:transparent;overflow:hidden}
+body{font-family:Plex,sans-serif;color:#eafaff;-webkit-user-select:none;user-select:none}
+a{color:inherit;text-decoration:none}
+svg{display:block}
+.ico{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* Every box draws its chamfered neon edge in an SVG sized to the box. */
+.hud{position:relative;isolation:isolate}
+.hud>.edge{position:absolute;left:0;top:0;z-index:-1;overflow:visible;pointer-events:none}
+
+#card{display:flex;flex-direction:column;max-height:100%;padding:16px}
+#header{flex:none}
+
+#header{padding-bottom:8px}
+.top{display:flex;justify-content:space-between;align-items:center;min-height:40px}
+.ticks{width:34px;height:10px;background:repeating-linear-gradient(90deg,#38d5ff 0 3px,transparent 3px 7px);opacity:.8}
+.button{display:flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border:1.5px solid #38d5ff;border-radius:11px;background:rgba(12,74,110,.45);box-shadow:0 0 10px rgba(34,211,238,.55),inset 0 0 10px rgba(34,211,238,.25);font-weight:600;font-size:14px}
+.title{display:flex;align-items:center;justify-content:center;gap:12px;padding:4px 2px 2px}
+.badge{display:flex;align-items:center;justify-content:center;width:48px;height:48px;flex:none;border-radius:50%;border:2px solid #38d5ff;color:#67e8f9;box-shadow:0 0 14px rgba(34,211,238,.75),inset 0 0 12px rgba(34,211,238,.45)}
+h1{font-size:19px;line-height:1.2;font-weight:600;text-shadow:0 0 12px rgba(103,232,249,.55);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.sub{font-size:12px;color:#8fd3ea;letter-spacing:.3px}
+.rule{height:1px;margin-top:8px;background:linear-gradient(90deg,transparent,#38d5ff,transparent);box-shadow:0 0 8px #22d3ee}
+
+#scroll{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#scroll::-webkit-scrollbar{width:0}
+#content{display:flow-root}
+.panel{padding:12px 14px;margin-top:8px}
+h2{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:#a5f3fc;padding-bottom:6px;margin-bottom:8px;border-bottom:1px solid rgba(56,213,255,.3)}
+h2 svg{color:#38d5ff;filter:drop-shadow(0 0 4px #22d3ee)}
+#text{font-size:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+#actions{display:none;gap:10px;justify-content:flex-end;margin-top:10px}
+
+.prompt #actions{display:flex}
+
+</style></head><body>
+<div id="card" class="hud" data-kind="frame">
+  <div id="header">
+    <div class="top"><i class="ticks"></i>
+      <a class="button" href="anita://close"><svg class="ico" width="14" height="14" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg>Kapat</a></div>
+    <div class="title">
+      <div class="badge"><svg class="ico" width="24" height="24" viewBox="0 0 24 24"><g id="badgeSearch"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></g><path id="badgePrompt" d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg></div>
+      <div><h1 id="title"></h1><div class="sub" id="sub"></div></div>
+    </div>
+    <div class="rule"></div>
+  </div>
+  <div id="scroll"><div id="content">
+    <section class="hud panel">
+      <h2><svg class="ico" width="18" height="18" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><em id="textLabel" style="font-style:normal"></em></h2>
+      <div id="text"></div>
+    </section>
+  </div></div>
+  <div id="actions"><a class="button" href="anita://copy"><svg class="ico" width="14" height="14" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>Kopyala</a></div>
+</div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+let turn=null;
+
+function path(points){return 'M'+points.map(p=>p.join(' ')).join('L')+'Z';}
+function octagon(x,y,w,h,c){return path([[x+c,y],[x+w-c,y],[x+w,y+c],[x+w,y+h-c],[x+w-c,y+h],[x+c,y+h],[x,y+h-c],[x,y+c]]);}
+function stroke(d,color,width,fill){return '<path d="'+d+'" fill="'+(fill||'none')+'" stroke="'+color+'" stroke-width="'+width+'" stroke-linejoin="round"/>';}
+function edge(el){
+  const w=el.offsetWidth,h=el.offsetHeight;if(!w||!h)return;
+  let svg=el.querySelector(':scope>.edge');
+  if(!svg){svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('class','edge');el.prepend(svg);}
+  svg.setAttribute('width',w);svg.setAttribute('height',h);
+  let out;
+  if(el.dataset.kind==='frame'){
+    /* Folder shape: a small tab top left, cut corners. Tab top y=3, body top y=11. */
+    const B=h-3;
+    const o=path([[3,15],[15,3],[112,3],[120,11],[w-23,11],[w-3,31],[w-3,B-20],[w-23,B],[23,B],[3,B-20]]);
+    const i=path([[7,17],[17,7],[110,7],[118,15],[w-25,15],[w-7,33],[w-7,B-22],[w-25,B-4],[25,B-4],[7,B-22]]);
+    const line=d=>stroke(d,'#cffafe',2);
+    out='<defs><linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#062a4a" stop-opacity=".94"/><stop offset=".5" stop-color="#04101f" stop-opacity=".94"/><stop offset="1" stop-color="#07304f" stop-opacity=".94"/></linearGradient></defs>'
+      +stroke(o,'#22d3ee',5,'url(#glass)').replace('<path','<path stroke-opacity=".2"')+stroke(o,'#38d5ff',1.2)+stroke(i,'rgba(56,213,255,.4)',.75)
+      +line('M3 44V15L15 3H112L120 11H142')+line('M'+(w-55)+' 11H'+(w-23)+'L'+(w-3)+' 31V63')
+      +line('M3 '+(B-52)+'V'+(B-20)+'L23 '+B+'H55')+line('M'+(w-3)+' '+(B-52)+'V'+(B-20)+'L'+(w-23)+' '+B+'H'+(w-55))
+      +line('M3 '+(h*.38)+'v'+(h*.14)+'M'+(w-3)+' '+(h*.55)+'v'+(h*.14));
+  }else{
+    const o=octagon(1,1,w-2,h-2,12);
+    out=stroke(o,'#22d3ee',5,'rgba(8,58,92,.42)').replace('<path','<path stroke-opacity=".2"')+stroke(o,'rgba(94,220,255,.85)',1.2)
+      +stroke('M1 26V13L13 1H54','#cffafe',2.5)+stroke('M'+(w-1)+' '+(h-26)+'V'+(h-13)+'L'+(w-13)+' '+(h-1)+'H'+(w-54),'#cffafe',2.5);
+  }
+  svg.innerHTML=out;
+}
+const sizes=new ResizeObserver(entries=>entries.forEach(e=>edge(e.target)));
+document.querySelectorAll('.hud').forEach(el=>sizes.observe(el));
+
+/** Content height if nothing had to scroll, in CSS px. */
+function measure(){
+  const card=$('card'),s=getComputedStyle(card);
+  if(!card.offsetWidth)return 0;
+  let h=parseFloat(s.paddingTop)+parseFloat(s.paddingBottom)+$('content').offsetHeight;
+  for(const id of ['header','actions']){
+    const el=$(id),m=getComputedStyle(el);
+    if(m.display!=='none')h+=el.offsetHeight+parseFloat(m.marginTop)+parseFloat(m.marginBottom);
+  }
+  return Math.ceil(h);
+}
+
+/** d={mode:'search'|'prompt',turn,title,text}. Text only ever goes in through textContent. */
+function render(d){
+  const prompt=d.mode==='prompt';
+  document.body.classList.toggle('prompt',prompt);
+  $('badgeSearch').style.display=prompt?'none':'';$('badgePrompt').style.display=prompt?'':'none';
+  if(turn!==d.turn){turn=d.turn;$('scroll').scrollTop=0;}
+  $('title').textContent=prompt?'Prompt':d.title||'ANITA · Arama';
+  $('sub').textContent=prompt?'ANITA\'nın hazırladığı metin':'Google Arama';
+  $('textLabel').textContent=prompt?'Metin':'Kısa Cevap';
+  $('text').textContent=d.text;
+  return measure();
+}
+
+/* Browser preview only: card.html#demo-search or #demo-prompt. Sample text holds no real data. */
+if(location.hash.startsWith('#demo')){
+  const prompt=location.hash==='#demo-prompt';
+  document.addEventListener('click',e=>{if(e.target.closest('a'))e.preventDefault();});
+  render(prompt
+    ?{mode:'prompt',turn:1,text:'Bu bir örnek prompt metnidir. Gerçek metin burada görünür ve uzunsa yalnız bu bölüm kayar.\n\nRol: örnek rol.\nGörev: örnek görev.\nÇıktı: örnek biçim.'}
+    :{mode:'search',turn:1,title:'Örnek arama sorusunun başlığı',text:'Bu bir örnek cevaptır. Gerçek cevap burada akarak dolar. Türkçe karakter denemesi: çğıİöşü ÇĞÖŞÜ.'});
+}
+</script></body></html>
