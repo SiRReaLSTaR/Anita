@@ -344,14 +344,24 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     }
     private void closePromptCard(){if(promptCard!=null){try{window.removeViewImmediate(promptCard);}catch(RuntimeException ignored){}promptCard=null;}}
     private void showPromptCard(String text){
-        if(!liveSurfaceVisible()||text==null||text.isEmpty()||captureHidden||screenBusy)return;
+        if(text==null||text.isEmpty()||!cardAllowed())return;
         closePromptCard();
-        try{
-            promptCard=PromptCard.view(overlayContext,text,this::closePromptCard);
-            int[] space=room();int width=Math.min(dp(480),space[0]+side-dp(24));int height=Math.min(dp(320),Math.max(dp(140),space[1]+side-dp(36)));
-            WindowManager.LayoutParams cardLp=new WindowManager.LayoutParams(width,height,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL|WindowManager.LayoutParams.FLAG_SECURE,PixelFormat.TRANSLUCENT);
-            cardLp.gravity=Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL;cardLp.y=dp(16);cardLp.setTitle("ANITA Prompt");window.addView(promptCard,cardLp);
-        }catch(RuntimeException ex){closePromptCard();toast("Prompt kartı açılamadı.");}
+        try{addCard(PromptCard.view(overlayContext,text,this::closePromptCard),320,"ANITA Prompt");}
+        catch(RuntimeException ex){closePromptCard();toast("Prompt kartı açılamadı.");}
+    }
+    private void showSearchCard(SearchTurn.Result result){
+        if(!cardAllowed())return;
+        closePromptCard();
+        try{addCard(SearchCard.view(overlayContext,result,this::closePromptCard),440,"ANITA Arama");}
+        catch(RuntimeException ex){closePromptCard();toast("Arama kartı açılamadı.");}
+    }
+    private boolean cardAllowed(){return liveSurfaceVisible()&&!captureHidden&&!screenBusy;}
+    /** One card slot: promptCard holds whichever card is on screen. */
+    private void addCard(View card,int maxHeight,String name){
+        promptCard=card;
+        int[] space=room();int width=Math.min(dp(480),space[0]+side-dp(24));int height=Math.min(dp(maxHeight),Math.max(dp(140),space[1]+side-dp(36)));
+        WindowManager.LayoutParams cardLp=new WindowManager.LayoutParams(width,height,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL|WindowManager.LayoutParams.FLAG_SECURE,PixelFormat.TRANSLUCENT);
+        cardLp.gravity=Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL;cardLp.y=dp(16);cardLp.setTitle(name);window.addView(card,cardLp);
     }
     private void visibility(){
         if(avatar==null||closed)return;
@@ -530,6 +540,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                     stateUi(detail,"speaking".equals(phase)?0xffcbb5ff:"listening".equals(phase)?0xff65f6ba:0xffe8b971);
                 }
                 @Override public void promptText(String text){if(!closed&&live!=null&&!livePaused)showPromptCard(text);}
+                @Override public void searchResult(SearchTurn.Result result){if(!closed&&live!=null&&!livePaused)showSearchCard(result);}
                 @Override public void silent(){pauseLive();}
                 @Override public void researchSources(String detail){if(!closed&&live!=null&&liveSurfaceVisible())toast(detail);}
                 @Override public void localCandidate(String command,long elapsedMs){if(!closed&&live!=null&&!livePaused&&liveSurfaceVisible()){toast("Yerel ölçüm: "+command+" · "+elapsedMs+" ms (işlem yok)");showCrosscheck(crosscheck.local(command,android.os.SystemClock.elapsedRealtime()));}}
