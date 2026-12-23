@@ -16,7 +16,7 @@ fi
 (cd .. && python3 build.py)
 B="$ANDROID_HOME/build-tools/35.0.0"
 J="$ANDROID_HOME/platforms/android-35/android.jar"
-OUT="${1:-$PWD/ANITA-Lab-0.4.46.apk}"
+OUT="${1:-$PWD/ANITA-Lab-0.4.47.apk}"
  : "${ANITA_WAKE_DEPS:?Set ANITA_WAKE_DEPS to verified wake engine dependency directory}"
  : "${ANITA_WAKE_MODEL:?Set ANITA_WAKE_MODEL to verified ZIPA model directory}"
 echo "Checking pinned wake assets..."
@@ -33,7 +33,7 @@ mkdir "$D"/{classes,assets}
 cp ../{index.html,float.html,concept.png,tul-overlay.webp,tul-human.webp} "$D/assets/"
 mkdir -p "$D/assets/wake" "$D/lib/arm64-v8a" "$D/lib/armeabi-v7a"
 cp "$ANITA_WAKE_MODEL/"{model.int8.onnx,tokens.txt} "$D/assets/wake/"
-cp wake-licenses.txt sherpa-APACHE.txt onnxruntime-MIT.txt kotlin-APACHE.txt live-APACHE.txt live-dependencies.txt "$D/assets/wake/"
+cp wake-licenses.txt sherpa-APACHE.txt onnxruntime-MIT.txt kotlin-APACHE.txt live-APACHE.txt live-dependencies.txt IBM-Plex-OFL.txt "$D/assets/wake/"
 unzip -p "$ANITA_WAKE_DEPS/sherpa.aar" classes.jar > "$D/sherpa.jar"
 for abi in arm64-v8a armeabi-v7a; do
  unzip -p "$ANITA_WAKE_DEPS/sherpa.aar" "jni/$abi/libsherpa-onnx-jni.so" > "$D/lib/$abi/libsherpa-onnx-jni.so"
@@ -50,7 +50,7 @@ import sys
 t=Path(sys.argv[1]).read_text()
 new = "com.white.anita.release" if sys.argv[3] == "1" else "com.white.anita.preview"
 t=t.replace('package="com.white.anita"', f'package="{new}"')
-t=t.replace('android:label="ANITA Lab 0.4.46"', 'android:label="ANITA 0.4.46"' if sys.argv[3] == '1' else 'android:label="ANITA 0.4.46 Test"')
+t=t.replace('android:label="ANITA Lab 0.4.47"', 'android:label="ANITA 0.4.47"' if sys.argv[3] == '1' else 'android:label="ANITA 0.4.47 Test"')
 for name in ('Lab','AnitaScreen','AnitaFloat'):
     t=t.replace('android:name=".'+name+'"', 'android:name="com.white.anita.'+name+'"')
 Path(sys.argv[2]).write_text(t)
@@ -58,7 +58,7 @@ PYMANIFEST
     MANIFEST="$D/AndroidManifest.xml"
     EXTRA_LINK=(--custom-package com.white.anita)
 fi
-"$B/aapt2" link -I "$J" -A "$D/assets" --manifest "$MANIFEST" "${EXTRA_LINK[@]}" --java "$D" --min-sdk-version 26 --target-sdk-version 35 --version-code 50 --version-name 0.4.46 -o "$D/app.apk" "$D/res.zip"
+"$B/aapt2" link -I "$J" -A "$D/assets" --manifest "$MANIFEST" "${EXTRA_LINK[@]}" --java "$D" --min-sdk-version 26 --target-sdk-version 35 --version-code 51 --version-name 0.4.47 -o "$D/app.apk" "$D/res.zip"
 java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -source 8 -target 8 -bootclasspath "$B/core-lambda-stubs.jar:$J" -classpath "$D/sherpa.jar:$D/kotlin.jar:$ANITA_WAKE_DEPS/okhttp.jar:$ANITA_WAKE_DEPS/okio.jar" -d "$D/classes" GeminiLive.java LiveLocalProbe.java LocalShortCommand.java LocalCommandCrosscheck.java LivePrompt.java PromptCard.java SearchTurn.java SearchCard.java LiveModeCommand.java LocalReaction.java WakeHandoff.java WakeSegment.java AnitaWake.java Lab.java GeminiChat.java GeminiKeyStore.java AnitaVoice.java AnitaFloat.java FloatPosition.java VoiceCommand.java AppNames.java TabletActions.java ScreenCommand.java SystemCommand.java TabletSystem.java AnitaScreen.java LocalScreenshots.java "$D/com/white/anita/R.java"
 "$B/d8" --min-api 26 --lib "$J" --output "$D" $(find "$D/classes" -name '*.class') "$D/sherpa.jar" "$D/kotlin.jar" "$ANITA_WAKE_DEPS/okhttp.jar" "$ANITA_WAKE_DEPS/okio.jar"
 (cd "$D";zip -q app.apk classes*.dex;zip -qr app.apk lib)

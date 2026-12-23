@@ -19,7 +19,7 @@
   <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH"/></intent>
   <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
  </queries>
- <application android:label="ANITA Lab 0.4.46" android:allowBackup="false" android:extractNativeLibs="true" android:usesCleartextTraffic="false" android:hardwareAccelerated="true" android:icon="@drawable/mark" android:theme="@android:style/Theme.Material.NoActionBar">
+ <application android:label="ANITA Lab 0.4.47" android:allowBackup="false" android:extractNativeLibs="true" android:usesCleartextTraffic="false" android:hardwareAccelerated="true" android:icon="@drawable/mark" android:theme="@android:style/Theme.Material.NoActionBar">
   <service android:name=".AnitaScreen" android:label="@string/screen_label" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true">
    <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
    <meta-data android:name="android.accessibilityservice" android:resource="@xml/screen_actions"/>
