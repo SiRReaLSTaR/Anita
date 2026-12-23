@@ -8,6 +8,9 @@ final class LiveModeCommandFixtures {
    if(LiveModeCommand.stopOrCommand(s)==null)throw new AssertionError(s);
   for(String s:new String[]{"YouTube’u açma","Instagram’ı açtın mı","TikTok’u açabilir misin?","ekranı paylaş?","sesi aç?","Tableti kilitle?","YouTube hakkında konuşalım","ekranı paylaş","tableti kilitle","parlaklık iznini aç","Anita YouTube'u açma","Anita parlaklığı yüzde yüz yirmi yap","Anita YouTube'u açabilir misin?"})
    if(LiveModeCommand.stopOrCommand(s)!=null)throw new AssertionError(s);
+  for(String s:new String[]{"YouTube'da Tarkan'ı ara","Spotify Tarkan aç","Anita TikTok'ta kedi videoları göster","Instagram'da Tarkan'ı arar mısın?"})
+   if(LiveModeCommand.stopOrCommand(s)==null||LiveModeCommand.fast(s))throw new AssertionError("search: "+s);
+  for(String s:new String[]{"YouTube Tarkan","YouTube'da Tarkan","Spotify pahalı oldu"})if(LiveModeCommand.stopOrCommand(s)!=null)throw new AssertionError("no verb: "+s);
   if(!"".equals(LiveModeCommand.stopOrCommand("Anita Gemini Live'ı kapat")))throw new AssertionError("stop");
   if(!"".equals(LiveModeCommand.stopOrCommand("Anita canlı sohbeti kapat")))throw new AssertionError("Turkish stop");
   if(!"".equals(LiveModeCommand.stopOrCommand("canlı sohbeti kapat")))throw new AssertionError("direct stop");

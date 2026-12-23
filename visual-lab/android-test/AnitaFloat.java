@@ -527,7 +527,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         if(command!=null){
             TabletActions.Result result=TabletActions.run(this,command);
             if(result!=null){
-                if(result.success){idle();}
+                if(result.success){if(command.kind==VoiceCommand.Kind.APP_SEARCH&&result.message!=null)toast(result.message);idle();}
                 else{problem(result.message);voice.speak("Uygulamayı açamadım. ANITA’daki Uygulamalar listesine bak.");}
                 return;
             }
@@ -673,7 +673,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
             return;
         }
         VoiceCommand app=VoiceCommand.parse(cmd);
-        if(app!=null&&(app.kind==VoiceCommand.Kind.OPEN||app.kind==VoiceCommand.Kind.YOUTUBE_SEARCH)){
+        if(app!=null&&(app.kind==VoiceCommand.Kind.OPEN||app.kind==VoiceCommand.Kind.APP_SEARCH)){
             TabletActions.Result result=TabletActions.run(this,app);
             if(result!=null&&result.message!=null)toast(result.message);
         }
