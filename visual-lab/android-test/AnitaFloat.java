@@ -346,20 +346,21 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     private void showPromptCard(String text){
         if(text==null||text.isEmpty()||!cardAllowed())return;
         closePromptCard();
-        try{addCard(PromptCard.view(overlayContext,text,this::closePromptCard),320,"ANITA Prompt");}
+        try{addCard(PromptCard.view(overlayContext,text,this::closePromptCard),320,false,"ANITA Prompt");}
         catch(RuntimeException ex){closePromptCard();toast("Prompt kartı açılamadı.");}
     }
     private void showSearchCard(SearchTurn.Result result){
         if(!cardAllowed())return;
         closePromptCard();
-        try{addCard(SearchCard.view(overlayContext,result,this::closePromptCard),440,"ANITA Arama");}
+        try{addCard(SearchCard.view(overlayContext,result,this::closePromptCard),440,true,"ANITA Arama");}
         catch(RuntimeException ex){closePromptCard();toast("Arama kartı açılamadı.");}
     }
     private boolean cardAllowed(){return liveSurfaceVisible()&&!captureHidden&&!screenBusy;}
     /** One card slot: promptCard holds whichever card is on screen. */
-    private void addCard(View card,int maxHeight,String name){
+    private void addCard(View card,int maxHeight,boolean fit,String name){
         promptCard=card;
         int[] space=room();int width=Math.min(dp(480),space[0]+side-dp(24));int height=Math.min(dp(maxHeight),Math.max(dp(140),space[1]+side-dp(36)));
+        if(fit){card.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.AT_MOST));height=card.getMeasuredHeight();}
         WindowManager.LayoutParams cardLp=new WindowManager.LayoutParams(width,height,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL|WindowManager.LayoutParams.FLAG_SECURE,PixelFormat.TRANSLUCENT);
         cardLp.gravity=Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL;cardLp.y=dp(16);cardLp.setTitle(name);window.addView(card,cardLp);
     }
