@@ -37,7 +37,7 @@ final class GeminiLive implements AutoCloseable {
  private String closedDetail(int code,String reason){return modelLabel(model)+(research?" · Aramalı":"")+" bağlantısı kapandı (kod "+code+"). "+errorKind(reason)+".";}
  static final String ENDPOINT="wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
  private static final int MAX_MS=30*60*1000, FRAME=640;
- interface Listener {void state(String state,String detail);void ended(String message);default void silent(){} default void ended(String message,boolean retryable){ended(message);}default void userTurn(String text){} default void researchSources(String detail){} default void promptText(String text){} default void localCandidate(String command,long elapsedMs){} }
+ interface Listener {void state(String state,String detail);void ended(String message);default void silent(){} default void ended(String message,boolean retryable){ended(message);}default void userTurn(String text){} default void researchSources(String detail){} default void promptText(String text){} default void searchResult(SearchTurn.Result result){} default void localCandidate(String command,long elapsedMs){} }
  private final boolean floating,research;
  private final String model,resumeHandle;
  private volatile String latestResumeHandle;
@@ -48,7 +48,8 @@ final class GeminiLive implements AutoCloseable {
  private String lastResearch="";
  private final LiveModeCommand.Input inputWords=new LiveModeCommand.Input();
  private final LivePrompt prompt=new LivePrompt();
- private void deliverPrompt(){String value=prompt.take();if(value!=null)listener.promptText(value);}
+ private final SearchTurn search=new SearchTurn();
+ private void deliverPrompt(){String value=prompt.take();if(value!=null){search.suppress();listener.promptText(value);}}
  private final Runnable flushInput=this::dispatchInput;
  private volatile boolean pendingTranscript,droppingCommandReply;
  private boolean sentenceEnded,voiceActivityStarted;
@@ -75,7 +76,7 @@ final class GeminiLive implements AutoCloseable {
  private volatile LiveLocalProbe localProbe;
  void enableLocalProbe(android.content.Context context){if(!floating||closed.get()||localProbe!=null)return;localProbe=new LiveLocalProbe(context,(command,elapsed)->{if(!closed.get()&&!localCapturePaused&&!playing)listener.localCandidate(command,elapsed);});}
  private volatile long muteUntil;
- void localCommandFeedback(){cancelLocalInfo();prompt.discard();droppingCommandReply=true;muteUntil=0;output.clear();interrupt=true;}
+ void localCommandFeedback(){cancelLocalInfo();prompt.discard();search.clear();droppingCommandReply=true;muteUntil=0;output.clear();interrupt=true;}
  private void cancelLocalInfo(){localInfoPending=null;main.removeCallbacks(localInfoTimeout);}
  /** Only a requested, verified on-device status is supplied; normal command actions stay silent. */
  void speakLocalInfo(String verified){
@@ -98,7 +99,7 @@ final class GeminiLive implements AutoCloseable {
  }
  void pauseForLocalScreenshot(boolean pause){
   localCapturePaused=pause;main.removeCallbacks(flushInput);inputWords.clear();pendingTranscript=false;sentenceEnded=false;voiceActivityStarted=false;firstInputAt=0;
-  output.clear();interrupt=true;
+  search.clear();output.clear();interrupt=true;
  }
  private final Handler main=new Handler(Looper.getMainLooper());
  private final AtomicBoolean closed=new AtomicBoolean(),ready=new AtomicBoolean();
@@ -195,6 +196,19 @@ final class GeminiLive implements AutoCloseable {
    if(research){
     JSONObject meta=content.optJSONObject("groundingMetadata");
     JSONArray chunks=meta==null?null:meta.optJSONArray("groundingChunks");
+    if(meta!=null){
+     JSONArray queries=meta.optJSONArray("webSearchQueries");
+     String query=queries==null?"":queries.optString(0,"");
+     JSONObject entry=meta.optJSONObject("searchEntryPoint");
+     String html=entry==null?"":entry.optString("renderedContent","");
+     main.post(()->{
+      search.query(query);search.suggestions(html);
+      for(int i=0;chunks!=null&&i<chunks.length();i++){
+       JSONObject chunk=chunks.optJSONObject(i),web=chunk==null?null:chunk.optJSONObject("web");
+       if(web!=null)search.source(web.optString("title","").replaceAll("[\\p{Cntrl}\\p{Cf}]"," ").trim(),web.optString("uri",""));
+      }
+     });
+    }
     if(chunks!=null){
      java.util.LinkedHashSet<String> titles=new java.util.LinkedHashSet<>();
      for(int i=0;i<chunks.length()&&titles.size()<3;i++){
@@ -221,12 +235,14 @@ final class GeminiLive implements AutoCloseable {
     });}
    }
 
-   if(content.optBoolean("interrupted")){output.clear();interrupt=true;main.post(prompt::discard);}
+   if(content.optBoolean("interrupted")){output.clear();interrupt=true;main.post(()->{prompt.discard();search.clear();});}
    JSONObject spoken=content.optJSONObject("outputTranscription");
    String written=spoken==null?"":spoken.optString("text","");
    boolean complete=content.optBoolean("generationComplete")||content.optBoolean("turnComplete");
    if(content.optBoolean("turnComplete"))main.post(()->{if(closed.get())return;serverTurnDone=true;if(localInfoPending!=null)sendLocalInfo();});
-   if(!written.isEmpty()||complete)main.post(()->{if(closed.get()||localCapturePaused||droppingCommandReply)return;prompt.output(written);if(complete)prompt.done();if(!pendingTranscript&&complete)deliverPrompt();});
+   if(!written.isEmpty()||complete)main.post(()->{if(closed.get()||localCapturePaused||droppingCommandReply)return;prompt.output(written);search.spoken(written);if(complete)prompt.done();if(!pendingTranscript&&complete)deliverPrompt();});
+   // Posted after the transcript above so the card gets the whole reply.
+   if(content.optBoolean("turnComplete"))main.post(()->{SearchTurn.Result result=search.take();if(result!=null&&!closed.get()&&!localCapturePaused&&!droppingCommandReply)listener.searchResult(result);});
    JSONObject turn=content.optJSONObject("modelTurn");
    if(turn!=null){
     JSONArray parts=turn.optJSONArray("parts");
