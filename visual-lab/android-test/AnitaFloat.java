@@ -527,7 +527,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         if(command!=null){
             TabletActions.Result result=TabletActions.run(this,command);
             if(result!=null){
-                if(result.success){idle();}
+                if(result.success){if(command.kind==VoiceCommand.Kind.APP_SEARCH&&result.message!=null)toast(result.message);idle();}
                 else{problem(result.message);voice.speak("Uygulamayı açamadım. ANITA’daki Uygulamalar listesine bak.");}
                 return;
             }

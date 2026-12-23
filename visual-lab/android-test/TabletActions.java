@@ -62,7 +62,7 @@ final class TabletActions {
             String whole=VoiceCommand.key(command.app+command.text);
             Result named=match(context,installed,whole);
             if(named!=null)return named;
-            return search(context,command.app,command.text);
+            return search(context,installed,command.app,command.text);
         }
         boolean explicit=command.kind==VoiceCommand.Kind.OPEN;
         List<String> keys=AppNames.keys(command.text,explicit);
@@ -111,8 +111,8 @@ final class TabletActions {
         return hit==null?null:open(c,hit);
     }
 
-    /** The app if it takes the link, otherwise whatever handles it, normally the browser. */
-    private static Result search(Context c,String app,String query){
+    /** Spotify: the app, else the browser. TikTok and Instagram: see insideApp. */
+    private static Result search(Context c,List<App> installed,String app,String query){
         if(app.equals("youtube"))return youtube(c,query);
         Uri.Builder web=new Uri.Builder().scheme("https");
         String name;String[] packages;Uri inApp=null;
@@ -128,10 +128,36 @@ final class TabletActions {
                 web.authority("www.instagram.com").appendPath("explore").appendPath("search").appendEncodedPath("keyword/").appendQueryParameter("q",query);
         }
         Uri page=web.build();
+        if(!app.equals("spotify")){
+            Result inside=insideApp(c,installed,app,name,packages,query,page);
+            if(inside!=null)return inside;
+        }
         for(String pkg:packages)
             if(start(c,new Intent(Intent.ACTION_VIEW,inApp!=null?inApp:page).setPackage(pkg)))return new Result(true,name+" araması açılıyor.");
         if(start(c,new Intent(Intent.ACTION_VIEW,page).addCategory(Intent.CATEGORY_BROWSABLE)))return new Result(true,name+" sonuçları bağlantısı açılıyor.");
         return new Result(false,name+" sonuçlarını açamadım.");
+    }
+    /** Null only when the app is not installed: an installed app never sends the search to the browser. */
+    private static Result insideApp(Context c,List<App> installed,String app,String name,String[] packages,String query,Uri page){
+        String message=name+" açılıyor. Arama gelmezse “"+query+"” yaz.";
+        for(String pkg:packages){
+            Intent home=c.getPackageManager().getLaunchIntentForPackage(pkg);
+            if(home==null)continue;
+            List<Intent> tries=new ArrayList<>();
+            tries.add(new Intent(Intent.ACTION_SEARCH).putExtra(SearchManager.QUERY,query));
+            tries.add(new Intent(Intent.ACTION_VIEW,page));
+            // shortcut: no documented search link exists for either app, so these are untested guesses; drop what the tablet disproves.
+            if(app.equals("tiktok")){
+                for(String scheme:new String[]{"snssdk1233","snssdk1180"})
+                    tries.add(new Intent(Intent.ACTION_VIEW,new Uri.Builder().scheme(scheme).authority("search").appendQueryParameter("keyword",query).build()));
+            }else if(query.matches("[\\p{L}\\p{N}_]+")){
+                tries.add(new Intent(Intent.ACTION_VIEW,new Uri.Builder().scheme("instagram").authority("tag").appendQueryParameter("name",query).build()));
+            }
+            for(Intent intent:tries)if(start(c,intent.setPackage(pkg)))return new Result(true,message);
+            return launch(c,home,message);
+        }
+        // A build under another package name: open it by its label.
+        return match(c,installed,app);
     }
     private static Result youtube(Context c,String query){
         PackageManager pm=c.getPackageManager();
