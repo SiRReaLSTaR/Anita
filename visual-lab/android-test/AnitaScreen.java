@@ -14,6 +14,8 @@ public final class AnitaScreen extends AccessibilityService {
         boolean canAct();
         void hideForScreenshot(boolean hide);
         void done(String message);
+        /** LOOK only: an in-memory JPEG, delivered after done(null). Never written to storage. */
+        default void image(byte[] jpeg){}
     }
     static AnitaScreen active;
     private final Handler main=new Handler(Looper.getMainLooper());
@@ -63,6 +65,10 @@ public final class AnitaScreen extends AccessibilityService {
             owner.done("Bu Android sürümü ekran görüntüsü komutunu desteklemiyor.");
             return;
         }
+        if(next==ScreenCommand.LOOK&&Build.VERSION.SDK_INT<30){
+            owner.done("Ekrana bakmak için Android 11 veya üstü gerekiyor.");
+            return;
+        }
         command=next;client=owner;target=foreground;
         final int ticket=++generation;
         owner.hideForScreenshot(true);
@@ -79,6 +85,7 @@ public final class AnitaScreen extends AccessibilityService {
             },accepted?850:0);
             return;
         }
+        final boolean look=command==ScreenCommand.LOOK;
         main.postDelayed(()->{if(ticket==generation)finish("Ekran görüntüsü zamanında alınamadı.");},7500);
         try{
             takeScreenshot(Display.DEFAULT_DISPLAY,getMainExecutor(),new TakeScreenshotCallback(){
@@ -87,21 +94,31 @@ public final class AnitaScreen extends AccessibilityService {
                     try{
                         images.execute(()->{
                             boolean ok=false;
+                            byte[] shot=null;
                             try(HardwareBuffer buffer=result.getHardwareBuffer()){
                                 Bitmap hardware=Bitmap.wrapHardwareBuffer(buffer,result.getColorSpace());
                                 if(hardware!=null){
                                     try{
                                         Bitmap readable=hardware.copy(Bitmap.Config.ARGB_8888,false);
                                         if(readable!=null){
-                                            try{LocalScreenshots.save(AnitaScreen.this,readable);ok=true;}
+                                            try{
+                                                if(look)shot=jpeg(readable);else LocalScreenshots.save(AnitaScreen.this,readable);
+                                                ok=true;
+                                            }
                                             finally{readable.recycle();}
                                         }
                                     }finally{hardware.recycle();}
                                 }
                             }catch(java.io.IOException|RuntimeException e){android.util.Log.w("AnitaScreen","Screenshot save failed: "+e.getClass().getSimpleName());}
                             final boolean saved=ok;
+                            final byte[] image=shot;
                             main.post(()->{
-                                if(ticket==generation)finish(saved?"Ekran görüntüsü Galeri’ye kaydedildi.":"Ekran görüntüsü kaydedilemedi.");
+                                if(ticket!=generation)return;
+                                if(!look){finish(saved?"Ekran görüntüsü Galeri’ye kaydedildi.":"Ekran görüntüsü kaydedilemedi.");return;}
+                                if(!saved){finish("Ekran görüntüsü alınamadı.");return;}
+                                Client owner=client;
+                                finish(null);
+                                owner.image(image);
                             });
                         });
                     }catch(RejectedExecutionException e){
@@ -117,6 +134,16 @@ public final class AnitaScreen extends AccessibilityService {
         }catch(SecurityException e){finish("ANITA Ekran Komutları iznini kontrol et.");}
     }
 
+    private static byte[] jpeg(Bitmap full){
+        float scale=Math.min(1f,1280f/Math.max(full.getWidth(),full.getHeight()));
+        Bitmap small=Bitmap.createScaledBitmap(full,Math.round(full.getWidth()*scale),Math.round(full.getHeight()*scale),true);
+        java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+        boolean ok=small.compress(Bitmap.CompressFormat.JPEG,80,out);
+        if(small!=full)small.recycle();
+        if(!ok)throw new IllegalStateException("JPEG");
+        return out.toByteArray();
+    }
+
     private boolean unlocked(){
         return getSystemService(PowerManager.class).isInteractive()
             &&!getSystemService(KeyguardManager.class).isKeyguardLocked();
@@ -124,7 +151,7 @@ public final class AnitaScreen extends AccessibilityService {
     private boolean canContinue(){return client!=null&&client.canAct()&&unlocked();}
     private void finish(String message){
         Client done=client;
-        final boolean shot=command==ScreenCommand.SHOT;
+        final boolean shot=command==ScreenCommand.SHOT||command==ScreenCommand.LOOK;
         generation++;command=null;client=null;main.removeCallbacksAndMessages(null);
         if(done!=null){
             if(shot)done.hideForScreenshot(false);

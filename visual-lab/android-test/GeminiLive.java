@@ -80,8 +80,16 @@ final class GeminiLive implements AutoCloseable {
  private void cancelLocalInfo(){localInfoPending=null;main.removeCallbacks(localInfoTimeout);}
  /** Only a requested, verified on-device status is supplied; normal command actions stay silent. */
  void speakLocalInfo(String verified){
-   if(closed.get()||!floating||verified==null||verified.length()>100)return;
-   cancelLocalInfo();localInfoPending=verified;
+   if(verified==null||verified.length()>100)return;
+   queueSpoken("Cihazdan doğrulanmış durum yanıtı. Yalnızca şu cümleyi Türkçe sesli oku; arama yapma, başka bilgi ekleme: "+verified);
+ }
+ /** Changes whenever the user starts talking again; a late screen answer is then not read out. */
+ private volatile int speechCount;
+ int speechCount(){return speechCount;}
+ void speakScreen(String description){queueSpoken(LiveModeCommand.screenReadout(description));}
+ private void queueSpoken(String instruction){
+   if(closed.get()||!floating)return;
+   cancelLocalInfo();localInfoPending=instruction;
    if(serverTurnDone)sendLocalInfo();
    else main.postDelayed(localInfoTimeout,5000);
  }
@@ -91,10 +99,9 @@ final class GeminiLive implements AutoCloseable {
    try {
      WebSocket ws=socket;
      if(ws==null)return;
-     String instruction="Cihazdan doğrulanmış durum yanıtı. Yalnızca şu cümleyi Türkçe sesli oku; arama yapma, başka bilgi ekleme: "+value;
      output.clear();
      droppingCommandReply=false;
-     if(!ws.send(new JSONObject().put("realtimeInput",new JSONObject().put("text",instruction)).toString()))droppingCommandReply=true;
+     if(!ws.send(new JSONObject().put("realtimeInput",new JSONObject().put("text",value)).toString()))droppingCommandReply=true;
    }catch(Exception e){droppingCommandReply=true;}
  }
  void pauseForLocalScreenshot(boolean pause){
@@ -188,7 +195,7 @@ final class GeminiLive implements AutoCloseable {
    if(activity!=null&&floating){String kind=activity.optString("type","");main.post(()->{if(closed.get())return;if("ACTIVITY_START".equals(kind)){
     // Finish a buffered prior sentence before allowing a new genuine turn to merge with it.
     if(sentenceEnded&&pendingTranscript&&!inputWords.peek().isEmpty()){main.removeCallbacks(flushInput);dispatchInput();}
-    sentenceEnded=false;voiceActivityStarted=true;inputWords.newActivity();serverTurnDone=false;cancelLocalInfo();
+    sentenceEnded=false;voiceActivityStarted=true;speechCount++;inputWords.newActivity();serverTurnDone=false;cancelLocalInfo();
     if(pendingTranscript)scheduleInput();
    }else if("ACTIVITY_END".equals(kind)){sentenceEnded=true;if(pendingTranscript)scheduleInput();}});}
    JSONObject content=json.optJSONObject("serverContent");
@@ -231,7 +238,7 @@ final class GeminiLive implements AutoCloseable {
     // Only non-interim user input is eligible. Wait for the last input segment, not model output.
     if(!words.isEmpty()&&!localCapturePaused){lastVoice=android.os.SystemClock.elapsedRealtime();transcriptArrives();main.post(()->{
      if(closed.get()||localCapturePaused){pendingTranscript=false;return;}
-     pendingTranscript=true;if(firstInputAt==0){firstInputAt=android.os.SystemClock.elapsedRealtime();if(!voiceActivityStarted&&!sentenceEnded)serverTurnDone=false;cancelLocalInfo();}inputWords.append(words);prompt.input(words);
+     pendingTranscript=true;if(firstInputAt==0){firstInputAt=android.os.SystemClock.elapsedRealtime();if(!voiceActivityStarted&&!sentenceEnded){serverTurnDone=false;speechCount++;}cancelLocalInfo();}inputWords.append(words);prompt.input(words);
      scheduleInput();
     });}
    }
