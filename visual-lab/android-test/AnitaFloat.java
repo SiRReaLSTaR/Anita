@@ -45,7 +45,11 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     private WindowManager window;
     private WindowManager.LayoutParams lp;
     private FrameLayout avatar;
-    private View promptCard;
+    private static final class Shown{
+        HoloCard card;SearchCard search;WindowManager.LayoutParams lp;long opened;int content;
+    }
+    private final Shown[] cards=new Shown[CardSlots.LIMIT];
+    private long cardsOpened;private int dismissedTurn=-1;private String lastQuestion="";
     private Context overlayContext;
     private WebView animated;
     private ImageView still;
@@ -275,8 +279,8 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         lp.y=FloatPosition.offset(prefs().getFloat("y",.18f),room[1]);
     }
     @Override public void onConfigurationChanged(Configuration c){
-        super.onConfigurationChanged(c);closePromptCard();
-        if(avatar!=null)main.post(()->{if(avatar!=null){placeFromPrefs();position();}});
+        super.onConfigurationChanged(c);
+        if(avatar!=null)main.post(()->{if(avatar!=null){placeFromPrefs();position();placeCards();}});
     }
     private void position(){try{window.updateViewLayout(avatar,lp);}catch(RuntimeException e){stopSelf();}}
     private boolean touch(View v,MotionEvent e){
@@ -294,7 +298,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                 return true;
             case MotionEvent.ACTION_UP:
                 main.removeCallbacks(hold);
-                if(moved){int[] r=room();prefs().edit().putFloat("x",FloatPosition.fraction(lp.x,r[0])).putFloat("y",FloatPosition.fraction(lp.y,r[1])).apply();}
+                if(moved){int[] r=room();prefs().edit().putFloat("x",FloatPosition.fraction(lp.x,r[0])).putFloat("y",FloatPosition.fraction(lp.y,r[1])).apply();placeCards();}
                 else if(!held)v.performClick();
                 return true;
             case MotionEvent.ACTION_POINTER_DOWN:
@@ -342,33 +346,74 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         main.postDelayed(()->refreshWake(),250);
         main.postDelayed(()->refreshWake(),1000);
     }
-    private void closePromptCard(){if(promptCard!=null){try{window.removeViewImmediate(promptCard);}catch(RuntimeException ignored){}promptCard=null;}}
+    private void closeCards(){for(int i=0;i<cards.length;i++)closeSlot(i);}
+    private void closeSlot(int i){
+        if(cards[i]==null)return;
+        try{window.removeViewImmediate(cards[i].card.view);}catch(RuntimeException ignored){}
+        cards[i]=null;
+    }
+    /** Kapat on one card; a searched reply closed by hand stays away for the rest of its turn. */
+    private void closeCard(HoloCard card){
+        for(int i=0;i<cards.length;i++)if(cards[i]!=null&&cards[i].card==card){
+            if(cards[i].search!=null)dismissedTurn=Math.max(dismissedTurn,cards[i].search.turn);
+            closeSlot(i);
+        }
+    }
     private void showPromptCard(String text){
         if(text==null||text.isEmpty()||!cardAllowed())return;
-        closePromptCard();
-        try{addCard(PromptCard.view(overlayContext,text,this::closePromptCard),320,"ANITA Prompt");}
-        catch(RuntimeException ex){closePromptCard();toast("Prompt kartı açılamadı.");}
+        HoloCard[] card=new HoloCard[1];
+        try{card[0]=PromptCard.view(overlayContext,text,()->closeCard(card[0]));addCard(card[0],null,"ANITA Prompt");}
+        catch(RuntimeException ex){closeCard(card[0]);toast("Prompt kartı açılamadı.");}
     }
+    /** Called repeatedly while a reply arrives: one card per turn. */
     private void showSearchCard(SearchTurn.Result result){
-        if(!cardAllowed())return;
-        closePromptCard();
-        try{addCard(SearchCard.view(overlayContext,result,this::closePromptCard),440,"ANITA Arama");}
-        catch(RuntimeException ex){closePromptCard();toast("Arama kartı açılamadı.");}
+        // Off unless chosen in the app's settings; prompt cards are not affected.
+        if(!getSharedPreferences("anita_appearance",MODE_PRIVATE).getBoolean("searchCard",false))return;
+        if(!cardAllowed()||result.turn==dismissedTurn)return;
+        SearchCard shown=null;
+        for(Shown s:cards)if(s!=null&&s.search!=null&&s.search.turn==result.turn)shown=s.search;
+        try{
+            if(shown==null){
+                SearchCard[] card=new SearchCard[1];
+                card[0]=shown=new SearchCard(overlayContext,lastQuestion,()->closeCard(card[0].card));
+                shown.turn=result.turn;addCard(shown.card,shown,"ANITA Arama");
+            }
+            shown.update(result);
+        }catch(RuntimeException ex){dismissedTurn=result.turn;if(shown!=null)closeCard(shown.card);toast("Arama kartı açılamadı.");}
     }
     private boolean cardAllowed(){return liveSurfaceVisible()&&!captureHidden&&!screenBusy;}
-    /** One card slot: promptCard holds whichever card is on screen. */
-    private void addCard(View card,int maxHeight,String name){
-        promptCard=card;
-        int[] space=room();int width=Math.min(dp(480),space[0]+side-dp(24));int height=Math.min(dp(maxHeight),Math.max(dp(140),space[1]+side-dp(36)));
-        WindowManager.LayoutParams cardLp=new WindowManager.LayoutParams(width,height,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL|WindowManager.LayoutParams.FLAG_SECURE,PixelFormat.TRANSLUCENT);
-        cardLp.gravity=Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL;cardLp.y=dp(16);cardLp.setTitle(name);window.addView(card,cardLp);
+    /** Takes a free slot, or the oldest card's. */
+    private void addCard(HoloCard card,SearchCard search,String name){
+        long[] opened=new long[cards.length];
+        for(int i=0;i<cards.length;i++)if(cards[i]!=null)opened[i]=cards[i].opened;
+        int slot=CardSlots.pick(opened);closeSlot(slot);
+        Shown shown=new Shown();shown.card=card;shown.search=search;shown.opened=++cardsOpened;
+        shown.lp=new WindowManager.LayoutParams(0,0,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL|WindowManager.LayoutParams.FLAG_SECURE,PixelFormat.TRANSLUCENT);
+        shown.lp.gravity=Gravity.TOP|Gravity.LEFT;shown.lp.setTitle(name);
+        cards[slot]=shown;sizeCard(slot);
+        card.height=px->{for(int i=0;i<cards.length;i++)if(cards[i]==shown){shown.content=px;sizeCard(i);}};
+        window.addView(card.view,shown.lp);
     }
+    /** As tall as its content, inside the slot's space and clear of the avatar. */
+    private void sizeCard(int slot){
+        Shown shown=cards[slot];if(shown==null)return;
+        int[] space=room();int screenW=space[0]+side,width=Math.min(dp(260),screenW-dp(16));
+        int[] band=CardSlots.place(slot,screenW,space[1]+side,width,dp(8),lp.x,lp.y,side);
+        int height=band[2]-band[1];if(shown.content>0)height=Math.min(height,shown.content);
+        int top=slot==CardSlots.BOTTOM?band[2]-height:band[1];
+        WindowManager.LayoutParams p=shown.lp;
+        if(p.x==band[0]&&p.y==top&&p.width==width&&p.height==height)return;
+        p.x=band[0];p.y=top;p.width=width;p.height=height;
+        if(shown.card.view.isAttachedToWindow())window.updateViewLayout(shown.card.view,p);
+    }
+    private void placeCards(){for(int i=0;i<cards.length;i++)sizeCard(i);}
+    private void hideCards(boolean hide){for(Shown s:cards)if(s!=null)s.card.view.setVisibility(hide?View.GONE:View.VISIBLE);}
     private void visibility(){
         if(avatar==null||closed)return;
         main.removeCallbacks(hold);
         if(labVisible&&handoff!=null)handoff.setVisible(false);
         if(labVisible){
-            closePromptCard();stopLive();
+            closeCards();stopLive();
             if(AnitaScreen.active!=null)AnitaScreen.active.cancel();
             generation++;busy=false;voice.cancelListening();voice.stopSpeech();
         }
@@ -452,7 +497,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                         &&(captureHidden||avatar.getWindowVisibility()==View.VISIBLE);
                 }
                 @Override public void hideForScreenshot(boolean hide){
-                    captureHidden=hide;
+                    captureHidden=hide;hideCards(hide);
                     if(!closed&&avatar!=null){
                         avatar.setVisibility(hide||labVisible?View.GONE:View.VISIBLE);
                         refreshWake();if(!hide)postWakeRefresh();
@@ -545,6 +590,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                 @Override public void researchSources(String detail){if(!closed&&live!=null&&liveSurfaceVisible())toast(detail);}
                 @Override public void localCandidate(String command,long elapsedMs){if(!closed&&live!=null&&!livePaused&&liveSurfaceVisible()){toast("Yerel ölçüm: "+command+" · "+elapsedMs+" ms (işlem yok)");showCrosscheck(crosscheck.local(command,android.os.SystemClock.elapsedRealtime()));}}
                 @Override public void userTurn(String text){
+                    lastQuestion=text.substring(0,Math.min(200,text.length()));
                     if(closed||live==null||livePaused||!liveSurfaceVisible())return;
                     if(liveLocalProbe)showCrosscheck(crosscheck.cloud(LocalShortCommand.normalizedIntent(text),android.os.SystemClock.elapsedRealtime()));
                     if(LiveModeCommand.pause(text)){live.localCommandFeedback();pauseLive();return;}
@@ -561,7 +607,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                         VoiceCommand bare=LiveModeCommand.bareApp(candidate);
                         if(bare!=null){
                             TabletActions.Result opened=TabletActions.run(AnitaFloat.this,bare);
-                            if(opened!=null){live.localCommandFeedback();closePromptCard();if(opened.message!=null)toast(opened.message);return;}
+                            if(opened!=null){live.localCommandFeedback();closeCards();if(opened.message!=null)toast(opened.message);return;}
                         }
                         if(normalized.length()<=100&&normalized.matches(".*(?:^| )(?:ac|kapat|kis|ayarla|paylas|kilitle|cek)(?: |$).*"))toast("Live duydu: "+text+" · Komut eşleşmedi.");
                         return;
@@ -592,7 +638,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     private void executeLiveLocal(String cmd){
         GeminiLive session=live;
         if(session==null||!liveSurfaceVisible()||screenBusy||captureHidden)return;
-        session.localCommandFeedback();closePromptCard();
+        session.localCommandFeedback();closeCards();
         ScreenCommand screen=ScreenCommand.parse(cmd);
         if(screen!=null){
             AnitaScreen access=AnitaScreen.active;
@@ -605,13 +651,13 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                 @Override public void hideForScreenshot(boolean hide){
                     if(live!=session||closed)return;
                     if(hide)session.pauseForLocalScreenshot(true);
-                    captureHidden=hide;
+                    captureHidden=hide;hideCards(hide);
                     if(avatar!=null)avatar.setVisibility(hide||labVisible?View.GONE:View.VISIBLE);
                     if(!hide)session.pauseForLocalScreenshot(false);
                     refreshWake();
                 }
                 @Override public void done(String message){
-                    captureHidden=false;screenBusy=false;
+                    captureHidden=false;screenBusy=false;hideCards(false);
                     if(avatar!=null&&!closed&&!labVisible)avatar.setVisibility(View.VISIBLE);
                     if(live==session){session.pauseForLocalScreenshot(false);if(message!=null)toast(message);}
                     refreshWake();
@@ -643,7 +689,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         if(live!=null)live.close();else{liveNotification(false);if(!closed)idle();refreshWake();}
     }
     @Override public void onDestroy(){
-        closed=true;closePromptCard();stopLive();generation++;if(handoff!=null)handoff.close();if(wake!=null)wake.close();main.removeCallbacksAndMessages(null);
+        closed=true;closeCards();stopLive();generation++;if(handoff!=null)handoff.close();if(wake!=null)wake.close();main.removeCallbacksAndMessages(null);
         if(AnitaScreen.active!=null)AnitaScreen.active.cancel();
         if(voice!=null)voice.close();
         

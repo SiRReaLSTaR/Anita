@@ -51,6 +51,11 @@ public final class Lab extends Activity {
    getSharedPreferences("anita_appearance",MODE_PRIVATE).edit().putString("avatarPalette",palette).apply();
    AnitaFloat.updateAvatarPalette();showControlStatus();
   });}
+  @JavascriptInterface public void setSearchCard(boolean on){runOnUiThread(()->{
+   if(closed||!foreground)return;
+   getSharedPreferences("anita_appearance",MODE_PRIVATE).edit().putBoolean("searchCard",on).apply();
+   showControlStatus();
+  });}
   @JavascriptInterface public void controlStatus(){runOnUiThread(()->showControlStatus());}
 
  }
@@ -205,7 +210,7 @@ public final class Lab extends Activity {
    if(key==null){floatNotice("Gemini anahtarı bulunamadı.");return;}
    live=new GeminiLive(new GeminiLive.Listener(){
     @Override public void state(String phase,String detail){if(!closed&&live!=null){liveEvent(true,phase,detail);}}
-    @Override public void promptText(String text){if(closed||!foreground||live==null)return;android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(Lab.this).create();android.widget.LinearLayout card=PromptCard.view(Lab.this,text,dialog::dismiss);dialog.setView(card);dialog.getWindow();dialog.show();dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);dialog.getWindow().setLayout(Math.min(PromptCard.dp(Lab.this,520),getResources().getDisplayMetrics().widthPixels-PromptCard.dp(Lab.this,32)),PromptCard.dp(Lab.this,320));}
+    @Override public void promptText(String text){if(closed||!foreground||live==null)return;showPromptDialog(text);}
     @Override public void researchSources(String detail){if(!closed&&live!=null)floatNotice(detail);}
     @Override public void ended(String message){ended(message,false);}
     @Override public void ended(String message,boolean retryable){live=null;if(closed)return;
@@ -262,6 +267,7 @@ public final class Lab extends Activity {
    state.put("theme",getSharedPreferences("anita_appearance",MODE_PRIVATE).getString("theme","classic"));
    state.put("avatarPalette",getSharedPreferences("anita_appearance",MODE_PRIVATE).getString("avatarPalette","white"));
    state.put("floating",AnitaFloat.active!=null);
+   state.put("searchCard",getSharedPreferences("anita_appearance",MODE_PRIVATE).getBoolean("searchCard",false));
    state.put("gemini",geminiOn);
    state.put("key",geminiKeys.hasKey());
    state.put("model",geminiModel.label);
@@ -522,4 +528,13 @@ public final class Lab extends Activity {
   if(mic!=null)mic.deny();if(files!=null)files.onReceiveValue(null);
   if(page.getParent() instanceof ViewGroup)((ViewGroup)page.getParent()).removeView(page);page.destroy();super.onDestroy();
  }
+    private void showPromptDialog(String text){
+        android.app.Dialog dialog=new android.app.Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        HoloCard card=PromptCard.view(this,text,dialog::dismiss);
+        int width=Math.min(PromptCard.dp(this,260),getResources().getDisplayMetrics().widthPixels-PromptCard.dp(this,32)),max=getResources().getDisplayMetrics().heightPixels*3/4;
+        dialog.setContentView(card.view,new ViewGroup.LayoutParams(width,max));
+        card.height=px->{ViewGroup.LayoutParams lp=card.view.getLayoutParams();lp.height=Math.min(px,max);card.view.setLayoutParams(lp);dialog.getWindow().setLayout(width,lp.height);};
+        Window w=dialog.getWindow();w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));w.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.show();w.setLayout(width,max);
+    }
 }
