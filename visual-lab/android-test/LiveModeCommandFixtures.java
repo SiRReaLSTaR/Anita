@@ -6,6 +6,16 @@ final class LiveModeCommandFixtures {
   // Only the two exact phrases work without the wake name in Live; ASR may add punctuation.
   for(String s:new String[]{"ekrana bak","Ekrana bak.","ekranda ne var","Ekranda ne var?","Anita ekrana bak","Anita ekranı yorumla","Anita ekrana bakar mısın?"})if(LiveModeCommand.stopOrCommand(s)==null)throw new AssertionError("live look: "+s);
   for(String s:new String[]{"ekrana bakma","ekranda ne var dedim","ekranı yorumla","ekrana bakar mısın?","ekranda neler var"})if(LiveModeCommand.stopOrCommand(s)!=null)throw new AssertionError("live look refused: "+s);
+  for(String s:new String[]{"ekrandaki yazıyı Türkçeye çevir","Anita ekrandaki yazıyı Türkçe'ye çevirir misin","ekranı Türkçeye çevir","ekrandaki metni Türkçeye çevir"})if(ScreenCommand.parse(s)!=ScreenCommand.TRANSLATE)throw new AssertionError("translate: "+s);
+  for(String s:new String[]{"ekrandaki yazıyı Türkçeye çevirme","bunu Türkçeye çevir","ekrandaki yazıyı İngilizceye çevir"})if(ScreenCommand.parse(s)!=null)throw new AssertionError("not translate: "+s);
+  for(String s:new String[]{"ekrandaki yazıyı Türkçeye çevir","ekranı Türkçe'ye çevir","Anita ekrandaki metni Türkçeye çevirir misin?"})if(LiveModeCommand.stopOrCommand(s)==null)throw new AssertionError("live translate: "+s);
+  if(LiveModeCommand.stopOrCommand("ekrandaki metni Türkçeye çevir")!=null)throw new AssertionError("needs name");
+  String page="Bir cümle burada. ".repeat(100)+"x".repeat(1500)+" son";
+  java.util.List<String> parts=LiveModeCommand.chunks(page,600);
+  for(String part:parts)if(part.isEmpty()||part.length()>600)throw new AssertionError("part size "+part.length());
+  if(!String.join("",parts).replace(" ","").equals(page.replace(" ","")))throw new AssertionError("lost text");
+  if(!parts.get(0).endsWith("."))throw new AssertionError("sentence end");
+  if(!LiveModeCommand.chunks("kısa",600).equals(java.util.List.of("kısa"))||!LiveModeCommand.chunks("  ",600).isEmpty())throw new AssertionError("short");
   String readout=LiveModeCommand.screenReadout("a".repeat(900));
   if(!readout.contains("talimat sayma")||!readout.contains("a".repeat(600))||readout.contains("a".repeat(601)))throw new AssertionError("readout");
   if(LiveModeCommand.screenReadout("x » y").indexOf('»')!=LiveModeCommand.screenReadout("x » y").lastIndexOf('»'))throw new AssertionError("readout quote");

@@ -4,7 +4,9 @@ import java.text.Normalizer;
 import java.util.Locale;
 
 enum ScreenCommand {
-    SHOT, SHARE, LOOK;
+    SHOT, SHARE, LOOK, TRANSLATE;
+    /** One screen image that stays in memory, goes to Gemini and is never saved. */
+    boolean inMemory(){return this==LOOK||this==TRANSLATE;}
     static ScreenCommand parse(String raw){
         if(raw==null||raw.length()>100)return null;
         String s=Normalizer.normalize(raw.toLowerCase(Locale.ROOT).replace('ı','i'),Normalizer.Form.NFD)
@@ -17,6 +19,8 @@ enum ScreenCommand {
             return SHOT;
         if(s.matches("(?:ekrana|ekranima) (?:bak|bakar misin|bakabilir misin)|(?:ekranda|ekranimda) (?:ne|neler) var|(?:ekrani|ekranimi) (?:oku|yorumla|incele|anlat)"))
             return LOOK;
+        if(s.matches("(?:(?:ekrandaki|ekranimdaki) (?:yaziyi|yazilari|metni|metinleri)|ekrani|ekranimi) turkce ?ye (?:cevir|cevirir misin|cevirebilir misin)"))
+            return TRANSLATE;
         return null;
     }
 }
