@@ -1,6 +1,7 @@
 package com.white.anita;
 
 import java.util.*;
+import java.util.regex.*;
 
 /** Ephemeral search data of one Live turn; handed to the card once and never stored. Main thread only. */
 final class SearchTurn {
@@ -30,11 +31,22 @@ final class SearchTurn {
     }
     /** No-op once the turn was taken, so a late prompt cannot hide the next search. */
     void suppress(){if(!html.isEmpty()||text.length()>0)suppressed=true;}
-    /** The reply so far. Null unless Google sent its search suggestions, which must accompany the result. */
+    /** The reply so far, without leading filler. Null while it is too short to deserve a card. */
     Result peek(){
-        String value=text.toString().trim();
-        return suppressed||overflow||html.isEmpty()||value.isEmpty()?null
+        String value=withoutFiller(text.toString().trim());
+        return suppressed||overflow||value.length()<MIN_CARD?null
             :new Result(query,value,html,new ArrayList<>(sources.values()),turn);
+    }
+    private static final int MIN_CARD=60;
+    private static final Pattern CLAUSE=Pattern.compile("^([^.!?…,:;]{1,60})[.!?…,:;]+\\s*");
+    private static final Pattern FILLER=Pattern.compile("(?:(?:tabii|tabi|peki|tamam|elbette|hemen|şimdi|bir|buna|ona|sizin için|senin için) )*"
+        +"(?:bakıyorum|bakayım|bakalım|kontrol ediyorum|kontrol edeyim|araştırıyorum|araştırayım|arıyorum|inceliyorum|saniye|dakika)"
+        +"|tabii(?: ki)?|tabi|peki|tamam|elbette|hemen");
+    /** Drops opening clauses such as "Hemen bakıyorum." that announce the answer instead of giving it. */
+    private static String withoutFiller(String s){
+        for(Matcher m=CLAUSE.matcher(s);m.find()&&FILLER.matcher(m.group(1).trim().toLowerCase(new Locale("tr","TR"))).matches();m=CLAUSE.matcher(s))
+            s=s.substring(m.end());
+        return s;
     }
     /** Call at turnComplete. */
     Result take(){Result result=peek();clear();return result;}

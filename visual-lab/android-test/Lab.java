@@ -525,7 +525,7 @@ public final class Lab extends Activity {
     private void showPromptDialog(String text){
         android.app.Dialog dialog=new android.app.Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         HoloCard card=PromptCard.view(this,text,dialog::dismiss);
-        int width=Math.min(PromptCard.dp(this,340),getResources().getDisplayMetrics().widthPixels-PromptCard.dp(this,32)),max=getResources().getDisplayMetrics().heightPixels*3/4;
+        int width=Math.min(PromptCard.dp(this,260),getResources().getDisplayMetrics().widthPixels-PromptCard.dp(this,32)),max=getResources().getDisplayMetrics().heightPixels*3/4;
         dialog.setContentView(card.view,new ViewGroup.LayoutParams(width,max));
         card.height=px->{ViewGroup.LayoutParams lp=card.view.getLayoutParams();lp.height=Math.min(px,max);card.view.setLayoutParams(lp);dialog.getWindow().setLayout(width,lp.height);};
         Window w=dialog.getWindow();w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));w.addFlags(WindowManager.LayoutParams.FLAG_SECURE);

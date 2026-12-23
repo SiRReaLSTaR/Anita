@@ -37,6 +37,7 @@ final class LivePrompt {
         last=value;return value;
     }
     String last(){return last;}
+    boolean requested(){return requested;}
     void discard(){resetTurn();}
     void clear(){discard();input="";inputOverflow=false;last="";}
     private void resetTurn(){output="";outputOverflow=false;requested=false;complete=false;}
