@@ -78,14 +78,14 @@ final class LiveModeCommand {
             // No screen, system, stop, or indirect conversational question is authorized here.
             String bare=user.replaceFirst("[?]+$","").trim();
             VoiceCommand direct=VoiceCommand.parse(bare);
-            return direct!=null&&direct.kind==VoiceCommand.Kind.OPEN&&normalized(bare).matches(".+ ac")&&SystemCommand.parse(bare)==null&&ScreenCommand.parse(bare)==null?bare:null;
+            return direct!=null&&(direct.kind==VoiceCommand.Kind.APP_SEARCH||direct.kind==VoiceCommand.Kind.OPEN&&normalized(bare).matches(".+ ac"))&&SystemCommand.parse(bare)==null&&ScreenCommand.parse(bare)==null?bare:null;
         }
         SystemCommand device=SystemCommand.parse(user);
         if(device!=null)return device.kind!=SystemCommand.Kind.INVALID_PERCENT&&(device.kind!=SystemCommand.Kind.LOCK||addressed)&&device.kind!=SystemCommand.Kind.BRIGHT_PERMISSION?user:null;
         ScreenCommand screen=ScreenCommand.parse(user);
         if(screen!=null)return addressed||screen==ScreenCommand.SHOT&&normalized(user).matches("(?:ekran goruntusu(?:nu)?|ekranin goruntusunu|ekran resmi|ekran fotosu|screenshot|ss) (?:al|cek|kaydet)")?user:null;
         VoiceCommand app=VoiceCommand.parse(user);
-        if(app!=null&&(app.kind==VoiceCommand.Kind.OPEN||app.kind==VoiceCommand.Kind.YOUTUBE_SEARCH))return user;
+        if(app!=null&&(app.kind==VoiceCommand.Kind.OPEN||app.kind==VoiceCommand.Kind.APP_SEARCH))return user;
         return null;
     }
 }

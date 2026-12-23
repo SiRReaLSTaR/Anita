@@ -12,6 +12,7 @@ final class TabletActions {
     private static final String TIKTOK="com.zhiliaoapp.musically";
     private static final String TIKTOK_ALT="com.ss.android.ugc.trill";
     private static final String TIKTOK_LITE="com.zhiliaoapp.musically.go";
+    private static final String SPOTIFY="com.spotify.music";
 
     static final class Result {
         final boolean success;
@@ -55,8 +56,14 @@ final class TabletActions {
     }
 
     static Result run(Context context,VoiceCommand command){
-        if(command.kind==VoiceCommand.Kind.YOUTUBE_SEARCH)return youtube(context,command.text);
         List<App> installed=installed(context);
+        if(command.kind==VoiceCommand.Kind.APP_SEARCH){
+            // "YouTube Music aç" names another app; it is not a search for "Music".
+            String whole=VoiceCommand.key(command.app+command.text);
+            Result named=match(context,installed,whole);
+            if(named!=null)return named;
+            return search(context,command.app,command.text);
+        }
         boolean explicit=command.kind==VoiceCommand.Kind.OPEN;
         List<String> keys=AppNames.keys(command.text,explicit);
         // The spoken exact label wins; suffix removal and named aliases never override it.
@@ -88,6 +95,7 @@ final class TabletActions {
             case "tiktok": return new String[]{TIKTOK,TIKTOK_ALT,TIKTOK_LITE};
             case "tiktoklite": return new String[]{TIKTOK_LITE};
             case "gemini": return new String[]{"com.google.android.apps.bard"};
+            case "spotify": return new String[]{SPOTIFY};
             default: return null;
         }
     }
@@ -103,6 +111,28 @@ final class TabletActions {
         return hit==null?null:open(c,hit);
     }
 
+    /** The app if it takes the link, otherwise whatever handles it, normally the browser. */
+    private static Result search(Context c,String app,String query){
+        if(app.equals("youtube"))return youtube(c,query);
+        Uri.Builder web=new Uri.Builder().scheme("https");
+        String name;String[] packages;Uri inApp=null;
+        switch(app){
+            case "spotify":
+                name="Spotify";packages=new String[]{SPOTIFY};inApp=Uri.parse("spotify:search:"+Uri.encode(query));
+                web.authority("open.spotify.com").appendPath("search").appendPath(query);break;
+            case "tiktok":
+                name="TikTok";packages=new String[]{TIKTOK,TIKTOK_ALT,TIKTOK_LITE};
+                web.authority("www.tiktok.com").appendPath("search").appendQueryParameter("q",query);break;
+            default:
+                name="Instagram";packages=new String[]{INSTAGRAM};
+                web.authority("www.instagram.com").appendPath("explore").appendPath("search").appendEncodedPath("keyword/").appendQueryParameter("q",query);
+        }
+        Uri page=web.build();
+        for(String pkg:packages)
+            if(start(c,new Intent(Intent.ACTION_VIEW,inApp!=null?inApp:page).setPackage(pkg)))return new Result(true,name+" araması açılıyor.");
+        if(start(c,new Intent(Intent.ACTION_VIEW,page).addCategory(Intent.CATEGORY_BROWSABLE)))return new Result(true,name+" sonuçları bağlantısı açılıyor.");
+        return new Result(false,name+" sonuçlarını açamadım.");
+    }
     private static Result youtube(Context c,String query){
         PackageManager pm=c.getPackageManager();
         Intent nativeSearch=new Intent(Intent.ACTION_SEARCH)
