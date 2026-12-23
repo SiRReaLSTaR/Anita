@@ -48,6 +48,14 @@ final class VoiceCommand {
         String k=key(spoken);
         return k.startsWith("y")?"youtube":k.startsWith("ins")?"instagram":k.startsWith("tik")?"tiktok":"spotify";
     }
+    private static String lastSearch="";
+    private static int nextTry;
+    /** Saying the same search again moves on to the next candidate link; a new search starts over. */
+    static int searchTry(String search){
+        if(!search.equals(lastSearch)){lastSearch=search;nextTry=0;}
+        return nextTry;
+    }
+    static void triedSearch(int index,int total){nextTry=(index+1)%total;}
     static String key(String name){
         return Normalizer.normalize(name.toLowerCase(Locale.ROOT).replace('ı','i'),Normalizer.Form.NFD)
             .replaceAll("\\p{M}","").replaceAll("[^\\p{L}\\p{N}]","");

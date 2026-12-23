@@ -129,7 +129,7 @@ final class TabletActions {
         }
         Uri page=web.build();
         if(!app.equals("spotify")){
-            Result inside=insideApp(c,installed,app,name,packages,query,page);
+            Result inside=insideApp(c,installed,app,name,packages,query);
             if(inside!=null)return inside;
         }
         for(String pkg:packages)
@@ -137,24 +137,35 @@ final class TabletActions {
         if(start(c,new Intent(Intent.ACTION_VIEW,page).addCategory(Intent.CATEGORY_BROWSABLE)))return new Result(true,name+" sonuçları bağlantısı açılıyor.");
         return new Result(false,name+" sonuçlarını açamadım.");
     }
+    // shortcut: neither app documents a search link, so these are guesses; keep only the one the tablet confirms.
+    private static final String[] TIKTOK_LINKS={
+        "https://www.tiktok.com/search?q=","https://www.tiktok.com/search/video?q=",
+        "snssdk1233://search?keyword=","snssdk1233://search/result?keyword=","snssdk1180://search/result?keyword=",
+        "tiktok://search?keyword=","musically://search?keyword="};
+    private static final String[] INSTAGRAM_LINKS={
+        "https://www.instagram.com/explore/search/keyword/?q=","instagram://search?q=","instagram://explore/search/keyword/?q="};
+    /** Hashtag pages, offered only when the query is a single word. */
+    private static final String[] INSTAGRAM_TAG_LINKS={"instagram://tag?name=","https://www.instagram.com/explore/tags/"};
+
     /** Null only when the app is not installed: an installed app never sends the search to the browser. */
-    private static Result insideApp(Context c,List<App> installed,String app,String name,String[] packages,String query,Uri page){
-        String message=name+" açılıyor. Arama gelmezse “"+query+"” yaz.";
+    private static Result insideApp(Context c,List<App> installed,String app,String name,String[] packages,String query){
         for(String pkg:packages){
             Intent home=c.getPackageManager().getLaunchIntentForPackage(pkg);
             if(home==null)continue;
             List<Intent> tries=new ArrayList<>();
             tries.add(new Intent(Intent.ACTION_SEARCH).putExtra(SearchManager.QUERY,query));
-            tries.add(new Intent(Intent.ACTION_VIEW,page));
-            // shortcut: no documented search link exists for either app, so these are untested guesses; drop what the tablet disproves.
-            if(app.equals("tiktok")){
-                for(String scheme:new String[]{"snssdk1233","snssdk1180"})
-                    tries.add(new Intent(Intent.ACTION_VIEW,new Uri.Builder().scheme(scheme).authority("search").appendQueryParameter("keyword",query).build()));
-            }else if(query.matches("[\\p{L}\\p{N}_]+")){
-                tries.add(new Intent(Intent.ACTION_VIEW,new Uri.Builder().scheme("instagram").authority("tag").appendQueryParameter("name",query).build()));
-            }
-            for(Intent intent:tries)if(start(c,intent.setPackage(pkg)))return new Result(true,message);
-            return launch(c,home,message);
+            List<String> links=new ArrayList<>(Arrays.asList(app.equals("tiktok")?TIKTOK_LINKS:INSTAGRAM_LINKS));
+            if(app.equals("instagram")&&query.matches("[\\p{L}\\p{N}_]+"))links.addAll(Arrays.asList(INSTAGRAM_TAG_LINKS));
+            for(String link:links)tries.add(new Intent(Intent.ACTION_VIEW,Uri.parse(link+Uri.encode(query))));
+            // The home screen is the last step; a link the app does not accept is skipped.
+            int total=tries.size()+1;
+            for(int i=VoiceCommand.searchTry(app+" "+query);i<tries.size();i++)
+                if(start(c,tries.get(i).setPackage(pkg))){
+                    VoiceCommand.triedSearch(i,total);
+                    return new Result(true,name+" aday "+(i+1)+"/"+total+". Arama gelmediyse aynı komutu tekrar söyle.");
+                }
+            VoiceCommand.triedSearch(total-1,total);
+            return launch(c,home,name+" ana ekranı ("+total+"/"+total+"). “"+query+"” yazarak arayabilirsin.");
         }
         // A build under another package name: open it by its label.
         return match(c,installed,app);

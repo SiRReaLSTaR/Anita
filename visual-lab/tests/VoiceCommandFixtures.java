@@ -58,6 +58,10 @@ public final class VoiceCommandFixtures {
         open("Tik toku aç", "tiktok");
         open("TikTok’u aç", "tiktok");
         open("TikTok u aç", "tiktok");
+        check(VoiceCommand.searchTry("tiktok kedi")==0);VoiceCommand.triedSearch(0,3);
+        check(VoiceCommand.searchTry("tiktok kedi")==1);VoiceCommand.triedSearch(2,3);
+        check(VoiceCommand.searchTry("tiktok kedi")==0);VoiceCommand.triedSearch(1,3);
+        check(VoiceCommand.searchTry("instagram kedi")==0);
         System.out.println("PASS: local Turkish app commands, quoted brand aliases, Unicode search text, noncommands.");
     }
 }
