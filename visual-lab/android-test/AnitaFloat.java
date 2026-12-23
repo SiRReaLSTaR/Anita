@@ -48,7 +48,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     private static final class Shown{
         HoloCard card;SearchCard search;WindowManager.LayoutParams lp;long opened;int content;
     }
-    private final Shown[] cards=new Shown[CardSlots.COUNT];
+    private final Shown[] cards=new Shown[CardSlots.LIMIT];
     private long cardsOpened;private int dismissedTurn=-1;private String lastQuestion="";
     private Context overlayContext;
     private WebView animated;
@@ -367,6 +367,8 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     }
     /** Called repeatedly while a reply arrives: one card per turn. */
     private void showSearchCard(SearchTurn.Result result){
+        // Off unless chosen in the app's settings; prompt cards are not affected.
+        if(!getSharedPreferences("anita_appearance",MODE_PRIVATE).getBoolean("searchCard",false))return;
         if(!cardAllowed()||result.turn==dismissedTurn)return;
         SearchCard shown=null;
         for(Shown s:cards)if(s!=null&&s.search!=null&&s.search.turn==result.turn)shown=s.search;

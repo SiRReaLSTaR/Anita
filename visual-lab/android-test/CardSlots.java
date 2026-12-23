@@ -3,6 +3,8 @@ package com.white.anita;
 /** Where up to three cards go: 0 right, 1 left, 2 bottom centre. Pure arithmetic in pixels. */
 final class CardSlots {
     static final int COUNT=3,BOTTOM=2;
+    /** Cards shown at once; raise up to COUNT to use the left and bottom slots again. */
+    static final int LIMIT=1;
     /** First empty slot (opened 0), otherwise the one opened longest ago. */
     static int pick(long[] opened){
         int oldest=0;

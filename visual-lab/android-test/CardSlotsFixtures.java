@@ -6,6 +6,8 @@ final class CardSlotsFixtures {
         // Right, left, bottom; a fourth card replaces the oldest; a closed card's slot is reused.
         expect(CardSlots.pick(new long[]{0,0,0})==0&&CardSlots.pick(new long[]{5,0,0})==1&&CardSlots.pick(new long[]{5,6,0})==2);
         expect(CardSlots.pick(new long[]{5,6,7})==0&&CardSlots.pick(new long[]{9,6,7})==1&&CardSlots.pick(new long[]{9,0,7})==1);
+        // With a limit of one, every new card takes the right slot.
+        long[] one=new long[CardSlots.LIMIT];expect(CardSlots.LIMIT==1&&CardSlots.pick(one)==0);one[0]=4;expect(CardSlots.pick(one)==0);
         // Landscape 1280x800, avatar away from every card: the preferred places.
         int[] r=CardSlots.place(0,1280,800,260,8,600,100,130),l=CardSlots.place(1,1280,800,260,8,600,100,130),b=CardSlots.place(2,1280,800,260,8,100,100,130);
         expect(r[0]==1012&&r[1]==100&&r[2]==700&&l[0]==8&&b[0]==510&&b[2]==792&&b[1]==432);

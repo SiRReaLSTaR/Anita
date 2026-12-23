@@ -31,10 +31,10 @@ final class SearchTurn {
     }
     /** No-op once the turn was taken, so a late prompt cannot hide the next search. */
     void suppress(){if(!html.isEmpty()||text.length()>0)suppressed=true;}
-    /** The reply so far, without leading filler. Null while it is too short to deserve a card. */
+    /** The reply so far, without leading filler. Null unless Google searched for it and it is long enough for a card. */
     Result peek(){
         String value=withoutFiller(text.toString().trim());
-        return suppressed||overflow||value.length()<MIN_CARD?null
+        return suppressed||overflow||html.isEmpty()||value.length()<MIN_CARD?null
             :new Result(query,value,html,new ArrayList<>(sources.values()),turn);
     }
     private static final int MIN_CARD=60;
