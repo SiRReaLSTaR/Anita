@@ -97,7 +97,7 @@ final class GeminiLive implements AutoCloseable {
    for(String part:LiveModeCommand.chunks(text,600))reading.add(LiveModeCommand.translationReadout(part));
    readingHeard=speechCount;readNext();
  }
- private void stopReading(){reading.clear();quietTicks=0;main.removeCallbacks(readNext);}
+ void stopReading(){reading.clear();quietTicks=0;main.removeCallbacks(readNext);}
  private void readNext(){
    // The user talking again drops the rest.
    if(closed.get()||localCapturePaused||speechCount!=readingHeard){stopReading();return;}

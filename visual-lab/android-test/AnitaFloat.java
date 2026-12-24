@@ -203,6 +203,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         placeFromPrefs();
         if(labVisible)avatar.setVisibility(View.GONE);
         window.addView(avatar,lp);
+        syncPen();
         postWakeRefresh();
     }
 
@@ -259,6 +260,139 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         animated.evaluateJavascript("window.anitaAvatarEvent&&window.anitaAvatarEvent('"+kind+"',"+safe+")",null);
     }
 
+    // The pencil: a small movable button; one drawn box, one cropped picture, one answer.
+    private View pen;
+    private WindowManager.LayoutParams penLp;
+    private PenView penSelect;
+    private final Runnable penTimeout=this::closePenSelect;
+    static void updatePen(){if(active!=null)active.syncPen();}
+    private WindowManager.LayoutParams overlay(int width,int height,int flags){
+        WindowManager.LayoutParams p=new WindowManager.LayoutParams(width,height,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_SECURE|flags,PixelFormat.TRANSLUCENT);
+        p.gravity=Gravity.TOP|Gravity.LEFT;return p;
+    }
+    private void syncPen(){
+        if(closed||avatar==null)return;
+        if(!getSharedPreferences("anita_appearance",MODE_PRIVATE).getBoolean("pen",false)){removePen();return;}
+        if(pen==null){
+            android.widget.TextView button=new android.widget.TextView(overlayContext);
+            button.setText("✎");button.setTextSize(22);button.setTextColor(0xffeafaff);button.setGravity(Gravity.CENTER);
+            button.setContentDescription("Kalem: ekrandan bir kutu seç");
+            android.graphics.drawable.GradientDrawable round=new android.graphics.drawable.GradientDrawable();
+            round.setShape(android.graphics.drawable.GradientDrawable.OVAL);round.setColor(0xee04101f);round.setStroke(dp(1),0xff38d5ff);
+            button.setBackground(round);
+            button.setOnClickListener(v->penTap());
+            button.setOnTouchListener(new View.OnTouchListener(){
+                private float downX,downY;private int startX,startY;private boolean moved;
+                @Override public boolean onTouch(View v,MotionEvent e){
+                    switch(e.getActionMasked()){
+                        case MotionEvent.ACTION_DOWN:downX=e.getRawX();downY=e.getRawY();startX=penLp.x;startY=penLp.y;moved=false;return true;
+                        case MotionEvent.ACTION_MOVE:
+                            float x=e.getRawX()-downX,y=e.getRawY()-downY;
+                            if(!moved&&x*x+y*y>slop*slop)moved=true;
+                            if(moved){int[] r=penRoom();penLp.x=FloatPosition.limit(startX+Math.round(x),r[0]);penLp.y=FloatPosition.limit(startY+Math.round(y),r[1]);movePen();}
+                            return true;
+                        case MotionEvent.ACTION_UP:
+                            if(moved){int[] r=penRoom();prefs().edit().putFloat("penX",FloatPosition.fraction(penLp.x,r[0])).putFloat("penY",FloatPosition.fraction(penLp.y,r[1])).apply();}
+                            else v.performClick();
+                            return true;
+                        default:return true;
+                    }
+                }
+            });
+            penLp=overlay(dp(44),dp(44),WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL);penLp.setTitle("ANITA Kalem");
+            if(Build.VERSION.SDK_INT>=30){penLp.setFitInsetsTypes(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());penLp.setFitInsetsIgnoringVisibility(true);}
+            placePen();
+            try{window.addView(button,penLp);pen=button;}catch(RuntimeException e){toast("Kalem simgesi açılamadı.");return;}
+        }
+        showPen();
+    }
+    private int[] penRoom(){int[] r=room();return new int[]{r[0]+side-dp(44),r[1]+side-dp(44)};}
+    private void placePen(){
+        int[] r=penRoom();
+        penLp.x=FloatPosition.offset(prefs().getFloat("penX",.98f),r[0]);penLp.y=FloatPosition.offset(prefs().getFloat("penY",.5f),r[1]);
+    }
+    private void movePen(){if(pen!=null&&pen.isAttachedToWindow())window.updateViewLayout(pen,penLp);}
+    private void showPen(){if(pen!=null)pen.setVisibility(labVisible||captureHidden||penSelect!=null?View.GONE:View.VISIBLE);}
+    private void removePen(){
+        closePenSelect();
+        if(pen!=null){try{window.removeViewImmediate(pen);}catch(RuntimeException ignored){}pen=null;}
+    }
+    private void closePenSelect(){
+        main.removeCallbacks(penTimeout);
+        if(penSelect==null)return;
+        try{window.removeViewImmediate(penSelect);}catch(RuntimeException ignored){}
+        penSelect=null;showPen();
+    }
+    /** Every reason not to take a picture is checked before the drawing layer opens. */
+    private void penTap(){
+        if(closed||labVisible||captureHidden||penSelect!=null||!Settings.canDrawOverlays(this))return;
+        if(!getSharedPreferences("gemini_settings",MODE_PRIVATE).getBoolean("gemini_on",false)||!keys.hasKey()){toast("Gemini kapalı.");return;}
+        if(Build.VERSION.SDK_INT<30){toast("Kalem için Android 11 veya üstü gerekiyor.");return;}
+        AnitaScreen access=AnitaScreen.active;
+        if(access==null){toast("ANITA’da Ekran komutları iznini aç.");return;}
+        if(screenBusy||busy||access.running()){toast("Önceki iş sürüyor.");return;}
+        if(access.blocked()){toast("Banka, ödeme ve şifre uygulamalarında kalem görüntü almaz.");return;}
+        voice.cancelListening();voice.stopSpeech();
+        if(live!=null&&!livePaused)live.localCommandFeedback(); // quiet while drawing
+        android.graphics.Rect screen=window.getMaximumWindowMetrics().getBounds();
+        penSelect=new PenView(overlayContext,screen.width(),screen.height(),box->{
+            closePenSelect();
+            if(box!=null)penCapture(box);
+        });
+        WindowManager.LayoutParams p=overlay(-1,-1,WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN|WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
+        p.setTitle("ANITA Kalem seçimi");p.setFitInsetsTypes(0);
+        p.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        try{window.addView(penSelect,p);}catch(RuntimeException e){penSelect=null;toast("Kalem açılamadı.");return;}
+        showPen();main.postDelayed(penTimeout,15000);
+    }
+    private void penCapture(int[] box){
+        AnitaScreen access=AnitaScreen.active;
+        if(closed||labVisible||access==null||screenBusy)return;
+        screenBusy=true;refreshWake();
+        access.run(ScreenCommand.PEN,new AnitaScreen.Client(){
+            @Override public boolean canAct(){return !closed&&!labVisible&&Settings.canDrawOverlays(AnitaFloat.this);}
+            @Override public int[] crop(){return box;}
+            @Override public void hideForScreenshot(boolean hide){
+                captureHidden=hide;hideCards(hide);
+                if(!closed&&avatar!=null)avatar.setVisibility(hide||labVisible?View.GONE:View.VISIBLE);
+            }
+            @Override public void done(String message){
+                captureHidden=false;screenBusy=false;hideCards(false);
+                if(!closed){if(avatar!=null&&!labVisible)avatar.setVisibility(View.VISIBLE);if(message!=null)toast(message);refreshWake();postWakeRefresh();}
+            }
+            @Override public void image(byte[] jpeg){penAnswer(jpeg);}
+        });
+    }
+    private void penAnswer(byte[] jpeg){
+        if(closed||labVisible)return;
+        final GeminiLive session=live!=null&&!livePaused?live:null;
+        final int ticket=++generation,heard=session==null?0:session.speechCount();
+        if(session==null&&live==null){busy=true;refreshWake();stateUi("Kalem: Gemini’ye soruyorum",0xffffcf89);}
+        toast("Seçim Gemini’ye gönderiliyor.");
+        askAboutScreen(jpeg,ScreenCommand.PEN,(answer,failure)->{
+            if(ticket!=generation)return;
+            if(busy){busy=false;idle();refreshWake();}
+            if(failure!=null){toast(failure);return;}
+            showPenCard(answer);
+            if(session!=null){
+                // Talking meanwhile keeps the card but skips the reading.
+                if(live==session&&!livePaused&&session.speechCount()==heard)session.speakTranslation(answer);
+            }else if(live==null)voice.speak(answer);
+        });
+    }
+    private void showPenCard(String text){
+        if(!cardAllowed())return;
+        HoloCard[] card=new HoloCard[1];
+        try{
+            card[0]=PromptCard.view(overlayContext,"pen","Kalem",text,()->{
+                closeCard(card[0]);
+                voice.stopSpeech();if(live!=null&&!livePaused)live.localCommandFeedback();
+            });
+            addCard(card[0],null,"ANITA Kalem");
+        }catch(RuntimeException ex){closeCard(card[0]);toast("Kalem kartı açılamadı.");}
+    }
+
     private int[] room(){
         int w,h;
         if(Build.VERSION.SDK_INT>=30){
@@ -282,7 +416,8 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     }
     @Override public void onConfigurationChanged(Configuration c){
         super.onConfigurationChanged(c);
-        if(avatar!=null)main.post(()->{if(avatar!=null){placeFromPrefs();position();placeCards();}});
+        closePenSelect(); // the drawn coordinates no longer fit
+        if(avatar!=null)main.post(()->{if(avatar!=null){placeFromPrefs();position();placeCards();if(pen!=null){placePen();movePen();}}});
     }
     private void position(){try{window.updateViewLayout(avatar,lp);}catch(RuntimeException e){stopSelf();}}
     private boolean touch(View v,MotionEvent e){
@@ -409,13 +544,13 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         if(shown.card.view.isAttachedToWindow())window.updateViewLayout(shown.card.view,p);
     }
     private void placeCards(){for(int i=0;i<cards.length;i++)sizeCard(i);}
-    private void hideCards(boolean hide){for(Shown s:cards)if(s!=null)s.card.view.setVisibility(hide?View.GONE:View.VISIBLE);}
+    private void hideCards(boolean hide){for(Shown s:cards)if(s!=null)s.card.view.setVisibility(hide?View.GONE:View.VISIBLE);showPen();}
     private void visibility(){
         if(avatar==null||closed)return;
         main.removeCallbacks(hold);
         if(labVisible&&handoff!=null)handoff.setVisible(false);
         if(labVisible){
-            closeCards();stopLive();
+            closePenSelect();closeCards();stopLive();
             if(AnitaScreen.active!=null)AnitaScreen.active.cancel();
             generation++;busy=false;voice.cancelListening();voice.stopSpeech();
         }
@@ -424,7 +559,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
             if(labVisible){avatarEvent("visible","false");animated.onPause();}
             else{animated.onResume();avatarEvent("visible","true");}
         }
-        idle();refreshWake();postWakeRefresh();
+        showPen();idle();refreshWake();postWakeRefresh();
     }
     private void stateUi(String label,int tint){
         if(avatar==null)return;
@@ -549,14 +684,14 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     }
     private interface LookResult{void done(String answer,String failure);}
     /** Sends one screen image to Gemini over REST. Nothing is stored. The result arrives on the main thread. */
-    private void askAboutScreen(byte[] jpeg,boolean translate,LookResult result){
+    private void askAboutScreen(byte[] jpeg,ScreenCommand kind,LookResult result){
         final GeminiChat.Model model=lookModel;
         new Thread(()->{
             String text=null,error=null;
             try{
                 String key=keys.read();
                 if(key==null)error="Gemini anahtarını ANITA’da kaydet.";
-                else text=GeminiChat.post(model,key,translate?GeminiChat.translateBody(jpeg):GeminiChat.lookBody(jpeg)).text;
+                else text=GeminiChat.post(model,key,kind==ScreenCommand.PEN?GeminiChat.penBody(jpeg):kind==ScreenCommand.TRANSLATE?GeminiChat.translateBody(jpeg):GeminiChat.lookBody(jpeg)).text;
             }catch(GeminiChat.ChatException e){error=e.getMessage();}
             catch(java.io.IOException e){error="Gemini bağlantısı kurulamadı. İnterneti kontrol et.";}
             catch(Exception e){error="Gemini yanıtı işlenemedi.";}
@@ -573,7 +708,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         if(closed||labVisible)return;
         final int ticket=++generation;
         busy=true;refreshWake();stateUi(translate?"Ekranı çeviriyorum":"Ekrana bakıyorum",0xffffcf89);
-        askAboutScreen(jpeg,translate,(answer,failure)->{
+        askAboutScreen(jpeg,translate?ScreenCommand.TRANSLATE:ScreenCommand.LOOK,(answer,failure)->{
             if(ticket!=generation)return;
             busy=false;
             if(failure!=null){problem(failure);return;}
@@ -585,7 +720,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         if(closed||labVisible||live!=session||livePaused)return;
         final int ticket=++generation,heard=session.speechCount();
         toast(translate?"Ekranı çeviriyorum.":"Ekrana bakıyorum.");
-        askAboutScreen(jpeg,translate,(answer,failure)->{
+        askAboutScreen(jpeg,translate?ScreenCommand.TRANSLATE:ScreenCommand.LOOK,(answer,failure)->{
             if(ticket!=generation||live!=session||livePaused||!liveSurfaceVisible())return;
             if(failure!=null){toast(failure);return;}
             if(session.speechCount()!=heard){toast("Yeniden konuştun; ekran yanıtı okunmadı.");return;}
@@ -754,7 +889,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         if(live!=null)live.close();else{liveNotification(false);if(!closed)idle();refreshWake();}
     }
     @Override public void onDestroy(){
-        closed=true;closeCards();stopLive();generation++;if(handoff!=null)handoff.close();if(wake!=null)wake.close();main.removeCallbacksAndMessages(null);
+        closed=true;removePen();closeCards();stopLive();generation++;if(handoff!=null)handoff.close();if(wake!=null)wake.close();main.removeCallbacksAndMessages(null);
         if(AnitaScreen.active!=null)AnitaScreen.active.cancel();
         if(voice!=null)voice.close();
         

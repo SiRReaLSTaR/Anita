@@ -73,21 +73,22 @@ function measure(){
   return Math.ceil(h);
 }
 
-/** d={mode:'search'|'prompt',turn,title,text}. Text only ever goes in through textContent. */
+/** d={mode:'search'|'prompt'|'pen',turn,title,text}. Text only ever goes in through textContent. */
 function render(d){
   const prompt=d.mode==='prompt';
-  document.body.classList.toggle('prompt',prompt);
+  document.body.classList.toggle('prompt',prompt||d.mode==='pen'); // both can be copied
   if(turn!==d.turn){turn=d.turn;$('scroll').scrollTop=0;}
   $('title').textContent=prompt?'Prompt':d.title||'ANITA';
   $('text').textContent=d.text;
   return measure();
 }
 
-/* Browser preview only: card.html#demo-search, #demo-short or #demo-prompt. Sample text holds no real data. */
+/* Browser preview only: card.html#demo-search, #demo-short, #demo-prompt or #demo-pen. Sample text holds no real data. */
 if(location.hash.startsWith('#demo')){
   document.addEventListener('click',e=>{if(e.target.closest('a'))e.preventDefault();});
   render({
     '#demo-prompt':{mode:'prompt',turn:1,text:'Bu bir örnek prompt metnidir.\n\nRol: örnek rol.\nGörev: örnek görev.\nÇıktı: örnek biçim.'},
+    '#demo-pen':{mode:'pen',turn:1,title:'Kalem',text:'Bu kod iki sayıyı toplar.\n\nHata: ikinci satırda parantez kapanmamış.'},
     '#demo-short':{mode:'search',turn:1,title:'Üçüncü örnek soru',text:'Kısa sayılabilecek bir örnek cevap: altmış karakteri geçen en küçük kart.'}
   }[location.hash]||{mode:'search',turn:1,title:'Örnek arama sorusunun başlığı',text:'Bu bir örnek cevaptır. Gerçek cevap burada akarak dolar ve kart metin kadar uzar. Türkçe karakter denemesi: çğıİöşü ÇĞÖŞÜ.'});
 }

@@ -14,8 +14,10 @@ public final class AnitaScreen extends AccessibilityService {
         boolean canAct();
         void hideForScreenshot(boolean hide);
         void done(String message);
-        /** LOOK and TRANSLATE only: an in-memory JPEG, delivered after done(null). Never written to storage. */
+        /** In-memory kinds only: an in-memory JPEG, delivered after done(null). Never written to storage. */
         default void image(byte[] jpeg){}
+        /** PEN only: the box as PenBox.box() gave it. Nothing outside it is encoded. */
+        default int[] crop(){return null;}
     }
     static AnitaScreen active;
     private final Handler main=new Handler(Looper.getMainLooper());
@@ -54,6 +56,7 @@ public final class AnitaScreen extends AccessibilityService {
         }
     }
     boolean running(){return command!=null;}
+    boolean blocked(){return PenBox.blocked(foreground);}
     void cancel(){finish(null);}
     void run(ScreenCommand next,Client owner){
         if(running()||!owner.canAct()||!unlocked()){owner.done(null);return;}
@@ -69,6 +72,7 @@ public final class AnitaScreen extends AccessibilityService {
             owner.done("Ekrana bakmak için Android 11 veya üstü gerekiyor.");
             return;
         }
+        if(next==ScreenCommand.PEN&&blocked()){owner.done("Banka, ödeme ve şifre uygulamalarında kalem görüntü almaz.");return;}
         command=next;client=owner;target=foreground;
         final int ticket=++generation;
         owner.hideForScreenshot(true);
@@ -87,7 +91,11 @@ public final class AnitaScreen extends AccessibilityService {
         }
         final boolean look=command.inMemory();
         // Small text needs more pixels than a description does.
-        final int side=command==ScreenCommand.TRANSLATE?1920:1280,quality=command==ScreenCommand.TRANSLATE?90:80;
+        final boolean detail=command==ScreenCommand.TRANSLATE||command==ScreenCommand.PEN;
+        final int side=detail?1920:1280,quality=detail?90:80;
+        final boolean boxed=command==ScreenCommand.PEN;
+        final int[] box=boxed?client.crop():null;
+        if(boxed&&box==null){finish(null);return;}
         main.postDelayed(()->{if(ticket==generation)finish("Ekran görüntüsü zamanında alınamadı.");},7500);
         try{
             takeScreenshot(Display.DEFAULT_DISPLAY,getMainExecutor(),new TakeScreenshotCallback(){
@@ -104,7 +112,12 @@ public final class AnitaScreen extends AccessibilityService {
                                         Bitmap readable=hardware.copy(Bitmap.Config.ARGB_8888,false);
                                         if(readable!=null){
                                             try{
-                                                if(look)shot=jpeg(readable,side,quality);else LocalScreenshots.save(AnitaScreen.this,readable);
+                                                if(box!=null){
+                                                    int[] c=PenBox.crop(box,readable.getWidth(),readable.getHeight());
+                                                    Bitmap part=Bitmap.createBitmap(readable,c[0],c[1],c[2],c[3]);
+                                                    try{shot=jpeg(part,side,quality);}finally{if(part!=readable)part.recycle();}
+                                                }
+                                                else if(look)shot=jpeg(readable,side,quality);else LocalScreenshots.save(AnitaScreen.this,readable);
                                                 ok=true;
                                             }
                                             finally{readable.recycle();}

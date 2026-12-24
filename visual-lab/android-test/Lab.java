@@ -56,6 +56,11 @@ public final class Lab extends Activity {
    getSharedPreferences("anita_appearance",MODE_PRIVATE).edit().putBoolean("searchCard",on).apply();
    showControlStatus();
   });}
+  @JavascriptInterface public void setPen(boolean on){runOnUiThread(()->{
+   if(closed||!foreground)return;
+   getSharedPreferences("anita_appearance",MODE_PRIVATE).edit().putBoolean("pen",on).apply();
+   AnitaFloat.updatePen();showControlStatus();
+  });}
   @JavascriptInterface public void setShareNotes(boolean on){runOnUiThread(()->{
    if(closed||!foreground)return;
    getSharedPreferences("anita_memory",MODE_PRIVATE).edit().putBoolean("share",on).apply();
@@ -273,6 +278,7 @@ public final class Lab extends Activity {
    state.put("avatarPalette",getSharedPreferences("anita_appearance",MODE_PRIVATE).getString("avatarPalette","white"));
    state.put("floating",AnitaFloat.active!=null);
    state.put("searchCard",getSharedPreferences("anita_appearance",MODE_PRIVATE).getBoolean("searchCard",false));
+   state.put("pen",getSharedPreferences("anita_appearance",MODE_PRIVATE).getBoolean("pen",false));
    state.put("shareNotes",getSharedPreferences("anita_memory",MODE_PRIVATE).getBoolean("share",false));
    state.put("gemini",geminiOn);
    state.put("key",geminiKeys.hasKey());
