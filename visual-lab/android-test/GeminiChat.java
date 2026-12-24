@@ -113,8 +113,11 @@ final class GeminiChat {
         return status==408||status==429||status==500||status==502||status==503||status==504;
     }
 
-    static Reply send(Model model,String apiKey, JSONArray history, String prompt) throws IOException, JSONException {
-        return post(model,apiKey,body(history, prompt));
+    static Reply send(Model model,String apiKey, JSONArray history, String prompt, String notes) throws IOException, JSONException {
+        JSONObject request=body(history, prompt);
+        JSONObject rules=request.getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0);
+        rules.put("text",rules.getString("text")+notes);
+        return post(model,apiKey,request);
     }
 
     static Reply post(Model model,String apiKey, JSONObject request) throws IOException, JSONException {
