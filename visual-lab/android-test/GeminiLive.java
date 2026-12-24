@@ -76,7 +76,7 @@ final class GeminiLive implements AutoCloseable {
  private volatile LiveLocalProbe localProbe;
  void enableLocalProbe(android.content.Context context){if(!floating||closed.get()||localProbe!=null)return;localProbe=new LiveLocalProbe(context,(command,elapsed)->{if(!closed.get()&&!localCapturePaused&&!playing)listener.localCandidate(command,elapsed);});}
  private volatile long muteUntil;
- void localCommandFeedback(){cancelLocalInfo();prompt.discard();search.clear();droppingCommandReply=true;muteUntil=0;output.clear();interrupt=true;}
+ void localCommandFeedback(){stopReading();cancelLocalInfo();prompt.discard();search.clear();droppingCommandReply=true;muteUntil=0;output.clear();interrupt=true;}
  private void cancelLocalInfo(){localInfoPending=null;main.removeCallbacks(localInfoTimeout);}
  /** Only a requested, verified on-device status is supplied; normal command actions stay silent. */
  void speakLocalInfo(String verified){
@@ -87,6 +87,27 @@ final class GeminiLive implements AutoCloseable {
  private volatile int speechCount;
  int speechCount(){return speechCount;}
  void speakScreen(String description){queueSpoken(LiveModeCommand.screenReadout(description));}
+ /** Parts of a screen translation still to be read; each goes out only after the previous one was heard. */
+ private final java.util.ArrayDeque<String> reading=new java.util.ArrayDeque<>();
+ private int readingHeard,quietTicks;
+ private final Runnable readNext=this::readNext;
+ void speakTranslation(String text){
+   if(closed.get()||!floating)return;
+   stopReading();cancelLocalInfo();
+   for(String part:LiveModeCommand.chunks(text,600))reading.add(LiveModeCommand.translationReadout(part));
+   readingHeard=speechCount;readNext();
+ }
+ private void stopReading(){reading.clear();quietTicks=0;main.removeCallbacks(readNext);}
+ private void readNext(){
+   // The user talking again drops the rest.
+   if(closed.get()||localCapturePaused||speechCount!=readingHeard){stopReading();return;}
+   quietTicks=playing||pendingTranscript||!output.isEmpty()?0:quietTicks+1;
+   // Sending clears queued audio, so wait for silence; after 8 s of it stop waiting for turnComplete.
+   if(quietTicks>=2&&serverTurnDone||quietTicks>=32){
+     localInfoPending=reading.poll();sendLocalInfo();serverTurnDone=false;quietTicks=0;
+   }
+   if(!reading.isEmpty())main.postDelayed(readNext,250);
+ }
  private void queueSpoken(String instruction){
    if(closed.get()||!floating)return;
    cancelLocalInfo();localInfoPending=instruction;
@@ -105,7 +126,7 @@ final class GeminiLive implements AutoCloseable {
    }catch(Exception e){droppingCommandReply=true;}
  }
  void pauseForLocalScreenshot(boolean pause){
-  localCapturePaused=pause;main.removeCallbacks(flushInput);inputWords.clear();pendingTranscript=false;sentenceEnded=false;voiceActivityStarted=false;firstInputAt=0;
+  localCapturePaused=pause;if(pause)stopReading();main.removeCallbacks(flushInput);inputWords.clear();pendingTranscript=false;sentenceEnded=false;voiceActivityStarted=false;firstInputAt=0;
   search.clear();output.clear();interrupt=true;
  }
  private final Handler main=new Handler(Looper.getMainLooper());
@@ -243,7 +264,7 @@ final class GeminiLive implements AutoCloseable {
     });}
    }
 
-   if(content.optBoolean("interrupted")){output.clear();interrupt=true;main.post(()->{prompt.discard();search.clear();});}
+   if(content.optBoolean("interrupted")){output.clear();interrupt=true;main.post(()->{stopReading();prompt.discard();search.clear();});}
    JSONObject spoken=content.optJSONObject("outputTranscription");
    String written=spoken==null?"":spoken.optString("text","");
    boolean complete=content.optBoolean("generationComplete")||content.optBoolean("turnComplete");

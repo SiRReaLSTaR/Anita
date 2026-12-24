@@ -167,7 +167,7 @@ final class AnitaVoice {
             }
             tts.setSpeechRate(.94f);
             tts.setOnUtteranceProgressListener(new UtteranceProgressListener(){
-                @Override public void onStart(String id){main.post(()->{if(id.equals(utterance)&&!closed)ui.state("speaking");});}
+                @Override public void onStart(String id){main.post(()->{if(utterance!=null&&id.startsWith(utterance)&&!closed)ui.state("speaking");});}
                 @Override public void onDone(String id){main.post(()->finishSpeech(id,false));}
                 @Override public void onError(String id){main.post(()->finishSpeech(id,true));}
                 @Override public void onStop(String id,boolean interrupted){main.post(()->finishSpeech(id,false));}
@@ -181,15 +181,15 @@ final class AnitaVoice {
         if(pendingSpeech==null||closed)return;
         String text=pendingSpeech;
         pendingSpeech=null;
-        int limit=TextToSpeech.getMaxSpeechInputLength();
-        if(text.length()>limit){
-            int cut=Character.isHighSurrogate(text.charAt(limit-1))?limit-1:limit;
-            text=text.substring(0,cut);
-            ui.problem("Uzun yanıtın başlangıcı seslendiriliyor; tamamı sohbette yazılı.");
-        }
+        // Android reads a limited length at once; longer text is queued in parts.
+        List<String> parts=LiveModeCommand.chunks(text,TextToSpeech.getMaxSpeechInputLength()-1);
         String id="anita-voice-"+(++speechGeneration);
         utterance=id;
-        if(tts.speak(text,TextToSpeech.QUEUE_FLUSH,null,id)==TextToSpeech.ERROR)finishSpeech(id,true);
+        for(int i=0;i<parts.size();i++)
+            // Only the last part carries the exact id, so speech counts as finished after it.
+            if(tts.speak(parts.get(i),i==0?TextToSpeech.QUEUE_FLUSH:TextToSpeech.QUEUE_ADD,null,i==parts.size()-1?id:id+"-"+i)==TextToSpeech.ERROR){
+                tts.stop();finishSpeech(id,true);return;
+            }
     }
     private void finishSpeech(String id,boolean error){
         if(!id.equals(utterance)||closed)return;
