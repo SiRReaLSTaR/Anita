@@ -180,8 +180,17 @@ final class GeminiLive implements AutoCloseable {
   return new JSONObject().put("realtimeInput",new JSONObject().put("audio",new JSONObject()
       .put("mimeType","audio/pcm;rate=16000").put("data",Base64.encodeToString(frame,0,size,Base64.NO_WRAP))));
  }
+ /** The user's notes, set before start() when sharing is on; otherwise empty. */
+ private volatile String notes="";
+ void notes(String block){notes=block;}
+ private JSONObject withNotes(JSONObject config) throws JSONException {
+  JSONObject rules=config.getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0);
+  rules.put("text",rules.getString("text")+notes);
+  return config;
+ }
  private JSONObject sessionSetup() throws JSONException {
   JSONObject start=setup(floating,research&&!deferredSearch(),model);
+  withNotes(start.getJSONObject("setup"));
   if(floating){JSONObject resumption=new JSONObject();if(resumeHandle!=null&&!resumeHandle.isEmpty())resumption.put("handle",resumeHandle);start.getJSONObject("setup").put("sessionResumption",resumption);}
   return start;
  }
@@ -288,7 +297,7 @@ final class GeminiLive implements AutoCloseable {
  private void showSearch(SearchTurn.Result result){if(result!=null&&research&&!prompt.requested()&&!closed.get()&&!localCapturePaused&&!droppingCommandReply)listener.searchResult(result);}
  private boolean enableSearchAfterSetup(){
   try{
-   JSONObject config=setup(floating,true,model).getJSONObject("setup");
+   JSONObject config=withNotes(setup(floating,true,model).getJSONObject("setup"));
    JSONObject update=new JSONObject().put("systemInstruction",config.getJSONObject("systemInstruction")).put("tools",new JSONObject().put("tools",config.getJSONArray("tools")));
    WebSocket ws=socket;
    if(ws==null||!ws.send(new JSONObject().put("contextUpdate",update).toString())){end("Google internet araştırması isteği gönderilemedi.",true);return false;}

@@ -488,6 +488,12 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
            ||!Settings.canDrawOverlays(this))return;
         avatarEvent("heard",value);
         if(LiveModeCommand.start(value)){beginLive();return;}
+        Memory memory=Memory.parse(value);
+        if(memory!=null){
+            String reply=Lab.remember(this,memory);
+            if(memory.kind!=Memory.Kind.LIST)toast(reply);
+            voice.speak(reply);return;
+        }
         ScreenCommand screen=ScreenCommand.parse(value);
         if(screen!=null){
             AnitaScreen access=AnitaScreen.active;
@@ -662,7 +668,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                         return;
                     }
                     if(cmd.isEmpty()){commandAfterLive="";live.close();return;}
-                    toast("Yerel komut: "+cmd);executeLiveLocal(cmd);
+                    if(Memory.parse(cmd)==null)toast("Yerel komut: "+cmd);executeLiveLocal(cmd);
                 }
                 @Override public void ended(String message){ended(message,false);}
                 @Override public void ended(String message,boolean retryable){
@@ -681,6 +687,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
             },true,liveResearch,attemptModel,liveDeadline-android.os.SystemClock.elapsedRealtime(),thisHandle);
             if(liveLocalProbe)live.enableLocalProbe(this);
             liveStarting=false;liveNotification(true);refreshWake();toast(GeminiLive.modelLabel(attemptModel)+" bağlanıyor · Ses Google’a gönderiliyor. Duraklatmak için dur de veya avatara dokun.");
+            live.notes(Lab.notesForGemini(this));
             live.start(key);
         }catch(Exception e){stopLive();problem("Gemini Live başlatılamadı.");}
     }
@@ -688,6 +695,14 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         GeminiLive session=live;
         if(session==null||!liveSurfaceVisible()||screenBusy||captureHidden)return;
         session.localCommandFeedback();closeCards();
+        Memory memory=Memory.parse(cmd);
+        if(memory!=null){
+            String reply=Lab.remember(this,memory);
+            if(memory.kind!=Memory.Kind.LIST)toast(reply);
+            // Notes are read by Android's voice with the mic paused, so they are not sent to Google.
+            voice.stopSpeech();localFeedbackSpeech=true;session.pauseForLocalScreenshot(true);voice.speak(reply);
+            return;
+        }
         ScreenCommand screen=ScreenCommand.parse(cmd);
         if(screen!=null){
             AnitaScreen access=AnitaScreen.active;
