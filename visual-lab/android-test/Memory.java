@@ -18,7 +18,11 @@ final class Memory {
 
     private static final int FLAGS=Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE;
     private static final Pattern WAKE=Pattern.compile("^(?:hey +)?anita[\\s,.:!]+",FLAGS);
-    private static final Pattern SAVE=Pattern.compile("^(?:bunu +hat[ıi]rla(?: +ki)?|hat[ıi]rla +ki|hat[ıi]rla(?= *:))(?:[\\s,:]+(.*))?$",FLAGS|Pattern.DOTALL);
+    private static final Pattern SAVE=Pattern.compile("^(?:bunu +(?:hat[ıi]rla|unutma)(?: +ki)?|(?:hat[ıi]rla|unutma) +ki|(?:hat[ıi]rla|unutma)(?= *:))(?:[\\s,:]+(.*))?$",FLAGS|Pattern.DOTALL);
+    /** Without "ki" or "bunu": ordinary speech starts like this too, so questions and single words are left alone. */
+    private static final Pattern BARE_SAVE=Pattern.compile("^(?:hat[ıi]rla|unutma)[\\s,]+(.+)$",FLAGS|Pattern.DOTALL);
+    private static final Pattern QUESTION=Pattern.compile(
+        "\\b(?:m[iu](?:yim|yiz|sin|sun|siniz|sunuz|ydi|ydim|ydin|ymis)?|ne|neler|neydi|nere\\w*|kim|kimdi|kimin|hangi\\w*|kac|kacta|kacti|nasil\\w*|neden|niye|bakalim|bakayim)\\b");
     private static final Pattern FORGET=Pattern.compile("^(.{2,80}?) +unut$",FLAGS);
 
     static Memory parse(String raw){
@@ -29,6 +33,12 @@ final class Memory {
         if(addressed)s=s.substring(wake.end()).trim();
         Matcher save=SAVE.matcher(s);
         if(save.matches())return new Memory(Kind.SAVE,save.group(1)==null?"":save.group(1).replaceAll("\\s+"," ").trim());
+        Matcher bare=BARE_SAVE.matcher(s);
+        if(bare.matches()){
+            String note=bare.group(1).replaceAll("\\s+"," ").trim(),words=plain(note);
+            if(!note.endsWith("?")&&words.contains(" ")&&!QUESTION.matcher(words).find())return new Memory(Kind.SAVE,note);
+            return null;
+        }
         String plain=s.replaceFirst("[.!?]+$","").trim();
         String n=plain(plain);
         if(n.matches("(?:sen )?ne(?:ler)? hatirliyorsun"))return new Memory(Kind.LIST,"");

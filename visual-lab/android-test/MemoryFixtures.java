@@ -13,6 +13,18 @@ public final class MemoryFixtures {
         is("hatırla ki arabayı 3. kata park ettim",Memory.Kind.SAVE,"arabayı 3. kata park ettim");
         is("Anita bunu hatırla: süt al",Memory.Kind.SAVE,"süt al");
         is("Bunu hatırla",Memory.Kind.SAVE,"");
+        is("hatırla arabayı 3. kata park ettim",Memory.Kind.SAVE,"arabayı 3. kata park ettim");
+        is("Hatırla, yarın süt alınacak.",Memory.Kind.SAVE,"yarın süt alınacak.");
+        is("unutma yarın dişçi var",Memory.Kind.SAVE,"yarın dişçi var");
+        is("Anita unutma ki anahtar çekmecede",Memory.Kind.SAVE,"anahtar çekmecede");
+        is("bunu unutma: çiçekleri sula",Memory.Kind.SAVE,"çiçekleri sula");
+        is("hatırla: süt",Memory.Kind.SAVE,"süt");
+        // Questions about memory are never saved.
+        for(String s:new String[]{"hatırlıyor musun","hatırlıyor musun arabayı nereye park ettim","hatırlar mısın","hatırladın mı","Anita hatırlıyor musun?",
+            "hatırla arabayı nereye park etmiştim","hatırla dün ne konuştuk","hatırla yarın toplantı var mı","hatırla yarın toplantı var mıydı","unutma yarın geliyor musun",
+            "hatırla, anahtar çekmecede?","hatırla bakalım dün ne oldu","unutma beni","beni unutma","unutmadın değil mi","hatırla","unutma"})
+            check(Memory.parse(s)==null,"question or chat: "+s);
+        check(Memory.parse("unutma wifi şifresi elma").apply(new ArrayList<>(),0).contains("saklamıyorum"),"secret via unutma");
         is("ne hatırlıyorsun?",Memory.Kind.LIST,"");
         is("Anita park yerini unut",Memory.Kind.FORGET,"park yerini");
         is("Anita tüm hafızayı sil",Memory.Kind.FORGET_ALL,"");
