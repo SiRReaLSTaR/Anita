@@ -4,9 +4,11 @@ import java.text.Normalizer;
 import java.util.Locale;
 
 enum ScreenCommand {
-    SHOT, SHARE, LOOK, TRANSLATE;
+    SHOT, SHARE, LOOK, TRANSLATE,
+    /** The pencil's boxed part. Started by touch only; parse() never returns it. */
+    PEN;
     /** One screen image that stays in memory, goes to Gemini and is never saved. */
-    boolean inMemory(){return this==LOOK||this==TRANSLATE;}
+    boolean inMemory(){return this==LOOK||this==TRANSLATE||this==PEN;}
     static ScreenCommand parse(String raw){
         if(raw==null||raw.length()>100)return null;
         String s=Normalizer.normalize(raw.toLowerCase(Locale.ROOT).replace('ı','i'),Normalizer.Form.NFD)
