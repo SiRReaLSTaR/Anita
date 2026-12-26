@@ -61,6 +61,11 @@ public final class Lab extends Activity {
    getSharedPreferences("anita_appearance",MODE_PRIVATE).edit().putBoolean("pen",on).apply();
    AnitaFloat.updatePen();showControlStatus();
   });}
+  @JavascriptInterface public void setPersona(boolean on){runOnUiThread(()->{
+   if(closed||!foreground)return;
+   getSharedPreferences("anita_appearance",MODE_PRIVATE).edit().putBoolean("persona",on).apply();
+   showControlStatus();
+  });}
   @JavascriptInterface public void setShareNotes(boolean on){runOnUiThread(()->{
    if(closed||!foreground)return;
    getSharedPreferences("anita_memory",MODE_PRIVATE).edit().putBoolean("share",on).apply();
@@ -220,6 +225,7 @@ public final class Lab extends Activity {
    if(key==null){floatNotice("Gemini anahtarı bulunamadı.");return;}
    live=new GeminiLive(new GeminiLive.Listener(){
     @Override public void state(String phase,String detail){if(!closed&&live!=null){liveEvent(true,phase,detail);}}
+    @Override public void polite(){if(closed)return;personaOff(Lab.this);showControlStatus();}
     @Override public void promptText(String text){if(closed||!foreground||live==null)return;showPromptDialog(text);}
     @Override public void researchSources(String detail){if(!closed&&live!=null)floatNotice(detail);}
     @Override public void ended(String message){ended(message,false);}
@@ -228,7 +234,7 @@ public final class Lab extends Activity {
      liveEvent(false,"idle",message);
     }
    },false,research,model,liveDeadline-android.os.SystemClock.elapsedRealtime());
-   liveEvent(true,"starting",GeminiLive.modelLabel(model)+" bağlanıyor…");live.notes(notesForGemini(this));live.start(key);
+   liveEvent(true,"starting",GeminiLive.modelLabel(model)+" bağlanıyor…");live.notes(notesForGemini(this));live.persona(personaForGemini(this));live.start(key);
   }catch(Exception ex){if(live!=null)live.close();else floatNotice("Gemini Live başlatılamadı.");}
  }
  private void liveEvent(boolean active,String phase,String detail){
@@ -279,6 +285,7 @@ public final class Lab extends Activity {
    state.put("floating",AnitaFloat.active!=null);
    state.put("searchCard",getSharedPreferences("anita_appearance",MODE_PRIVATE).getBoolean("searchCard",false));
    state.put("pen",getSharedPreferences("anita_appearance",MODE_PRIVATE).getBoolean("pen",false));
+   state.put("persona",getSharedPreferences("anita_appearance",MODE_PRIVATE).getBoolean("persona",false));
    state.put("shareNotes",getSharedPreferences("anita_memory",MODE_PRIVATE).getBoolean("share",false));
    state.put("gemini",geminiOn);
    state.put("key",geminiKeys.hasKey());
@@ -391,6 +398,11 @@ public final class Lab extends Activity {
  static String notesForGemini(android.content.Context c){
   return c.getSharedPreferences("anita_memory",MODE_PRIVATE).getBoolean("share",false)?Memory.promptBlock(notes(c)):"";
  }
+ /** Empty unless the user switched the persona on. */
+ static String personaForGemini(android.content.Context c){
+  return c.getSharedPreferences("anita_appearance",MODE_PRIVATE).getBoolean("persona",false)?Persona.text(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)):"";
+ }
+ static void personaOff(android.content.Context c){c.getSharedPreferences("anita_appearance",MODE_PRIVATE).edit().putBoolean("persona",false).apply();}
  private void sendGemini(String raw,boolean spoken){
   if(closed)return;
   if(live!=null){geminiResult(false,"Önce Gemini Live sohbetini kapat.");return;}
@@ -398,6 +410,9 @@ public final class Lab extends Activity {
   if(geminiBusy){geminiResult(false,"Önceki Gemini yanıtı bekleniyor.");return;}
   String text=raw==null?"":raw.trim();
   if(text.isEmpty()||text.length()>400){geminiResult(false,"Bir iletide en fazla 400 karakter gönderebilirsin.");return;}
+  if(Persona.polite(text)&&!personaForGemini(this).isEmpty()){
+   personaOff(this);showControlStatus();String reply="Tamam, kibar moda döndüm.";geminiResult(true,reply);if(spoken&&foreground)voice.speak(reply);return;
+  }
   Memory memory=Memory.parse(text);
   if(memory!=null){String reply=remember(this,memory);geminiResult(true,reply);if(spoken&&foreground)voice.speak(reply);return;}
   String reaction=LocalReaction.reply(text);
@@ -425,7 +440,7 @@ public final class Lab extends Activity {
   }
   String history=geminiHistory.toString();
   GeminiChat.Model requestModel=geminiModel;
-  String shared=notesForGemini(this);
+  String shared=notesForGemini(this),persona=personaForGemini(this);
   geminiBusy=true;
   geminiWorker.execute(()->{
    GeminiChat.Reply answer=null;
@@ -434,7 +449,7 @@ public final class Lab extends Activity {
    try{
     String key=geminiKeys.read();
     if(key==null)throw new GeminiChat.ChatException("API anahtarını Gemini ayarlarında yeniden kaydet.");
-    answer=GeminiChat.send(requestModel,key,new org.json.JSONArray(history),text,shared);
+    answer=GeminiChat.send(requestModel,key,new org.json.JSONArray(history),text,shared,persona);
    }catch(GeminiChat.ChatException ex){error=ex.getMessage();retryable=ex.retryable;}
    catch(java.io.IOException ex){error="Gemini bağlantısı kurulamadı. İnterneti kontrol et.";retryable=true;}
    catch(Exception ex){error="Gemini yanıtı işlenemedi. Anahtarı veya bağlantıyı kontrol et.";}

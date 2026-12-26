@@ -122,11 +122,21 @@ final class GeminiChat {
         return status==408||status==429||status==500||status==502||status==503||status==504;
     }
 
-    static Reply send(Model model,String apiKey, JSONArray history, String prompt, String notes) throws IOException, JSONException {
+    static Reply send(Model model,String apiKey, JSONArray history, String prompt, String notes, String persona) throws IOException, JSONException {
+        return post(model,apiKey,chatBody(history,prompt,notes,persona));
+    }
+
+    static JSONObject chatBody(JSONArray history, String prompt, String notes, String persona) throws JSONException {
         JSONObject request=body(history, prompt);
         JSONObject rules=request.getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0);
-        rules.put("text",rules.getString("text")+notes);
-        return post(model,apiKey,request);
+        rules.put("text",rules.getString("text")+notes+persona);
+        if(!persona.isEmpty()){
+            JSONArray safety=new JSONArray();
+            for(String category:new String[]{"HARASSMENT","HATE_SPEECH","SEXUALLY_EXPLICIT","DANGEROUS_CONTENT"})
+                safety.put(new JSONObject().put("category","HARM_CATEGORY_"+category).put("threshold","OFF"));
+            request.put("safetySettings",safety);
+        }
+        return request;
     }
 
     static Reply post(Model model,String apiKey, JSONObject request) throws IOException, JSONException {
