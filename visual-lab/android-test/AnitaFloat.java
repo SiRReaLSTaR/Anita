@@ -767,6 +767,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
             final String thisHandle=resumeHandle;
             live=new GeminiLive(new GeminiLive.Listener(){
                 private boolean readyAnnounced;
+                @Override public void polite(){Lab.personaOff(AnitaFloat.this);}
                 @Override public void state(String phase,String detail){
                     if(livePaused)return;
                     if(closed||!liveSurfaceVisible()){stopLive();return;}
@@ -822,7 +823,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
             },true,liveResearch,attemptModel,liveDeadline-android.os.SystemClock.elapsedRealtime(),thisHandle);
             if(liveLocalProbe)live.enableLocalProbe(this);
             liveStarting=false;liveNotification(true);refreshWake();toast(GeminiLive.modelLabel(attemptModel)+" bağlanıyor · Ses Google’a gönderiliyor. Duraklatmak için dur de veya avatara dokun.");
-            live.notes(Lab.notesForGemini(this));
+            live.notes(Lab.notesForGemini(this));live.persona(Lab.personaForGemini(this));
             live.start(key);
         }catch(Exception e){stopLive();problem("Gemini Live başlatılamadı.");}
     }
