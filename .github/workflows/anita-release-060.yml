@@ -1,0 +1,92 @@
+name: ANITA signed candidate 0.4.60
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/anita-release-060.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout reviewed candidate
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: "0a6d8cdd89f1ff906e7541ac1e0dc943e52c8a2f"
+          persist-credentials: false
+      - name: Install pinned Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" || ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ]]; then
+            sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          fi
+      - name: Download and verify pinned public dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/anita-deps" "$RUNNER_TEMP/anita-model" "$RUNNER_TEMP/model-extract"
+          cd "$RUNNER_TEMP/anita-deps"
+          curl --fail --location --retry 2 -o sherpa.aar 'https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-static-link-onnxruntime-2.0.4.aar'
+          curl --fail --location --retry 2 -o kotlin-stdlib-1.9.24.jar 'https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib/1.9.24/kotlin-stdlib-1.9.24.jar'
+          curl --fail --location --retry 2 -o okhttp.jar 'https://repo.maven.apache.org/maven2/com/squareup/okhttp3/okhttp/4.12.0/okhttp-4.12.0.jar'
+          curl --fail --location --retry 2 -o okio.jar 'https://repo.maven.apache.org/maven2/com/squareup/okio/okio-jvm/3.6.0/okio-jvm-3.6.0.jar'
+          curl --fail --location --retry 2 -o "$RUNNER_TEMP/model.tar.bz2" 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-zipa-small-crctc-multi-lang-int8-2026-02-12.tar.bz2'
+          tar -xjf "$RUNNER_TEMP/model.tar.bz2" --no-same-owner -C "$RUNNER_TEMP/model-extract"
+          find "$RUNNER_TEMP/model-extract" -type f -name model.int8.onnx -exec cp '{}' "$RUNNER_TEMP/anita-model/model.int8.onnx" \;
+          find "$RUNNER_TEMP/model-extract" -type f -name tokens.txt -exec cp '{}' "$RUNNER_TEMP/anita-model/tokens.txt" \;
+          test -s "$RUNNER_TEMP/anita-model/model.int8.onnx"
+          test -s "$RUNNER_TEMP/anita-model/tokens.txt"
+      - name: Test and build unsigned APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd visual-lab
+          for f in tul.js app.js float-avatar.js; do node --check "$f"; done
+          mkdir -p "$RUNNER_TEMP/testclasses"
+          cd android-test
+          javac -d "$RUNNER_TEMP/testclasses" SystemCommand.java SystemCommandFixtures.java LocalReaction.java LocalReactionFixtures.java WakeHandoff.java WakeHandoffFixtures.java LiveModeCommand.java Memory.java MemoryFixtures.java PenBox.java PenBoxFixtures.java Persona.java PersonaFixtures.java CalendarCommand.java CalendarCommandFixtures.java LiveModeCommandFixtures.java ScreenCommand.java VoiceCommand.java AppNames.java LivePrompt.java LivePromptFixtures.java LocalShortCommand.java LocalShortCommandFixtures.java LocalCommandCrosscheck.java SearchTurn.java SearchTurnFixtures.java CardSlots.java CardSlotsFixtures.java FactSpeech.java FactSpeechFixtures.java FactReply.java FactReplyFixtures.java ../tests/VoiceCommandFixtures.java
+          for fixture in SystemCommandFixtures LocalReactionFixtures WakeHandoffFixtures LiveModeCommandFixtures LivePromptFixtures LocalShortCommandFixtures SearchTurnFixtures CardSlotsFixtures VoiceCommandFixtures MemoryFixtures PenBoxFixtures PersonaFixtures CalendarCommandFixtures FactSpeechFixtures FactReplyFixtures; do
+            java -cp "$RUNNER_TEMP/testclasses" "com.white.anita.$fixture"
+          done
+          json_jar="$RUNNER_TEMP/anita-deps/json-20240303.jar"
+          curl --fail --location --retry 2 -o "$json_jar" 'https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar'
+          printf '%s  %s\n' '3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed' "$json_jar" | sha256sum --check
+          javac -cp "$json_jar" -d "$RUNNER_TEMP/testclasses" FactData.java FactDataFixtureTest.java
+          java -cp "$RUNNER_TEMP/testclasses:$json_jar" com.white.anita.FactDataFixtureTest
+          ANITA_UNSIGNED=1 ANITA_RELEASE=1 ANITA_WAKE_DEPS="$RUNNER_TEMP/anita-deps" ANITA_WAKE_MODEL="$RUNNER_TEMP/anita-model" bash build.sh "$RUNNER_TEMP/anita-unsigned.apk"
+      - name: Sign reviewed APK and verify release certificate
+        shell: bash
+        env:
+          ANITA_KS: ${{ secrets.ANITA_RELEASE_KEYSTORE_B64 }}
+          ANITA_PW: ${{ secrets.ANITA_RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          test -n "$ANITA_KS" && test -n "$ANITA_PW"
+          printf '%s' "$ANITA_KS" | base64 --decode > "$tmp/release.p12"
+          printf '%s\n' "$ANITA_PW" > "$tmp/password"
+          unset ANITA_KS ANITA_PW
+          expected="17a1d3aab745788bd51c8529cad25d328d663187b40a865d1547849e6babe2db"
+          actual="$(keytool -exportcert -alias anita-lab -storetype PKCS12 -keystore "$tmp/release.p12" -storepass:file "$tmp/password" | sha256sum | cut -d ' ' -f1)"
+          test "$actual" = "$expected"
+          B="$ANDROID_HOME/build-tools/35.0.0"
+          mkdir -p "$RUNNER_TEMP/anita-release"
+          "$B/apksigner" sign --ks "$tmp/release.p12" --ks-type PKCS12 --ks-key-alias anita-lab --ks-pass "file:$tmp/password" --out "$RUNNER_TEMP/anita-release/ANITA-0.4.60.apk" "$RUNNER_TEMP/anita-unsigned.apk"
+          "$B/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/anita-release/ANITA-0.4.60.apk" | tee "$RUNNER_TEMP/anita-release/certificate.txt"
+          grep -Fq "$expected" "$RUNNER_TEMP/anita-release/certificate.txt"
+          "$B/zipalign" -c 4 "$RUNNER_TEMP/anita-release/ANITA-0.4.60.apk"
+          "$B/aapt" dump badging "$RUNNER_TEMP/anita-release/ANITA-0.4.60.apk" | head -n1
+          (cd "$RUNNER_TEMP/anita-release"; sha256sum ANITA-0.4.60.apk > SHA256SUMS)
+      - name: Upload verified APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ANITA-0.4.60-signed
+          path: ${{ runner.temp }}/anita-release/*
+          retention-days: 3
+          if-no-files-found: error
