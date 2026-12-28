@@ -96,6 +96,8 @@ final class LiveModeCommand {
         // In an explicitly started Live session, a complete imperative can be spoken without repeating the wake name.
         // Only genuine user transcription enters here. Sensitive screen actions still require explicit addressing.
         String user=raw.trim().replaceFirst("(?iu)^(?:hey +)?anita[\\s,.:!]+","").replaceFirst("(?iu)^komut[ ,:]+","").replaceFirst("(?iu)^(?:tamam|şimdi|simdi)[ ,:]+","");
+        // Calendar phrases are handled on the device; adding only opens a form.
+        if(CalendarCommand.parse(user,java.time.LocalDateTime.now())!=null)return user;
         // The screen image leaves the device: only these two exact phrases skip the wake name.
         if(ScreenCommand.parse(user)==ScreenCommand.LOOK)return addressed||n.matches("ekrana bak|ekranda ne var")?user:null;
         if(ScreenCommand.parse(user)==ScreenCommand.TRANSLATE)return addressed||n.matches("(?:ekrandaki yaziyi|ekrani) turkce ?ye cevir")?user:null;
