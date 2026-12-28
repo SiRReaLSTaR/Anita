@@ -27,13 +27,34 @@ h1{flex:1;min-width:0;font-size:15px;line-height:1.3;font-weight:600;padding-top
 #actions{display:none;justify-content:flex-end;margin-top:8px}
 .button{display:flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #38d5ff;border-radius:9px;background:rgba(12,74,110,.45);box-shadow:0 0 8px rgba(34,211,238,.45);font-weight:600;font-size:13px}
 .prompt #actions{display:flex}
+#facts[hidden],#facts [hidden]{display:none}
+.fact-main{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.fact-icon{font-size:27px;line-height:1;flex:none}
+.fact-value{font-size:24px;line-height:1.15;font-weight:600;overflow-wrap:anywhere}
+.fact-description{font-size:12px;color:#b8d7e4;overflow-wrap:anywhere}
+.fact-row{display:flex;align-items:center;gap:6px;min-height:26px;padding:3px 0;border-top:1px solid rgba(103,232,249,.18);font-size:13px;line-height:1.25}
+.row-label{flex:1;min-width:0;overflow-wrap:anywhere}
+.row-icon,.row-value{flex:none}
+.row-value{font-weight:600;font-variant-numeric:tabular-nums}
+.fact-meta{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 6px;padding-top:5px;border-top:1px solid rgba(103,232,249,.18);color:#b8d7e4;font-size:11px;line-height:1.3}
+.fact-meta a{color:#67e8f9;text-decoration:underline;text-underline-offset:2px;padding:3px 0}
 </style></head><body>
 <div id="card" class="hud" data-kind="frame">
   <div id="header">
     <h1 id="title"></h1>
     <a class="x" href="anita://close" aria-label="Kapat"><svg class="ico" width="14" height="14" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></a>
   </div>
-  <div id="scroll"><div id="content"><div id="text"></div></div></div>
+  <div id="scroll"><div id="content">
+    <div id="text"></div>
+    <div id="facts" hidden>
+      <div id="fact-main" class="fact-main">
+        <span id="fact-icon" class="fact-icon" aria-hidden="true"></span>
+        <div><div id="fact-value" class="fact-value"></div><div id="fact-description" class="fact-description"></div></div>
+      </div>
+      <div id="fact-rows"></div>
+      <div class="fact-meta"><span id="fact-footer"></span><a id="fact-source"></a></div>
+    </div>
+  </div></div>
   <div id="actions"><a class="button" href="anita://copy">Kopyala</a></div>
 </div>
 <script>
@@ -75,12 +96,50 @@ function measure(){
 
 /** d={mode:'search'|'prompt'|'pen',turn,title,text}. Text only ever goes in through textContent. */
 function render(d){
+  const fact=d.kind==='weather'||d.kind==='rates';
   const prompt=d.mode==='prompt';
-  document.body.classList.toggle('prompt',prompt||d.mode==='pen'); // both can be copied
-  if(turn!==d.turn){turn=d.turn;$('scroll').scrollTop=0;}
+  document.body.classList.toggle('prompt',!fact&&(prompt||d.mode==='pen')); // both can be copied
+  if(fact||turn!==d.turn){turn=d.turn;$('scroll').scrollTop=0;}
   $('title').textContent=prompt?'Prompt':d.title||'ANITA';
-  $('text').textContent=d.text;
+  $('text').hidden=fact;
+  $('facts').hidden=!fact;
+  if(fact)renderFact(d);
+  else $('text').textContent=d.text;
   return measure();
+}
+
+function renderFact(d){
+  const primaryValue=d.value??'';
+  $('fact-main').hidden=!d.icon&&primaryValue===''&&!d.description;
+  $('fact-icon').hidden=!d.icon;
+  $('fact-icon').textContent=d.icon||'';
+  $('fact-value').textContent=primaryValue;
+  $('fact-description').textContent=d.description||'';
+  const rows=$('fact-rows');
+  rows.replaceChildren();
+  for(const row of d.rows||[]){
+    const line=document.createElement('div');
+    line.className='fact-row';
+    const label=document.createElement('span');
+    label.className='row-label';
+    label.textContent=row.label||'';
+    if(row.icon){
+      const icon=document.createElement('span');
+      icon.className='row-icon';
+      icon.setAttribute('aria-hidden','true');
+      icon.textContent=row.icon;
+      line.append(icon);
+    }
+    const value=document.createElement('span');
+    value.className='row-value';
+    value.textContent=row.value??'';
+    line.append(label,value);
+    rows.append(line);
+  }
+  $('fact-footer').textContent=d.footer||'';
+  const source=$('fact-source');
+  source.href=d.kind==='weather'?'anita://source/weather':'anita://source/rates';
+  source.textContent=d.source||(d.kind==='weather'?'Open-Meteo':'Rates By Exchange Rate API');
 }
 
 /* Browser preview only: card.html#demo-search, #demo-short, #demo-prompt or #demo-pen. Sample text holds no real data. */
