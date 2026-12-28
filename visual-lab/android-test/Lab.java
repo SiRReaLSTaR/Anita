@@ -20,7 +20,8 @@ public final class Lab extends Activity {
  private AnitaVoice voice;
  private GeminiLive live;
  private boolean foreground,systemRecognition,voicePermissionPending,voiceNoticeSeen;
- private static final int VOICE_MIC=12,VOICE_SYSTEM=13,FLOAT_MIC=14;
+ private static final int VOICE_MIC=12,VOICE_SYSTEM=13,FLOAT_MIC=14,CALENDAR=16;
+ static final String ASK_CALENDAR="askCalendar";
  private GeminiChat.Model geminiModel;
  private android.content.SharedPreferences geminiConfig;
  private final java.util.concurrent.ExecutorService geminiWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
@@ -417,6 +418,16 @@ public final class Lab extends Activity {
   if(memory!=null){String reply=remember(this,memory);geminiResult(true,reply);if(spoken&&foreground)voice.speak(reply);return;}
   String reaction=LocalReaction.reply(text);
   if(reaction!=null){geminiResult(true,reaction);if(spoken&&foreground)voice.speak(reaction);return;}
+  CalendarCommand calendar=CalendarCommand.parse(text,java.time.LocalDateTime.now());
+  if(calendar!=null){
+   CalendarAccess.Reply reply=CalendarAccess.run(this,calendar);
+   if(calendar.kind==CalendarCommand.Kind.READ&&!CalendarAccess.allowed(this))requestPermissions(new String[]{CalendarAccess.PERMISSION},CALENDAR);
+   // Event titles stay out of the page: a native dialog shows them.
+   geminiResult(true,reply.secret?"Takvim yanıtı ayrı pencerede.":reply.text);
+   if(reply.secret)new android.app.AlertDialog.Builder(this).setTitle("Takvim").setMessage(reply.text).setPositiveButton("Kapat",null).show();
+   if(spoken&&foreground)voice.speak(reply.text);
+   return;
+  }
   SystemCommand command=SystemCommand.parse(text);
   if(command!=null){
    TabletSystem.Result result=TabletSystem.run(this,command);
@@ -528,7 +539,13 @@ public final class Lab extends Activity {
   });
   setContentView(root);page.loadUrl(HOME+"index.html");
  }
+ @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);}
+ @Override protected void onResume(){
+  super.onResume();
+  if(getIntent().getBooleanExtra(ASK_CALENDAR,false)){getIntent().removeExtra(ASK_CALENDAR);requestPermissions(new String[]{CalendarAccess.PERMISSION},CALENDAR);}
+ }
  @Override public void onRequestPermissionsResult(int code,String[] names,int[] result){
+  if(code==CALENDAR){super.onRequestPermissionsResult(code,names,result);floatNotice(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED?"Takvim izni açık. Komutu tekrar söyle.":"Takvim izni verilmedi. Android ayarlarından ANITA’ya takvim izni verebilirsin.");return;}
   if(code==15){super.onRequestPermissionsResult(code,names,result);floatNotice(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED?"Mikrofon izni açık. Gemini Live’a tekrar dokun.":"Mikrofon izni verilmedi.");return;}
   if(code==FLOAT_MIC){
    super.onRequestPermissionsResult(code,names,result);

@@ -629,6 +629,13 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
             if(memory.kind!=Memory.Kind.LIST)toast(reply);
             voice.speak(reply);return;
         }
+        CalendarCommand calendar=CalendarCommand.parse(value,java.time.LocalDateTime.now());
+        if(calendar!=null){
+            CalendarAccess.Reply reply=CalendarAccess.run(this,calendar);
+            if(!reply.secret)toast(reply.text);
+            askCalendar(calendar);
+            voice.speak(reply.text);return;
+        }
         ScreenCommand screen=ScreenCommand.parse(value);
         if(screen!=null){
             AnitaScreen access=AnitaScreen.active;
@@ -839,6 +846,15 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
             voice.stopSpeech();localFeedbackSpeech=true;session.pauseForLocalScreenshot(true);voice.speak(reply);
             return;
         }
+        CalendarCommand calendar=CalendarCommand.parse(cmd,java.time.LocalDateTime.now());
+        if(calendar!=null){
+            CalendarAccess.Reply reply=CalendarAccess.run(this,calendar);
+            if(!reply.secret)toast(reply.text);
+            askCalendar(calendar);
+            // Android's voice with the mic paused: event titles never reach Google and are never heard as a command.
+            voice.stopSpeech();localFeedbackSpeech=true;session.pauseForLocalScreenshot(true);voice.speak(reply.text);
+            return;
+        }
         ScreenCommand screen=ScreenCommand.parse(cmd);
         if(screen!=null){
             AnitaScreen access=AnitaScreen.active;
@@ -878,6 +894,12 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
             TabletActions.Result result=TabletActions.run(this,app);
             if(result!=null&&result.message!=null)toast(result.message);
         }
+    }
+    /** Only an activity can ask for a permission, so the app is opened for it. */
+    private void askCalendar(CalendarCommand command){
+        if(command.kind!=CalendarCommand.Kind.READ||CalendarAccess.allowed(this))return;
+        startActivity(new Intent(this,Lab.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .putExtra(Lab.ASK_CALENDAR,true));
     }
     private void finishLocalFeedback(){if(!localFeedbackSpeech)return;localFeedbackSpeech=false;if(live!=null&&!livePaused&&!screenBusy)live.pauseForLocalScreenshot(false);}
     private void pauseLive(){
