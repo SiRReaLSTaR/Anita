@@ -496,6 +496,32 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
             closeSlot(i);
         }
     }
+    private void requestFact(FactData.Query query){
+        GeminiLive session=live;
+        int turn=session.speechCount();
+        session.localCommandFeedback();
+        closeCards();
+        new Thread(()->{
+            try{
+                FactData.Result result=FactData.load(query);
+                main.post(()->{
+                    if(!factCurrent(session,turn))return;
+                    HoloCard[] card=new HoloCard[1];
+                    try{
+                        card[0]=new HoloCard(overlayContext,()->closeCard(card[0]),null);
+                        card[0].showFact(result.card);
+                        addCard(card[0],null,"ANITA Bilgi");
+                    }catch(RuntimeException ex){closeCard(card[0]);toast("Bilgi kartı açılamadı.");}
+                    session.speakFact(result.speech);
+                });
+            }catch(Exception ex){
+                main.post(()->{if(factCurrent(session,turn))toast("Güncel veri alınamadı. Şehri veya bağlantıyı kontrol et.");});
+            }
+        },"AnitaFact").start();
+    }
+    private boolean factCurrent(GeminiLive session,int turn){
+        return !closed&&!livePaused&&live==session&&session.factCurrent(turn)&&cardAllowed();
+    }
     private void showPromptCard(String text){
         if(text==null||text.isEmpty()||!cardAllowed())return;
         HoloCard[] card=new HoloCard[1];
@@ -793,6 +819,8 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                     if(liveLocalProbe)showCrosscheck(crosscheck.cloud(LocalShortCommand.normalizedIntent(text),android.os.SystemClock.elapsedRealtime()));
                     if(LiveModeCommand.pause(text)){live.localCommandFeedback();pauseLive();return;}
                     if(screenBusy||captureHidden)return;
+                    FactData.Query fact=FactData.parse(text);
+                    if(fact!=null){liveAddressUntil=0;requestFact(fact);return;}
                     String normalized=LiveModeCommand.normalized(text);
                     long now=android.os.SystemClock.elapsedRealtime();
                     if(normalized.matches("(?:hey )?anita")){liveAddressUntil=now+8000;return;}

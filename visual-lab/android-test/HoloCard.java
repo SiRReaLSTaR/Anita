@@ -1,6 +1,7 @@
 package com.white.anita;
 
 import android.content.*;
+import android.net.Uri;
 import android.view.*;
 import android.webkit.*;
 import org.json.JSONObject;
@@ -22,6 +23,8 @@ final class HoloCard {
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest request){
                 String url=request.getUrl().toString();
                 if("anita://close".equals(url))close.run();else if("anita://copy".equals(url)&&copy!=null)copy.run();
+                else if("anita://source/weather".equals(url))openSource(c,"https://open-meteo.com/");
+                else if("anita://source/rates".equals(url))openSource(c,"https://www.exchangerate-api.com/");
                 return true;
             }
             @Override public void onPageFinished(WebView v,String url){loaded=true;push();}
@@ -33,7 +36,13 @@ final class HoloCard {
         });
         view.loadUrl("file:///android_asset/card.html");
     }
+    private static void openSource(Context context,String url){
+        Intent intent=new Intent(Intent.ACTION_VIEW,Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try{context.startActivity(intent);}catch(ActivityNotFoundException ignored){}
+    }
+
     void render(JSONObject value){data=value.toString();push();}
+    void showFact(JSONObject card){render(card);}
     private void push(){
         if(!loaded||gone||data==null)return;
         view.evaluateJavascript("render("+data+")",this::report);
