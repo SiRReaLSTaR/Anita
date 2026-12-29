@@ -1,0 +1,80 @@
+name: ANITA repository history safety check
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/history-safety-check.yml']
+permissions:
+  contents: read
+jobs:
+  history-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout reachable branch and tag history
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Inspect reachable objects without displaying secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import re, subprocess, collections, pathlib
+          def git(*args):
+              return subprocess.check_output(['git', *args])
+          refs = git('for-each-ref','--format=%(refname)','refs/remotes/origin','refs/tags').decode().splitlines()
+          commits = git('rev-list','--all').decode().splitlines()
+          objects = git('rev-list','--objects','--all').decode(errors='replace').splitlines()
+          rules = {
+              'google-api-key': rb'AIza[0-9A-Za-z_-]{35}',
+              'openai-api-key': rb'sk-(?:proj-|svcacct-)?[0-9A-Za-z_-]{24,}',
+              'github-token': rb'(?:gh[pousr]_[0-9A-Za-z]{30,}|github_pat_[0-9A-Za-z_]{40,})',
+              'aws-access-key': rb'(?:AKIA|ASIA)[0-9A-Z]{16}',
+              'private-key': rb'-----BEGIN (?:RSA |EC |OPENSSH |DSA |ENCRYPTED )?PRIVATE KEY-----',
+              'bearer-literal': rb'(?i)Bearer[ \t]+[A-Za-z0-9_-]{40,}',
+              'slack-token': rb'xox[baprs]-[A-Za-z0-9-]{20,}',
+              'stripe-secret-key': rb'sk_live_[A-Za-z0-9]{20,}',
+              'credential-literal': rb'(?i)(?:password|passwd|api[_-]?key|client[_-]?secret|access[_-]?token)\s*[:=]\s*["\x27][A-Za-z0-9!@#$%^&*_.+/-]{20,}["\x27]',
+          }
+          risk_path = re.compile(r'(?i)(?:^|/)(?:\.env(?:\.[^/]+)?|[^/]+\.(?:p12|pfx|jks|keystore|pem|key)|(?:credentials|secrets)(?:\.[^/]+)?|id_(?:rsa|ed25519))$')
+          findings = collections.defaultdict(set)
+          paths = set()
+          num_blobs = text_blobs = binary_blobs = 0
+          for item in objects:
+              oid, _, path = item.partition(' ')
+              kind = git('cat-file','-t',oid).strip()
+              if kind not in (b'blob',b'commit',b'tag'):
+                  continue
+              data = git('cat-file',kind.decode(),oid)
+              if kind == b'blob':
+                  num_blobs += 1
+                  if b'\x00' in data[:8192]:
+                      binary_blobs += 1
+                  else:
+                      text_blobs += 1
+              for category, pattern in rules.items():
+                  if re.search(pattern,data):
+                      findings[category].add(oid)
+          for commit in commits:
+              for raw in git('ls-tree','-r','--name-only','-z',commit).split(b'\0'):
+                  path = raw.decode(errors='replace')
+                  if path:
+                      paths.add(path)
+          flagged_paths = sorted(p for p in paths if risk_path.search(p) and not p.endswith('.env.example'))
+          print('ANITA HISTORY SCAN SUMMARY')
+          print('Remote/tag refs:',len(refs))
+          print('Reachable commits:',len(commits))
+          print('Distinct file paths:',len(paths))
+          print('Unique file blobs:',num_blobs,'text:',text_blobs,'binary:',binary_blobs)
+          print('Credential-pattern categories:',len(findings))
+          for label, ids in sorted(findings.items()):
+              print(label, 'matches:',len(ids),'object IDs:',','.join(sorted(x[:12] for x in ids)))
+          print('Potential credential file paths:',len(flagged_paths))
+          for path in flagged_paths:
+              print('Flagged path hash:',__import__('hashlib').sha256(path.encode()).hexdigest()[:16])
+          print('No plaintext values are shown. This heuristic scan is not a guarantee of safety or license rights.')
+          if findings or flagged_paths:
+              raise SystemExit('Manual review required before public release.')
+          PY
