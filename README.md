@@ -130,7 +130,11 @@ Derleme için [geliştirme kuralları](CLAUDE.md), [Android derleme betiği](vis
 
 ANITA is a voice-first personal AI assistant for Android, developed by WHİTE AI. It combines a floating animated companion, Gemini Live conversation, local device commands and an evolving set of user-controlled skills. The project is currently in active development; a successful CI build is not considered a substitute for physical-device validation.
 
-Original license text is retained in [visual-lab/LICENSE.txt](visual-lab/LICENSE.txt). The repository is private; this document does not grant additional distribution rights.
+## Lisans / License
+
+ANITA kaynak kodu [Apache License 2.0](LICENSE) kapsamında yayımlanır. Üçüncü taraf bileşenleri kendi lisanslarına tabidir; mevcut lisans ve atıf metinleri korunur. ANITA ve WHİTE AI marka adları için bu lisans ayrıca bir marka kullanım izni vermez.
+
+ANITA source code is licensed under [Apache-2.0](LICENSE). Third-party components retain their respective licenses and notices, including the original notice in [visual-lab/LICENSE.txt](visual-lab/LICENSE.txt). No trademark license is granted.
 
 <div align="center">
 
