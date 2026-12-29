@@ -1,14 +1,138 @@
+<div align="center">
+
+<img src="visual-lab/tul-overlay.webp" alt="ANITA — dijital asistan" width="156">
+
 # ANITA
+
+**Advanced Neural Intelligence & Task Assistant**
+
+### Kişisel zekâ. Doğal iletişim. Akıllı cihaz kontrolü.
 
 **ANITA By WHİTE AI**
 
-Advanced Neural Intelligence & Task Assistant.
+`ANDROID` · `VOICE-FIRST` · `PERSONAL AI` · `PRIVACY BY CHOICE`
 
-## Status
-0.4.6 personal Android test build. Tül’s offline simulation remains available. Optional Gemini text chat sends typed messages only when explicitly enabled; it does not provide web search or device actions. In Android, with Gemini enabled tap Konuş for one Turkish turn: recognition becomes text sent to Gemini and replies are read by the locally installed Turkish Android voice. This is turn-based, not Gemini Live. Gemini Live is a separate opt-in mode: it works only while Gemini is on, streams microphone audio to Google while active, and stops after 60 seconds of silence (floating mode pauses). The Gemini on/off choice is remembered. If device recognition is unavailable, the system recognizer is offered with a separate privacy notice. Honor Pad 10 testing on 0.4.1 confirmed smiling, sadness and a one-eye wink.
+**Kullanımdaki sürüm: 0.4.60**
 
-Source: `visual-lab/`. Android build: `visual-lab/android-test/build.sh`. Original license retained in `visual-lab/LICENSE.txt`.
+[Proje durumu](#proje-durumu) · [Yetenekler](#yetenekler) · [İlk kullanım](#ilk-kullanım) · [Geliştirme](#geliştirme)
 
-On Android tap **Gemini kapalı · Ayarla** and enter a Gemini API key from a project without billing. Use Gemini settings → Model seç to choose 3.1 Flash-Lite or 3.5 Flash-Lite. The selection does not send a message and there is no automatic switch. Switching models resets the shared conversation context. The key is encrypted in Android private storage and never sent to the page. Physical microphone, system recognizer and Turkish playback in 0.4.6 need tablet testing.
+</div>
 
-See CHANGELOG.md, MIGRATION.md, and `visual-lab/android-test/README.md` for test signing.
+---
+
+## Önsöz
+
+ANITA, yapay zekâyı yalnızca soru sorulan bir sohbet ekranından çıkarıp günlük yaşamın doğal bir parçası haline getirmek için geliştirilen kişisel asistan projesidir.
+
+WHİTE AI'ın vizyonu; kullanıcısını anlayan, gerektiğinde kendi fikrini söyleyen, doğal bir sesle iletişim kurabilen ve cihaz üzerinde gerçek görevleri yerine getirebilen tek bir dijital yardımcı oluşturmaktır. ANITA bu vizyonun Android telefon ve tabletler üzerindeki ilk ürünüdür.
+
+Her yeni yeteneğimizin ölçütü aynıdır: gerçek kullanımda işe yaraması, kullanıcının kontrolünü koruması ve çalışan özellikleri bozmadan gelişmesi.
+
+## Proje durumu
+
+> **Geliştirme aşamasındaki kişisel Android asistanı.** Henüz genel kullanıma yönelik üretim sürümü değildir.
+
+| Durum | Sürüm | Kanıt |
+| :--- | :--- | :--- |
+| Kullanıcının cihazında bulunan güncel sürüm | **0.4.60** | [İmzalı derleme](https://github.com/SiRReaLSTaR/Anita/actions/runs/52406754328) |
+| Honor Pad 10 üzerinde kullanıcı tarafından doğrulanan önceki referans | **0.4.44** | [Kaynak etiketi](https://github.com/SiRReaLSTaR/Anita/tree/v0.4.44) |
+| Ana dalın uygulama kaynakları | **0.4.59** | [Takvim kaynak birleştirmesi](https://github.com/SiRReaLSTaR/Anita/commit/e00f80ad0095b4a5b2824e7f5652019fc9bba3e3) |
+| Ayrı imzalı test adayı — 29 Aralık 2026 | **0.4.61** | [Başarılı otomatik derleme](https://github.com/SiRReaLSTaR/Anita/actions/runs/52413210851) · [Aday kaynak](https://github.com/SiRReaLSTaR/Anita/tree/a641fb964346087a30cf780680c70e51739b45c6) |
+
+Derleme ve otomatik testlerin başarılı olması, fiziksel cihaz testinin yerine geçmez. Yeni adayların kullanıcı onayı ayrıca doğrulanır.
+
+## Yetenekler
+
+### Doğrulanmış temel deneyim
+
+- **Doğal sesli sohbet:** Gemini Live ile karşılıklı Türkçe konuşma ve isteğe bağlı internet araştırması.
+- **Yüzen ANITA:** Diğer uygulamaların üzerinde görüntülenebilen, taşınabilir holografik avatar; sesli uyandırma ve uyku modu.
+- **Cihaz kontrolü:** Yüklü uygulamaları adlarıyla açma, medya sesi, ekran parlaklığı ve şarj durumu.
+- **Ekran işlemleri:** Ekran görüntüsü alma ve Android paylaşım panelini açma.
+- **Karakter:** Samimi, dobra, gerektiğinde eleştirel ve saygılı iletişim.
+
+### Yeni geliştirmeler — cihaz doğrulaması bekleyen yetenekler
+
+| Yetenek | Kapsam |
+| :--- | :--- |
+| Profesyonel prompt ve araştırma kartları | Kopyalanabilir içerik, kısa yanıtlar ve kaynak gösterimi. |
+| Uygulama içi arama | Desteklenen servislerde arama başlatma. |
+| Ekran zekâsı ve Kalem | Ekranı veya kullanıcının seçtiği bölgeyi analiz etme, metni çevirme. |
+| Yerel hafıza | Açıkça kaydedilen kısa notları listeleme ve silme. |
+| Takvim | Cihazda görünür takvimi okuma ve kullanıcının kaydedeceği etkinlik taslağını açma. |
+| Hava durumu ve döviz | Kaynaklı hava tahmini ve günlük referans birim kur bilgisi (0.4.60 ile eklendi; anlık banka kuru değildir). |
+
+## Gizlilik ve kullanıcı kontrolü
+
+ANITA'nın hedefi, cihazda yapılabilen işlemleri yerel tutmak ve bulut özelliklerini açık tercihe bağlamaktır.
+
+- Gemini bağlantısı kullanıcı tarafından etkinleştirilir; erişim anahtarı Android'in korumalı yerel depolamasında saklanır.
+- Live açıkken mikrofon sesi Google'a iletilir. Cihaz komutu daha sonra yerel olarak uygulanmış olsa da ses girdisi gönderilmiş olabilir.
+- Ekran analizi ve çeviri Gemini'ye bir ekran görüntüsü; Kalem ise seçilen görüntü bölgesini gönderir. Hassas içeriklerde bu işlevleri kullanmadan önce aktarımı dikkate alın.
+- Yerel hafıza varsayılan olarak paylaşılmaz. İsteğe bağlı Gemini bağlam paylaşımı ayrı bir tercihtir.
+- APK yedeği uygulama verilerinin yedeği değildir; uygulamanın kaldırılması yerel notları silebilir.
+- Ücretli kullanım istenmiyorsa faturalandırması kapalı bir Google AI Studio projesi kullanılmalıdır. Sağlayıcı kotaları değişebilir; sınırsız veya ücretsiz hizmet garantisi verilmez.
+
+## İlk kullanım
+
+1. Uyumlu **imzalı APK** dosyasını yalnızca güvenilir proje derlemesinden edinin. [GitHub Actions](https://github.com/SiRReaLSTaR/Anita/actions) üzerinden sürüm, bütünlük ve imza bilgilerini kontrol edin.
+2. Cihazdaki mevcut sürümü kaldırmadan güncelleme yapın; paket kimliği ve imza eşleşmeli, yeni sürümün sürüm kodu uygun olmalıdır.
+3. ANITA içinden **Gemini ayarları** bölümünü açın ve kendi API anahtarınızı girin.
+4. Kullanacağınız özellikler için gerekli Android izinlerini verin; Yüzen ANITA ve Live tercihlerini etkinleştirin.
+
+Örnek komutlar:
+
+| Komut | Beklenen işlem |
+| :--- | :--- |
+| “Anita” | Sesli uyandırma |
+| “YouTube” / “Instagram” | Uygulamayı açma |
+| “Karart” / “Parlat” | Ekran parlaklığı |
+| “Sesi kıs” / “Sesi fulle” | Medya sesini ayarlama |
+| “Şarj kaç?” | Pil yüzdesini söyleme |
+| “Uyku modu” | Canlı dinlemeyi duraklatma |
+| “Ekran görüntüsü al” | Görüntü yakalama |
+
+## Geliştirme
+
+Android Java katmanı cihaz işlemlerini, izinleri ve ses akışını yönetir. Web tabanlı görsel arayüz avatarı ve kontrol merkezini sunar; Gemini Live doğal sesli etkileşimi, yerel komut motoru ise cihaz işlemlerini üstlenir.
+
+```text
+ANITA
+├── visual-lab/                 Arayüz, avatar ve kartlar
+│   ├── android-test/           Android uygulaması ve komut motoru
+│   ├── tests/                  JavaScript testleri
+│   └── build.py                Arayüz derleme adımı
+├── .github/workflows/          İmzalı APK ve otomatik testler
+├── CLAUDE.md                   Geliştirme ve sürüm kuralları
+├── CHANGELOG.md                Erken sürüm geçmişi
+└── MIGRATION.md                Proje kökeni ve aktarım notları
+```
+
+**Teknik temel:** Android 8+ (API 26), SDK 35, JDK 21, Java, HTML/CSS/JavaScript ve Gemini API. Gerçek cihazda uyumluluk ayrıca test edilir.
+
+Derleme için [geliştirme kuralları](CLAUDE.md), [Android derleme betiği](visual-lab/android-test/build.sh) ve [iş akışları](.github/workflows/) kullanılmalıdır. Sürüm geçmişi: [etiketler](https://github.com/SiRReaLSTaR/Anita/tags).
+
+**Test ilkesi:** Her değişiklik ayrı dalda geliştirilir; derleme, otomatik kontroller ve imza doğrulaması ardından fiziksel cihazda işlevler sınanır. Bilinen test eksikleri [CLAUDE.md](CLAUDE.md) içerisinde kayıtlıdır.
+
+## Yol haritası
+
+- [ ] Yerel komutlarda daha hızlı ve güvenilir ilk tepki
+- [ ] Kullanıcı kontrollü hafıza dışa aktarma / geri yükleme
+- [ ] Takvim ve hatırlatıcıların gerçek cihazda doğrulanması
+- [ ] Daha seçici ve güvenilir kaynaklı araştırma
+- [ ] Cihaz içi ses ve ekran işleme yeteneklerinin değerlendirilmesi
+
+---
+
+## English overview
+
+ANITA is a voice-first personal AI assistant for Android, developed by WHİTE AI. It combines a floating animated companion, Gemini Live conversation, local device commands and an evolving set of user-controlled skills. The project is currently in active development; a successful CI build is not considered a substitute for physical-device validation.
+
+Original license text is retained in [visual-lab/LICENSE.txt](visual-lab/LICENSE.txt). The repository is private; this document does not grant additional distribution rights.
+
+<div align="center">
+
+**WHİTE AI**  
+*Intelligence designed for everyday life.*
+
+</div>
