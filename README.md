@@ -12,7 +12,9 @@
 
 `ANDROID` · `VOICE-FIRST` · `PERSONAL AI` · `PRIVACY BY CHOICE`
 
-**Kullanımdaki sürüm: 0.4.60**
+**Kullanımdaki sürüm / Installed version: 0.4.60**
+
+Voice-first personal AI assistant for Android, combining a floating companion, natural conversation and permission-aware device control.
 
 [Proje durumu](#proje-durumu) · [Yetenekler](#yetenekler) · [İlk kullanım](#ilk-kullanım) · [Geliştirme](#geliştirme)
 
@@ -34,7 +36,7 @@ Her yeni yeteneğimizin ölçütü aynıdır: gerçek kullanımda işe yaraması
 
 | Durum | Sürüm | Kanıt |
 | :--- | :--- | :--- |
-| Kullanıcının cihazında bulunan güncel sürüm | **0.4.60** | [İmzalı derleme](https://github.com/SiRReaLSTaR/Anita/actions/runs/52406754328) |
+| Kullanıcının cihazında bulunan güncel sürüm | **0.4.60** | [İmzalı derleme](https://github.com/SiRReaLSTaR/Anita/actions/runs/52406754328) · [Kaynak](https://github.com/SiRReaLSTaR/Anita/tree/0a6d8cdd89f1ff906e7541ac1e0dc943e52c8a2f) |
 | Honor Pad 10 üzerinde kullanıcı tarafından doğrulanan önceki referans | **0.4.44** | [Kaynak etiketi](https://github.com/SiRReaLSTaR/Anita/tree/v0.4.44) |
 | Ana dalın uygulama kaynakları | **0.4.59** | [Takvim kaynak birleştirmesi](https://github.com/SiRReaLSTaR/Anita/commit/e00f80ad0095b4a5b2824e7f5652019fc9bba3e3) |
 | Ayrı imzalı test adayı — 29 Aralık 2026 | **0.4.61** | [Başarılı otomatik derleme](https://github.com/SiRReaLSTaR/Anita/actions/runs/52413210851) · [Aday kaynak](https://github.com/SiRReaLSTaR/Anita/tree/a641fb964346087a30cf780680c70e51739b45c6) |
@@ -110,9 +112,9 @@ ANITA
 
 **Teknik temel:** Android 8+ (API 26), SDK 35, JDK 21, Java, HTML/CSS/JavaScript ve Gemini API. Gerçek cihazda uyumluluk ayrıca test edilir.
 
-Derleme için [geliştirme kuralları](CLAUDE.md), [Android derleme betiği](visual-lab/android-test/build.sh) ve [iş akışları](.github/workflows/) kullanılmalıdır. Sürüm geçmişi: [etiketler](https://github.com/SiRReaLSTaR/Anita/tags).
+Derleme için [geliştirme kuralları](CLAUDE.md), [Android derleme betiği](visual-lab/android-test/build.sh) ve [iş akışları](.github/workflows/) kullanılmalıdır. Sürüm geçmişi: [CHANGELOG](CHANGELOG.md) · [etiketler](https://github.com/SiRReaLSTaR/Anita/tags). Geliştiriciler için: [katkı kuralları](CONTRIBUTING.md) · [güvenlik politikası](SECURITY.md).
 
-**Test ilkesi:** Her değişiklik ayrı dalda geliştirilir; derleme, otomatik kontroller ve imza doğrulaması ardından fiziksel cihazda işlevler sınanır. Bilinen test eksikleri [CLAUDE.md](CLAUDE.md) içerisinde kayıtlıdır.
+**Test ilkesi:** Her değişiklik ayrı dalda geliştirilir; derleme, otomatik kontroller ve imza doğrulaması ardından fiziksel cihazda işlevler sınanır. 0.4.60 kaynak kodunda 16 Java test grubu ve üç JavaScript sözdizimi kontrolü ayrıca doğrulandı (29 Aralık 2026). İki eski JavaScript davranış testi kırık ve henüz CI kapsamına alınmadı; [CLAUDE.md](CLAUDE.md) içinde kayıtlıdır. Bu kontroller fiziksel cihaz doğrulaması değildir.
 
 ## Yol haritası
 
