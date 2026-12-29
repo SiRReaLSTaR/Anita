@@ -12,6 +12,8 @@
 
 `ANDROID` · `VOICE-FIRST` · `PERSONAL AI` · `PRIVACY BY CHOICE`
 
+**Kullanımdaki sürüm: 0.4.60**
+
 [Proje durumu](#proje-durumu) · [Yetenekler](#yetenekler) · [İlk kullanım](#ilk-kullanım) · [Geliştirme](#geliştirme)
 
 </div>
@@ -32,9 +34,10 @@ Her yeni yeteneğimizin ölçütü aynıdır: gerçek kullanımda işe yaraması
 
 | Durum | Sürüm | Kanıt |
 | :--- | :--- | :--- |
-| Honor Pad 10 üzerinde kullanıcı tarafından doğrulanan referans | **0.4.44** | [Kaynak etiketi](https://github.com/SiRReaLSTaR/Anita/tree/v0.4.44) |
+| Kullanıcının cihazında bulunan güncel sürüm | **0.4.60** | [İmzalı derleme](https://github.com/SiRReaLSTaR/Anita/actions/runs/52406754328) |
+| Honor Pad 10 üzerinde kullanıcı tarafından doğrulanan önceki referans | **0.4.44** | [Kaynak etiketi](https://github.com/SiRReaLSTaR/Anita/tree/v0.4.44) |
 | Ana dalın uygulama kaynakları | **0.4.59** | [Takvim kaynak birleştirmesi](https://github.com/SiRReaLSTaR/Anita/commit/e00f80ad0095b4a5b2824e7f5652019fc9bba3e3) |
-| En yeni imzalı test adayı — 29 Aralık 2026 | **0.4.61** | [Başarılı otomatik derleme](https://github.com/SiRReaLSTaR/Anita/actions/runs/52413210851) · [Aday kaynak](https://github.com/SiRReaLSTaR/Anita/tree/a641fb964346087a30cf780680c70e51739b45c6) |
+| Ayrı imzalı test adayı — 29 Aralık 2026 | **0.4.61** | [Başarılı otomatik derleme](https://github.com/SiRReaLSTaR/Anita/actions/runs/52413210851) · [Aday kaynak](https://github.com/SiRReaLSTaR/Anita/tree/a641fb964346087a30cf780680c70e51739b45c6) |
 
 Derleme ve otomatik testlerin başarılı olması, fiziksel cihaz testinin yerine geçmez. Yeni adayların kullanıcı onayı ayrıca doğrulanır.
 
@@ -57,7 +60,7 @@ Derleme ve otomatik testlerin başarılı olması, fiziksel cihaz testinin yerin
 | Ekran zekâsı ve Kalem | Ekranı veya kullanıcının seçtiği bölgeyi analiz etme, metni çevirme. |
 | Yerel hafıza | Açıkça kaydedilen kısa notları listeleme ve silme. |
 | Takvim | Cihazda görünür takvimi okuma ve kullanıcının kaydedeceği etkinlik taslağını açma. |
-| Hava durumu ve döviz | Kaynaklı hava tahmini ve günlük referans birim kur bilgisi (0.4.61 adayı; anlık banka kuru değildir). |
+| Hava durumu ve döviz | Kaynaklı hava tahmini ve günlük referans birim kur bilgisi (0.4.60 ile eklendi; anlık banka kuru değildir). |
 
 ## Gizlilik ve kullanıcı kontrolü
 
