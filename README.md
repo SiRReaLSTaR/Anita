@@ -12,7 +12,7 @@
 
 `ANDROID` · `VOICE-FIRST` · `PERSONAL AI` · `PRIVACY BY CHOICE`
 
-**Son doğrulanan tablet sürümü / Last confirmed tablet test: 0.4.63**
+**Son açıldığı doğrulanan tablet sürümü / Last tablet launch confirmed: 0.4.66**
 
 Voice-first personal AI assistant for Android, combining a floating companion, natural conversation and permission-aware device control.
 
@@ -76,6 +76,10 @@ Derleme ve otomatik testlerin başarılı olması, fiziksel cihaz testinin yerin
 
 “Anita, 5 dakika sonra beni uyar”, “yarın saat 10 su içmeyi hatırlat”, “hatırlatıcılarımı söyle”, “hatırlatıcı 1 iptal et”.
 İlk kullanımda “hatırlatıcı ayarları” komutuyla bildirim ve kesin alarm izinlerini etkinleştir. Kuruldu onayı sadece cihazda alarm oluşturulduktan sonra verilir. Yüzen Live kapanmış olsa da Android bildirim gönderir; güç tasarrufu ve zorla durdurma teslimatı etkileyebilir. Kayıtlar cihazda saklanır, internet veya yeni API anahtarı gerekmez.
+
+### Karargâh Premium (0.4.67 adayı)
+
+Kullanıcının görsel onayıyla kavisli cam panel ve şeffaf çizgisiz hologram; yerel takvim/hatırlatıcı özetleri, gerçek hafıza notu kapasitesi. Yerel bilgiler yalnız çevrimdışı panelde gösterilir.
 
 ### Karargâh Modu (0.4.66 adayı)
 

@@ -2,6 +2,12 @@
 
 Bu belge geliştirme ve test paketlerini kaydeder; imzalı derleme ile fiziksel cihazda kabul ayrı aşamalardır.
 
+## 0.4.67 — Karargâh Premium test adayı (31 Aralık 2026)
+
+- Onaylanan uzay atmosferli, kavisli gerçekçi cam konsol; orijinal şeffaf ANITA avatarı, yapay yörünge çizgileri ve ızgara kaldırıldı.
+- Gerçek bekleyen hatırlatıcı ve izinli bugün takvim özetleri (en çok üç kayıt), gerçek not kapasitesi. Bu bilgiler cihaz içi kapalı WebView dışına aktarılmaz. Görsel cam zemin yalnız boş panelleri içerir, arayüz verileri ve düğmeler gerçek HTML.
+- Mevcut 0.4.66 davranışı korunur; fiziksel tablet kabulü ayrı.
+
 ## 0.4.66 — Karargâh Modu test adayı (31 Aralık 2026)
 
 - Ayrı, cihaz içi komuta ekranı: holografik ANITA, gerçek pil/parlaklık/ses/depolama, yerel hatırlatıcılar, izinli takvim, hafıza, araştırma ve kaynak sürümü.

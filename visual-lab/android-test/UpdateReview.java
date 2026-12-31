@@ -51,7 +51,7 @@ final class UpdateReview {
   HttpsURLConnection c=(HttpsURLConnection)new URL(address).openConnection();
   try{
    c.setRequestMethod("GET");c.setInstanceFollowRedirects(false);c.setConnectTimeout(7000);c.setReadTimeout(7000);
-   c.setRequestProperty("Accept","text/plain");c.setRequestProperty("User-Agent","ANITA-ReadOnly-Review/0.4.66");c.setUseCaches(false);
+   c.setRequestProperty("Accept","text/plain");c.setRequestProperty("User-Agent","ANITA-ReadOnly-Review/0.4.67");c.setUseCaches(false);
    if(c.getResponseCode()!=200||c.getContentLengthLong()>UpdateReviewSpec.MAX_FILE)throw new IOException("source unavailable");
    try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
     byte[] buf=new byte[4096];int count;

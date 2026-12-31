@@ -45,6 +45,7 @@ final class ReminderAccess {
   out.sort(Comparator.comparingLong((ReminderRecord r)->r.when).thenComparingInt(r->r.id));return out;
  }
  static synchronized int pendingCount(Context c){return records(c).size();}
+ static synchronized List<ReminderRecord> pendingPreview(Context c){List<ReminderRecord> rs=records(c);return new ArrayList<>(rs.subList(0,Math.min(3,rs.size())));}
  private static boolean save(Context c,List<ReminderRecord> rs,int next){
   Set<String> data=new HashSet<>();for(ReminderRecord r:rs)data.add(r.encode());
   SharedPreferences.Editor e=prefs(c).edit().putStringSet(ENTRIES,data);

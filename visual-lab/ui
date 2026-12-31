@@ -159,7 +159,7 @@ body[data-avatar-palette="red"] #bust{filter:drop-shadow(0 0 6px #cc33496e)}
 </style>
 <button hidden id="resetview">Önizlemeyi kapat</button><div id="viewport"><div id="desk">Yüzen pencere denemesi</div>
 <div id="app">
-<header><b><i data-i="mark"></i>ANITA</b><small>LAB 0.4.66</small><nav>
+<header><b><i data-i="mark"></i>ANITA</b><small>LAB 0.4.67</small><nav>
 <button id="expand" aria-label="Portreyi büyüt" data-i="full"></button><button id="gallery" aria-label="Konseptler" data-i="gallery"></button><button id="settings" aria-label="Ayarlar" data-i="settings"></button><button id="float" aria-label="Yüzen panel" data-i="float"></button><button hidden id="min" aria-label="Simgeye küçült" data-i="min"></button>
 </nav></header>
 <main><section id="hero"><div id="field"><div id="art"><img id="portrait" src="tul-overlay.webp" alt="ANITA" draggable="false"><canvas id="bust" aria-label="Tül"></canvas><canvas id="light" aria-hidden="true"></canvas></div></div>

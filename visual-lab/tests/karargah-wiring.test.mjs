@@ -21,3 +21,15 @@ test('real local data and explicit review stay separate from ordinary chat',()=>
  assert.match(hq,/setPositiveButton\("İncele"/);
  assert.doesNotMatch(hq,/WebChromeClient|ACTION_CALL|ACTION_SEND|Runtime\.getRuntime/);
 });
+test('approved cockpit plate is local, no wireframe rings, native lists stay on device',()=>{
+ const page=readFileSync(new URL('../karargah.html',import.meta.url),'utf8');
+ const hq=load('KarargahActivity.java');
+ assert.match(page,/karargah-deck\.webp/);
+ assert.match(load('build.sh'),/karargah-deck\.webp/);
+ assert.match(hq,/HOME\+"karargah-deck\.webp"/);
+ assert.doesNotMatch(page,/class="orbit|class="projector"/);
+ assert.match(hq,/ReminderAccess\.pendingPreview/);
+ assert.match(hq,/CalendarAccess\.todayPreview/);
+ assert.match(page,/id="reminderRows"/);
+ assert.match(page,/id="calendarRows"/);
+});

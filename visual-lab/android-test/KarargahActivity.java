@@ -47,6 +47,7 @@ public final class KarargahActivity extends Activity {
     String url=r.getUrl().toString();
     try{
      if(url.equals(HOME+"karargah.html"))return new WebResourceResponse("text/html","UTF-8",getAssets().open("karargah.html"));
+     if(url.equals(HOME+"karargah-deck.webp"))return new WebResourceResponse("image/webp",null,getAssets().open("karargah-deck.webp"));
      if(url.equals(HOME+"tul-overlay.webp"))return new WebResourceResponse("image/webp",null,getAssets().open("tul-overlay.webp"));
      if(url.equals(HOME+"tul-human.webp"))return new WebResourceResponse("image/webp",null,getAssets().open("tul-human.webp"));
     }catch(IOException ignored){}
@@ -95,7 +96,19 @@ public final class KarargahActivity extends Activity {
    d.put("screenPermission",AnitaScreen.active!=null);d.put("brightnessPermission",Settings.System.canWrite(this));
    d.put("reminders",ReminderAccess.pendingCount(this));d.put("alarmReady",ReminderAccess.notifications(this)&&ReminderAccess.exact(this));
    d.put("calendarAllowed",CalendarAccess.allowed(this));int count=CalendarAccess.countToday(this);if(count>=0)d.put("calendar",count);
-   d.put("memory",Lab.notes(this).size());
+   // Up to three user-visible entries remain in the offline WebView; no prompt or transmission.
+   org.json.JSONArray reminders=new org.json.JSONArray(), calendar=new org.json.JSONArray();
+   java.time.format.DateTimeFormatter fmt=java.time.format.DateTimeFormatter.ofPattern("dd MMM HH:mm",Locale.forLanguageTag("tr-TR"));
+   for(ReminderRecord r:ReminderAccess.pendingPreview(this)){
+    String when=fmt.format(java.time.Instant.ofEpochMilli(r.when).atZone(java.time.ZoneId.systemDefault()));
+    reminders.put(new JSONObject().put("title",r.title).put("time",when));
+   }
+   if(count>=0)for(CalendarCommand.Event e:CalendarAccess.todayPreview(this)){
+    String when=e.minute<0?"Tüm gün":String.format(Locale.ROOT,"%02d:%02d",e.minute/60,e.minute%60);
+    calendar.put(new JSONObject().put("title",e.title==null||e.title.trim().isEmpty()?"Başlıksız etkinlik":e.title).put("time",when));
+   }
+   d.put("reminderRows",reminders);d.put("calendarRows",calendar);
+   d.put("memory",Lab.notes(this).size());d.put("memoryCapacity",Memory.MAX_NOTES);
    SharedPreferences cfg=getSharedPreferences("gemini_settings",MODE_PRIVATE);
    boolean enabled=cfg.getBoolean("gemini_on",false)&&new GeminiKeyStore(this).hasKey();d.put("geminiEnabled",enabled);
    d.put("model",enabled?GeminiChat.Model.saved(cfg.getString("selected_model",null)).label:"Kapalı");
