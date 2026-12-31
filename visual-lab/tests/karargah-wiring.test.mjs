@@ -33,3 +33,18 @@ test('approved cockpit plate is local, no wireframe rings, native lists stay on 
  assert.match(page,/id="reminderRows"/);
  assert.match(page,/id="calendarRows"/);
 });
+test('HQ uses the same floating session, never a new microphone or Lab launch from Live button',()=>{
+ const hq=load('KarargahActivity.java'),floating=load('AnitaFloat.java');
+ const page=readFileSync(new URL('../karargah.html',import.meta.url),'utf8');
+ assert.match(page,/id="hqLiveButton"[^>]*data-action="live"/);
+ assert.match(hq,/case "live":/);
+ assert.match(hq,/AnitaFloat\.hqToggleLive\(/);
+ assert.match(hq,/AnitaFloat\.enable\(/);
+ assert.match(hq,/AnitaFloat\.stopHqOwned\(/);
+ assert.doesNotMatch(hq,/new GeminiLive\(|AudioRecord\(|new AnitaVoice\(/);
+ assert.match(floating,/KarargahLiveControl\.phase/);
+ assert.match(floating,/hqToggleLive\(/);
+ assert.match(floating,/pauseLive\(\)/);
+ assert.match(page,/window\.hqLive=/);
+ assert.match(hq,/window\.hqLive/);
+});

@@ -23,6 +23,44 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         if(closed||labVisible)return;
         if(!TabletActions.openNavigation(this,text))toast("Google Haritalar açılamadı. Uygulamanın yüklü ve etkin olduğundan emin ol.");
     }
+    // Karargâh is a controller of the existing service, never a competing microphone owner.
+    private long hqOwner;
+    static KarargahLiveControl.Phase hqPhase(){
+        AnitaFloat a=active;
+        if(a==null||a.closed)return KarargahLiveControl.Phase.OFF;
+        return KarargahLiveControl.phase(a.liveAllowed,a.live!=null,a.liveStarting,a.livePaused,a.resumePending,
+          a.liveSurfaceVisible(),a.busy||a.screenBusy||a.captureHidden,a.motion);
+    }
+    static boolean hqBegin(){
+        AnitaFloat a=active;
+        if(a==null||!a.liveAllowed||a.closed||!a.liveSurfaceVisible()||a.busy||a.screenBusy||a.captureHidden)return false;
+        if(!a.getSharedPreferences("gemini_settings",MODE_PRIVATE).getBoolean("gemini_on",false)||a.keys==null||!a.keys.hasKey())return false;
+        // A closing paused session may still exist; it resumes only after its ended callback.
+        if(a.liveStarting||a.resumePending)return true;
+        if(a.live!=null){if(a.livePaused)a.resumePending=true;return true;}
+        a.beginLive();return a.liveStarting;
+    }
+    static boolean hqToggleLive(){
+        AnitaFloat a=active;if(a==null||a.closed)return false;
+        switch(KarargahLiveControl.action(hqPhase())){
+         case START:return hqBegin();
+         case PAUSE:a.pauseLive();return true;
+         case CANCEL:a.stopLive();return true;
+         default:return false;
+        }
+    }
+    static boolean hqEnableExisting(boolean research,String selectedModel){
+        AnitaFloat a=active;if(a==null||a.closed||!a.liveSurfaceVisible()||a.busy||a.screenBusy)return false;
+        if(a.liveAllowed)return hqBegin();
+        if(!a.getSharedPreferences("gemini_settings",MODE_PRIVATE).getBoolean("gemini_on",false)||a.keys==null||!a.keys.hasKey())return false;
+        a.geminiOn=true;a.liveAllowed=true;a.liveResearch=research;a.liveModel=GeminiLive.savedModel(selectedModel);a.liveFallback=false;
+        return hqBegin();
+    }
+    static boolean stopHqOwned(long token){
+        AnitaFloat a=active;
+        if(a!=null&&token!=0&&a.hqOwner==token){a.stopSelf();return true;}
+        return false;
+    }
     static String hqVoiceStatus(){
         AnitaFloat a=active;
         if(a==null||a.closed)return "Yüzen ANITA kapalı";
@@ -119,6 +157,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     @Override public int onStartCommand(Intent intent,int flags,int id){
         if(intent==null||STOP.equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
         if(active==this)return START_NOT_STICKY;
+        hqOwner=intent.getLongExtra("hqOwner",0);
         String stage="Y01";
         wakeOn=intent.getBooleanExtra("wake",false);
         try{

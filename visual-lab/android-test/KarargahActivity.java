@@ -20,11 +20,15 @@ import org.json.JSONObject;
 /** Local-only optional command center. The WebView receives aggregate values and fixed actions only. */
 public final class KarargahActivity extends Activity {
  private static final String HOME="https://appassets.androidplatform.net/";
- private static final int CALENDAR_REQUEST=39;
+ private static final int CALENDAR_REQUEST=39,HQ_MIC=40;
  private final Handler main=new Handler(Looper.getMainLooper());
  private final ExecutorService reader=Executors.newSingleThreadExecutor(), review=Executors.newSingleThreadExecutor();
  private WebView page;
- private boolean resumed,closed,loading,reviewing;
+ private boolean resumed,closed,loading,reviewing,awaitingFloat;
+ private long hqOwner,requestStarted;
+ private String lastPhase="";
+ private static final long START_TIMEOUT=7000;
+ private final Runnable liveTick=this::tickLive;
  private final Runnable tick=()->refresh();
  static void open(Context c){
   try{c.startActivity(new Intent(c,KarargahActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP));}
@@ -53,16 +57,70 @@ public final class KarargahActivity extends Activity {
     }catch(IOException ignored){}
     return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
    }
-   @Override public void onPageFinished(WebView view,String url){if(url.equals(HOME+"karargah.html"))refresh();}
+   @Override public void onPageFinished(WebView view,String url){if(url.equals(HOME+"karargah.html")){lastPhase="";refresh();tickLive();}}
   });
   setContentView(root);page.loadUrl(HOME+"karargah.html");
  }
  public final class Bridge{
   @JavascriptInterface public void action(String action){runOnUiThread(()->act(action));}
  }
- @Override protected void onResume(){super.onResume();resumed=true;page.onResume();ReminderAccess.restore(this);refresh();}
- @Override protected void onPause(){resumed=false;main.removeCallbacks(tick);page.onPause();super.onPause();}
- @Override protected void onDestroy(){closed=true;resumed=false;main.removeCallbacksAndMessages(null);reader.shutdownNow();review.shutdownNow();page.removeJavascriptInterface("KarargahNative");page.destroy();super.onDestroy();}
+ @Override protected void onResume(){super.onResume();resumed=true;page.onResume();ReminderAccess.restore(this);refresh();lastPhase="";tickLive();}
+ @Override protected void onPause(){resumed=false;if(awaitingFloat){awaitingFloat=false;stopOwnFloat();}main.removeCallbacks(tick);main.removeCallbacks(liveTick);page.onPause();super.onPause();}
+ @Override protected void onDestroy(){closed=true;resumed=false;awaitingFloat=false;if(isFinishing())stopOwnFloat();main.removeCallbacksAndMessages(null);reader.shutdownNow();review.shutdownNow();page.removeJavascriptInterface("KarargahNative");page.destroy();super.onDestroy();}
+ private void stopOwnFloat(){
+  if(hqOwner==0)return;
+  if(!AnitaFloat.stopHqOwned(hqOwner)&&AnitaFloat.active==null)stopService(new Intent(this,AnitaFloat.class));
+  hqOwner=0;
+ }
+ private void tickLive(){
+  main.removeCallbacks(liveTick);if(closed||!resumed)return;
+  if(awaitingFloat){
+   if(android.os.SystemClock.elapsedRealtime()-requestStarted>START_TIMEOUT){awaitingFloat=false;stopOwnFloat();toast("Canlı sohbet başlatılamadı. İzinleri kontrol edip yeniden dene.");}
+   else if(AnitaFloat.active!=null&&AnitaFloat.hqBegin())awaitingFloat=false;
+  }
+  String phase=awaitingFloat?"connecting":AnitaFloat.hqPhase().name().toLowerCase(Locale.ROOT);
+  if(!phase.equals(lastPhase)){lastPhase=phase;page.evaluateJavascript("window.hqLive&&window.hqLive("+JSONObject.quote(phase)+")",null);}
+  main.postDelayed(liveTick,250);
+ }
+ private void hqLiveAction(){
+  if(!resumed||closed)return;
+  if(awaitingFloat){awaitingFloat=false;stopOwnFloat();lastPhase="";tickLive();return;}
+  KarargahLiveControl.Phase phase=AnitaFloat.hqPhase();
+  if(phase!=KarargahLiveControl.Phase.OFF){
+   if(!AnitaFloat.hqToggleLive())toast("ANITA şu anda başka bir işlem yapıyor veya mikrofon hazır değil.");
+   lastPhase="";tickLive();return;
+  }
+  SharedPreferences cfg=getSharedPreferences("gemini_settings",MODE_PRIVATE);
+  if(!cfg.getBoolean("gemini_on",false)||!new GeminiKeyStore(this).hasKey()){toast("Önce ANITA ana ekranındaki Gemini ayarlarından bağlantıyı aç.");return;}
+  if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},HQ_MIC);return;}
+  if(!Settings.canDrawOverlays(this)){
+   new AlertDialog.Builder(this).setTitle("Yüzen ANITA izni").setMessage("Karargâh, aynı Live motorunu kullanmak için Android'in diğer uygulamaların üzerinde gösterme iznine ihtiyaç duyar. İzni açıp yeniden dene.")
+    .setNegativeButton("Vazgeç",null).setPositiveButton("Ayarlar",(d,w)->{
+      try{startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,android.net.Uri.parse("package:"+getPackageName())));}catch(RuntimeException e){toast("Android uygulama ayarlarından izni aç.");}
+     }).show();return;
+  }
+  android.widget.CheckBox research=new android.widget.CheckBox(this);
+  research.setText("Live internet araştırması (Google Search)");research.setChecked(false);
+  android.widget.CheckBox wake=new android.widget.CheckBox(this);wake.setText("Duraklatınca Anita diyerek yeniden uyandır (cihaz içi)");wake.setChecked(true);
+  android.widget.LinearLayout options=new android.widget.LinearLayout(this);options.setOrientation(android.widget.LinearLayout.VERTICAL);
+  int pad=(int)(18*getResources().getDisplayMetrics().density);options.setPadding(pad,0,pad,0);options.addView(research);options.addView(wake);
+  String selected=GeminiLive.savedModel(cfg.getString("selected_live_model",null));
+  new AlertDialog.Builder(this).setTitle("Karargâh · "+GeminiLive.modelLabel(selected))
+   .setMessage("Canlı sohbeti başlatınca mikrofon sesi Google Gemini Live'a gider. Mevcut Gemini kotası kullanılır; 60 saniye sessizlikte duraklar. Karargâh aynı Yüzen ANITA motorunu kullanır. Yeni açılan yüzen oturum Karargâhı kapattığında kapanır. Ücretli modele otomatik geçilmez.")
+   .setView(options).setNegativeButton("Vazgeç",null).setPositiveButton("Canlı sohbeti başlat",(d,w)->startHqLive(cfg,selected,research.isChecked(),wake.isChecked())).show();
+ }
+ private void startHqLive(SharedPreferences cfg,String model,boolean research,boolean wake){
+  if(!resumed||closed)return;if(AnitaFloat.labVisible){toast("Ana ekranın mikrofonu kapanıyor. Biraz sonra tekrar dene.");return;}
+  if(AnitaFloat.active!=null){
+   if(!AnitaFloat.hqEnableExisting(research,model))toast("Mevcut ANITA oturumu henüz hazır değil.");
+   lastPhase="";tickLive();return;
+  }
+  try{
+   hqOwner=android.os.SystemClock.elapsedRealtimeNanos();
+   Intent i=AnitaFloat.enable(this,GeminiChat.Model.saved(cfg.getString("selected_model",null)),false,true,wake,true,research,model,false,false).putExtra("hqOwner",hqOwner);
+   startForegroundService(i);awaitingFloat=true;requestStarted=android.os.SystemClock.elapsedRealtime();lastPhase="";tickLive();
+  }catch(RuntimeException e){awaitingFloat=false;stopOwnFloat();toast("Canlı sohbet başlatılamadı. İzinleri kontrol et.");}
+ }
  private void refresh(){
   if(!resumed||closed||loading)return;
   main.removeCallbacks(tick);loading=true;
@@ -129,6 +187,7 @@ public final class KarargahActivity extends Activity {
   switch(action){
    case "close":finish();return;
    case "refresh":refresh();return;
+   case "live":hqLiveAction();return;
    case "assistant":startActivity(new Intent(this,Lab.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP));finish();return;
    case "maps":if(!TabletActions.openNavigation(this,"Harita"))toast("Google Haritalar açılamadı.");return;
    case "reminders":ReminderAccess.showSetup(this);return;
@@ -171,6 +230,7 @@ public final class KarargahActivity extends Activity {
  }
  @Override public void onRequestPermissionsResult(int code,String[] names,int[] results){
   super.onRequestPermissionsResult(code,names,results);
+  if(code==HQ_MIC){toast(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED?"Mikrofon izni açık. Live düğmesine tekrar dokun.":"Mikrofon izni verilmedi.");return;}
   if(code==ReminderAccess.REQUEST_NOTIFICATION){ReminderAccess.restore(this);refresh();return;}
   if(code==CALENDAR_REQUEST){toast(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED?"Takvim izni açık. Tekrar dokun.":"Takvim izni verilmedi.");refresh();}
  }

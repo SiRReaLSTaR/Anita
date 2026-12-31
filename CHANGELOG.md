@@ -2,6 +2,12 @@
 
 Bu belge geliştirme ve test paketlerini kaydeder; imzalı derleme ile fiziksel cihazda kabul ayrı aşamalardır.
 
+## 0.4.68 — Karargâh içinde Live test adayı (31 Aralık 2026)
+
+- Karargâh hologramına veya merkezdeki Live düğmesine dokunarak aynı Yüzen ANITA Gemini Live oturumunu başlat, duraklat, devam ettir veya bağlantıyı iptal et. Mevcut ses ve yerel komut akışı korunur; ikinci mikrofon oluşturulmaz.
+- Gerçek oturum durumuna bağlı dinleme/konuşma göstergesi; kişi isterse yeni oturum için mikrofon, yüzen mod izni ve Google araştırması seçer. Karargâh açıldığı için mikrofon kendiliğinden başlatılmaz.
+- 0.4.67 premium görseli ve yerel bilgi kartları korunur; gerçek tablet Live testi gerekir.
+
 ## 0.4.67 — Karargâh Premium test adayı (31 Aralık 2026)
 
 - Onaylanan uzay atmosferli, kavisli gerçekçi cam konsol; orijinal şeffaf ANITA avatarı, yapay yörünge çizgileri ve ızgara kaldırıldı.
