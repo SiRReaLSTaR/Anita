@@ -61,7 +61,7 @@ jobs:
           javac -cp "$json_jar:$RUNNER_TEMP/testclasses" -d "$RUNNER_TEMP/testclasses" UpdateReview.java GeminiChat.java UpdateReviewPayloadFixtures.java "$RUNNER_TEMP/UpdateBuildSource.java"
           java -cp "$RUNNER_TEMP/testclasses:$json_jar" com.white.anita.UpdateReviewPayloadFixtures
           ANITA_SOURCE_SHA="$GITHUB_SHA" ANITA_UNSIGNED=1 ANITA_RELEASE=1 ANITA_WAKE_DEPS="$RUNNER_TEMP/anita-deps" ANITA_WAKE_MODEL="$RUNNER_TEMP/anita-model" bash build.sh "$RUNNER_TEMP/anita-unsigned.apk"
-      - name: Render and verify Karargah tablet and phone layouts (landscape must fit without scrolling)
+      - name: Render and verify Karargah tablet and phone layouts (landscape fit and non-overlapping avatar)
         shell: bash
         run: |
           set -euo pipefail
