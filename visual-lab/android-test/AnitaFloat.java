@@ -83,6 +83,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
 
     
     private GeminiChat.Model lookModel;
+    private boolean reviewBusy;
     private boolean allowSystem,systemOnly,geminiOn,busy,registered,closed;
     private int generation,side,startX,startY,slop;
     private float downX,downY;
@@ -654,6 +655,8 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         avatarEvent("heard",value);
         if(LiveModeCommand.start(value)){beginLive();return;}
         if(NavigationCommand.parse(value)!=null){openNavigation(value);return;}
+        UpdateReviewSpec.Scope scope=UpdateReviewSpec.parse(value);
+        if(scope!=null){requestUpdateReview(scope,null);return;}
         ReminderCommand reminder=ReminderCommand.parse(value,java.time.LocalDateTime.now());
         if(reminder!=null){handleReminder(reminder,null);return;}
         Memory memory=Memory.parse(value);
@@ -826,6 +829,8 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                     if(liveLocalProbe)showCrosscheck(crosscheck.cloud(LocalShortCommand.normalizedIntent(text),android.os.SystemClock.elapsedRealtime()));
                     if(LiveModeCommand.pause(text)){live.localCommandFeedback();pauseLive();return;}
                     if(screenBusy||captureHidden)return;
+                    UpdateReviewSpec.Scope scope=UpdateReviewSpec.parse(text);
+                    if(scope!=null){liveAddressUntil=0;live.localCommandFeedback();requestUpdateReview(scope,live);return;}
                     ReminderCommand reminder=ReminderCommand.parse(text,java.time.LocalDateTime.now());
                     if(reminder!=null){liveAddressUntil=0;live.localCommandFeedback();handleReminder(reminder,live);return;}
                     FactData.Query fact=FactData.parse(text);
@@ -876,6 +881,8 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         if(session==null||!liveSurfaceVisible()||screenBusy||captureHidden)return;
         session.localCommandFeedback();closeCards();
         if(NavigationCommand.parse(cmd)!=null){openNavigation(cmd);return;}
+        UpdateReviewSpec.Scope scope=UpdateReviewSpec.parse(cmd);
+        if(scope!=null){requestUpdateReview(scope,session);return;}
         ReminderCommand reminder=ReminderCommand.parse(cmd,java.time.LocalDateTime.now());
         if(reminder!=null){handleReminder(reminder,session);return;}
         Memory memory=Memory.parse(cmd);
@@ -936,6 +943,30 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         }
     }
     /** Only an activity can ask for a permission, so the app is opened for it. */
+    private void requestUpdateReview(UpdateReviewSpec.Scope scope,GeminiLive session){
+        if(reviewBusy){toast("Güncelleme incelemesi zaten sürüyor.");return;}
+        if(!geminiOn){toast("Güncelleme modu için ANITA’da Gemini’yi aç.");return;}
+        if(!cardAllowed())return;
+        reviewBusy=true;final int turn=session==null?0:session.speechCount();final GeminiChat.Model model=lookModel;
+        toast("Güncelleme modu · Public GitHub kaynakları okunuyor. Seçili Gemini kotası kullanılır.");
+        new Thread(()->{
+            UpdateReview.Report report=null;String failure=null;
+            try{report=UpdateReview.run(scope,model,keys.read());}
+            catch(UpdateReview.ReviewException|GeminiChat.ChatException ex){failure=ex.getMessage();}
+            catch(Exception ex){failure="Kod incelemesi tamamlanamadı. Bağlantıyı ve Gemini anahtarını kontrol et.";}
+            final UpdateReview.Report result=report;final String error=failure;
+            main.post(()->{
+                reviewBusy=false;if(closed||!cardAllowed()||!geminiOn)return;
+                if(error!=null){toast(error);return;}
+                HoloCard[] card=new HoloCard[1];
+                try{card[0]=PromptCard.view(overlayContext,"pen","Güncelleme Modu",result.card,()->closeCard(card[0]));addCard(card[0],null,"ANITA Güncelleme");}
+                catch(RuntimeException ex){closeCard(card[0]);toast("Güncelleme kartı açılamadı.");return;}
+                if(session!=null&&session==live&&!livePaused&&session.factCurrent(turn)){
+                    voice.stopSpeech();localFeedbackSpeech=true;session.pauseForLocalScreenshot(true);voice.speak(result.speech);
+                }else if(session==null&&live==null&&!livePaused&&!voice.isListening())voice.speak(result.speech);
+            });
+        },"AnitaUpdateReview").start();
+    }
     private void handleReminder(ReminderCommand command,GeminiLive session){
         ReminderAccess.Reply result=ReminderAccess.run(this,command);
         if(!result.secret)toast(result.text);

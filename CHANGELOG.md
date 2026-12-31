@@ -2,6 +2,12 @@
 
 Bu belge geliştirme ve test paketlerini kaydeder; imzalı derleme ile fiziksel cihazda kabul ayrı aşamalardır.
 
+## 0.4.65 — Güncelleme Modu test adayı (31 Aralık 2026)
+
+- “Anita, güncelleme modu”: imzalı APK'nın ait olduğu GitHub commit'inden seçili tam public kaynak dosyalarını salt okunur indirir. Ses, tablet, hatırlatıcı ve harita kapsamları seçilebilir.
+- Seçili Gemini modeline tek kod inceleme isteği; rapor okunabilir/kopyalanabilir kartta, dosya listesi ve kaynak commit ile sunulur. AI önerileri test edilmemiştir.
+- GitHub anahtarı, özel depo erişimi, yazma veya otomatik güncelleme yok. Kod verisi dışında not, sohbet veya hesap bilgisi gönderilmez. Fiziksel Gemini ve tablet testi gerekir.
+
 ## 0.4.64 — Yerel hatırlatıcı test adayı (31 Aralık 2026)
 
 - ANITA'nın cihaz içindeki gerçek, tek seferlik hatırlatıcıları. Bildirim ve kesin alarm izni gerektirir; izin yoksa kurulduğunu iddia etmez.

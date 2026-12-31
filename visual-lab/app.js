@@ -194,6 +194,7 @@ function submitChat(raw,spoken){
  if(!value||liveActive||geminiBusy||voicePhase==='starting'||voicePhase==='listening'||voicePhase==='processing')return false
  if(!spoken&&voicePhase!=='idle')return false
  say(value,true)
+ if(geminiBridge&&typeof geminiBridge.updateReview==='function'&&geminiBridge.updateReview(value,spoken))return true
  if(geminiBridge&&typeof geminiBridge.reminder==='function'&&geminiBridge.reminder(value,spoken))return true
  if(geminiBridge&&typeof geminiBridge.navigation==='function'&&geminiBridge.navigation(value))return true
  let m=value.match(/^(görev ekle|not al)[: ]+(.+)/iu)

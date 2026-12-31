@@ -27,7 +27,7 @@ public final class Lab extends Activity {
  private android.content.SharedPreferences geminiConfig;
  private final java.util.concurrent.ExecutorService geminiWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
  private final org.json.JSONArray geminiHistory=new org.json.JSONArray();
- private boolean geminiOn,geminiBusy,closed;
+ private boolean geminiOn,geminiBusy,closed,reviewBusy;
  private android.app.AlertDialog geminiDialog;
  private static final String GEMINI_CONSENT=
     "Yazılı ve Konuş düğmeli sohbette yalnızca metin (yazdığın veya sesinden tanınan) ve en son Gemini mesajları Google’a gider. " +
@@ -38,6 +38,10 @@ public final class Lab extends Activity {
  public final class GeminiBridge {
   @JavascriptInterface public void configure(){runOnUiThread(()->openGeminiSettings());}
   @JavascriptInterface public void send(String text,boolean spoken){runOnUiThread(()->sendGemini(text,spoken));}
+  @JavascriptInterface public boolean updateReview(String text,boolean spoken){
+   UpdateReviewSpec.Scope scope=UpdateReviewSpec.parse(text);if(scope==null)return false;
+   runOnUiThread(()->{if(!closed&&foreground)requestUpdateReview(scope,spoken,null);});return true;
+  }
   @JavascriptInterface public boolean reminder(String text,boolean spoken){
    if(ReminderCommand.parse(text,java.time.LocalDateTime.now())==null)return false;
    runOnUiThread(()->{if(!closed&&foreground)handleReminder(text,spoken,false);});return true;
@@ -238,6 +242,8 @@ public final class Lab extends Activity {
     @Override public void polite(){if(closed)return;personaOff(Lab.this);showControlStatus();}
     @Override public void userTurn(String text){
      if(closed||!foreground||live==null)return;
+     UpdateReviewSpec.Scope scope=UpdateReviewSpec.parse(text);
+     if(scope!=null){live.localCommandFeedback();requestUpdateReview(scope,true,live);return;}
      if(ReminderCommand.parse(text,java.time.LocalDateTime.now())!=null){handleReminder(text,true,true);return;}
      if(NavigationCommand.parse(text)!=null){live.localCommandFeedback();if(!TabletActions.openNavigation(Lab.this,text))floatNotice("Google Haritalar açılamadı. Uygulamanın yüklü ve etkin olduğundan emin ol.");}
     }
@@ -418,6 +424,28 @@ public final class Lab extends Activity {
   return c.getSharedPreferences("anita_appearance",MODE_PRIVATE).getBoolean("persona",false)?Persona.text(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)):"";
  }
  static void personaOff(android.content.Context c){c.getSharedPreferences("anita_appearance",MODE_PRIVATE).edit().putBoolean("persona",false).apply();}
+ private void requestUpdateReview(UpdateReviewSpec.Scope scope,boolean spoken,GeminiLive session){
+  if(reviewBusy||geminiBusy){floatNotice("Başka bir Gemini isteği sürüyor.");return;}
+  if(!geminiOn){floatNotice("Güncelleme modu için Gemini’yi ayarlardan aç.");return;}
+  reviewBusy=true;final GeminiChat.Model model=geminiModel;final int turn=session==null?0:session.speechCount();
+  floatNotice("Güncelleme modu · Public GitHub kaynakları okunuyor. Seçili Gemini kotası kullanılır.");
+  geminiWorker.execute(()->{
+   UpdateReview.Report report=null;String failure=null;
+   try{report=UpdateReview.run(scope,model,geminiKeys.read());}
+   catch(UpdateReview.ReviewException|GeminiChat.ChatException ex){failure=ex.getMessage();}
+   catch(Exception ex){failure="Kod incelemesi tamamlanamadı. Bağlantıyı ve Gemini anahtarını kontrol et.";}
+   final UpdateReview.Report result=report;final String error=failure;
+   runOnUiThread(()->{
+    reviewBusy=false;if(closed||!foreground||!geminiOn)return;
+    if(error!=null){floatNotice(error);return;}
+    showTextCard("pen","Güncelleme Modu",result.card);
+    if(spoken&&(session==null&&live==null||session!=null&&session==live&&session.factCurrent(turn))){
+     if(session!=null){voice.stopSpeech();reminderSpeechSession=session;session.pauseForLocalScreenshot(true);}
+     voice.speak(result.speech);
+    }
+   });
+  });
+ }
  private void finishReminderSpeech(){
   GeminiLive session=reminderSpeechSession;reminderSpeechSession=null;
   if(session!=null&&session==live)session.pauseForLocalScreenshot(false);
@@ -438,6 +466,8 @@ public final class Lab extends Activity {
  }
  private void sendGemini(String raw,boolean spoken){
   if(closed)return;
+  UpdateReviewSpec.Scope scope=UpdateReviewSpec.parse(raw);
+  if(scope!=null&&foreground){if(live!=null)live.localCommandFeedback();requestUpdateReview(scope,spoken,live);return;}
   if(foreground&&handleReminder(raw,spoken,live!=null))return;
   NavigationCommand navigation=NavigationCommand.parse(raw);
   if(navigation!=null&&foreground){
@@ -635,9 +665,10 @@ public final class Lab extends Activity {
   if(mic!=null)mic.deny();if(files!=null)files.onReceiveValue(null);
   if(page.getParent() instanceof ViewGroup)((ViewGroup)page.getParent()).removeView(page);page.destroy();super.onDestroy();
  }
-    private void showPromptDialog(String text){
+    private void showPromptDialog(String text){showTextCard("prompt","",text);}
+    private void showTextCard(String mode,String title,String text){
         android.app.Dialog dialog=new android.app.Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        HoloCard card=PromptCard.view(this,text,dialog::dismiss);
+        HoloCard card=PromptCard.view(this,mode,title,text,dialog::dismiss);
         int width=Math.min(PromptCard.dp(this,260),getResources().getDisplayMetrics().widthPixels-PromptCard.dp(this,32)),max=getResources().getDisplayMetrics().heightPixels*3/4;
         dialog.setContentView(card.view,new ViewGroup.LayoutParams(width,max));
         card.height=px->{ViewGroup.LayoutParams lp=card.view.getLayoutParams();lp.height=Math.min(px,max);card.view.setLayoutParams(lp);dialog.getWindow().setLayout(width,lp.height);};

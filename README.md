@@ -75,6 +75,10 @@ Derleme ve otomatik testlerin başarılı olması, fiziksel cihaz testinin yerin
 “Anita, 5 dakika sonra beni uyar”, “yarın saat 10 su içmeyi hatırlat”, “hatırlatıcılarımı söyle”, “hatırlatıcı 1 iptal et”.
 İlk kullanımda “hatırlatıcı ayarları” komutuyla bildirim ve kesin alarm izinlerini etkinleştir. Kuruldu onayı sadece cihazda alarm oluşturulduktan sonra verilir. Yüzen Live kapanmış olsa da Android bildirim gönderir; güç tasarrufu ve zorla durdurma teslimatı etkileyebilir. Kayıtlar cihazda saklanır, internet veya yeni API anahtarı gerekmez.
 
+### Güncelleme Modu (0.4.65 adayı)
+
+“Anita, güncelleme modu” veya “güncelleme modu ses / tablet / hatırlatıcı / harita”. İmzalı APK içine gömülen GitHub commit'inden seçilen tam public dosyalar okunur, seçili Gemini modeline tek inceleme istekli çağrı yapılır (mevcut API kotasını kullanır). Kart dosyaları ve commit'i belirtir. Öneriler kullanıcıya sunulur, hiçbir kod çalıştırılmaz veya değiştirilmez; GitHub yazma yetkisi yoktur. Bu ilk kapsam bütün depoyu taramaz.
+
 ## Gizlilik ve kullanıcı kontrolü
 
 ANITA'nın hedefi, cihazda yapılabilen işlemleri yerel tutmak ve bulut özelliklerini açık tercihe bağlamaktır.
