@@ -38,6 +38,8 @@ public final class Lab extends Activity {
  public final class GeminiBridge {
   @JavascriptInterface public void configure(){runOnUiThread(()->openGeminiSettings());}
   @JavascriptInterface public void send(String text,boolean spoken){runOnUiThread(()->sendGemini(text,spoken));}
+  @JavascriptInterface public void karargah(){runOnUiThread(()->{if(!closed&&foreground)KarargahActivity.open(Lab.this);});}
+  @JavascriptInterface public boolean karargahCommand(String text){if(!KarargahCommand.open(text))return false;karargah();return true;}
   @JavascriptInterface public boolean updateReview(String text,boolean spoken){
    UpdateReviewSpec.Scope scope=UpdateReviewSpec.parse(text);if(scope==null)return false;
    runOnUiThread(()->{if(!closed&&foreground)requestUpdateReview(scope,spoken,null);});return true;
@@ -242,6 +244,7 @@ public final class Lab extends Activity {
     @Override public void polite(){if(closed)return;personaOff(Lab.this);showControlStatus();}
     @Override public void userTurn(String text){
      if(closed||!foreground||live==null)return;
+     if(KarargahCommand.open(text)){live.localCommandFeedback();KarargahActivity.open(Lab.this);return;}
      UpdateReviewSpec.Scope scope=UpdateReviewSpec.parse(text);
      if(scope!=null){live.localCommandFeedback();requestUpdateReview(scope,true,live);return;}
      if(ReminderCommand.parse(text,java.time.LocalDateTime.now())!=null){handleReminder(text,true,true);return;}
@@ -402,7 +405,7 @@ public final class Lab extends Activity {
    }catch(Exception ex){field.setError("Anahtar güvenli olarak kaydedilemedi.");}
   });
  }
- private static java.util.List<String> notes(android.content.Context c){
+ static java.util.List<String> notes(android.content.Context c){
   String saved=c.getSharedPreferences("anita_memory",MODE_PRIVATE).getString("notes","");
   java.util.List<String> notes=new java.util.ArrayList<>();
   if(!saved.isEmpty())java.util.Collections.addAll(notes,saved.split("\n"));
@@ -466,6 +469,7 @@ public final class Lab extends Activity {
  }
  private void sendGemini(String raw,boolean spoken){
   if(closed)return;
+  if(KarargahCommand.open(raw)&&foreground){if(live!=null)live.localCommandFeedback();KarargahActivity.open(this);return;}
   UpdateReviewSpec.Scope scope=UpdateReviewSpec.parse(raw);
   if(scope!=null&&foreground){if(live!=null)live.localCommandFeedback();requestUpdateReview(scope,spoken,live);return;}
   if(foreground&&handleReminder(raw,spoken,live!=null))return;

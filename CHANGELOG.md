@@ -2,6 +2,13 @@
 
 Bu belge geliştirme ve test paketlerini kaydeder; imzalı derleme ile fiziksel cihazda kabul ayrı aşamalardır.
 
+## 0.4.66 — Karargâh Modu test adayı (31 Aralık 2026)
+
+- Ayrı, cihaz içi komuta ekranı: holografik ANITA, gerçek pil/parlaklık/ses/depolama, yerel hatırlatıcılar, izinli takvim, hafıza, araştırma ve kaynak sürümü.
+- “Anita, karargâhı aç” veya ana ekrandaki Karargâh düğmesi. Tablet/telefon uyumlu; ana ekran ve yüzen avatar korunur.
+- Yerel veriler çevrimiçi web sayfasına aktarılmaz. Kod incelemesi yalnız açık onayla seçili Gemini kotasını kullanır; 0.4.65 istek şeması düzeltilmiştir.
+- Donanım ve canlı Gemini doğrulaması ayrı yapılacaktır.
+
 ## 0.4.65 — Güncelleme Modu test adayı (31 Aralık 2026)
 
 - “Anita, güncelleme modu”: imzalı APK'nın ait olduğu GitHub commit'inden seçili tam public kaynak dosyalarını salt okunur indirir. Ses, tablet, hatırlatıcı ve harita kapsamları seçilebilir.

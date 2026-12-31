@@ -43,15 +43,15 @@ final class UpdateReview {
   return new JSONObject()
    .put("systemInstruction",new JSONObject().put("parts",new JSONArray().put(new JSONObject().put("text",UpdateReviewSpec.RULES))))
    .put("contents",new JSONArray().put(GeminiChat.turn("user",evidence)))
-   .put("generationConfig",new JSONObject().put("maxOutputTokens",1400))
-   .put("thinkingConfig",new JSONObject().put("thinkingLevel","minimal"));
+   .put("generationConfig",new JSONObject().put("maxOutputTokens",1400)
+    .put("thinkingConfig",new JSONObject().put("thinkingLevel","minimal")));
  }
  private static byte[] get(String address,long deadline)throws IOException{
   if(System.nanoTime()>deadline||Thread.currentThread().isInterrupted())throw new IOException("timeout");
   HttpsURLConnection c=(HttpsURLConnection)new URL(address).openConnection();
   try{
    c.setRequestMethod("GET");c.setInstanceFollowRedirects(false);c.setConnectTimeout(7000);c.setReadTimeout(7000);
-   c.setRequestProperty("Accept","text/plain");c.setRequestProperty("User-Agent","ANITA-ReadOnly-Review/0.4.65");c.setUseCaches(false);
+   c.setRequestProperty("Accept","text/plain");c.setRequestProperty("User-Agent","ANITA-ReadOnly-Review/0.4.66");c.setUseCaches(false);
    if(c.getResponseCode()!=200||c.getContentLengthLong()>UpdateReviewSpec.MAX_FILE)throw new IOException("source unavailable");
    try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
     byte[] buf=new byte[4096];int count;

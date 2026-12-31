@@ -159,7 +159,7 @@ body[data-avatar-palette="red"] #bust{filter:drop-shadow(0 0 6px #cc33496e)}
 </style>
 <button hidden id="resetview">Önizlemeyi kapat</button><div id="viewport"><div id="desk">Yüzen pencere denemesi</div>
 <div id="app">
-<header><b><i data-i="mark"></i>ANITA</b><small>LAB 0.4.62</small><nav>
+<header><b><i data-i="mark"></i>ANITA</b><small>LAB 0.4.66</small><nav>
 <button id="expand" aria-label="Portreyi büyüt" data-i="full"></button><button id="gallery" aria-label="Konseptler" data-i="gallery"></button><button id="settings" aria-label="Ayarlar" data-i="settings"></button><button id="float" aria-label="Yüzen panel" data-i="float"></button><button hidden id="min" aria-label="Simgeye küçült" data-i="min"></button>
 </nav></header>
 <main><section id="hero"><div id="field"><div id="art"><img id="portrait" src="tul-overlay.webp" alt="ANITA" draggable="false"><canvas id="bust" aria-label="Tül"></canvas><canvas id="light" aria-hidden="true"></canvas></div></div>
@@ -169,7 +169,7 @@ body[data-avatar-palette="red"] #bust{filter:drop-shadow(0 0 6px #cc33496e)}
 <div id="log" aria-live="polite"><p><strong>ANITA</strong>“Çok beğendim” veya “Projeyi beğenmedim” yazıp yüzümdeki değişimi izle.</p></div>
 <div class="row"><button id="speak"><i data-i="mic"></i>Mikrofon dene</button><button class="glass" id="audio"><i data-i="audio"></i>Ses dene</button><button id="write"><i data-i="pen"></i>Yaz</button></div>
 <form><button type="button" aria-label="Belge seç" id="attach" data-i="clip"></button><input id="entry" placeholder="Mesaj yaz" autocomplete="off" maxlength="400" aria-label="Mesaj"><button aria-label="Gönder" id="send" data-i="send"></button></form>
-<div class="chat-mode"><small id="info">ANITA By WHİTE AI</small><button type="button" id="screenSettings" hidden>Ekran komutları</button><button type="button" id="apps" hidden>Uygulamalar</button><button type="button" id="nativeFloat" hidden>Yüzen ANITA</button><button type="button" id="gemini" hidden>Gemini kapalı · Ayarla</button><button type="button" id="live" hidden aria-pressed="false">Gemini Live</button><button type="button" id="geminiRetry" hidden>Yeniden dene</button><small id="geminiWait" role="status" hidden>Gemini yanıtı bekleniyor…</small></div></article>
+<div class="chat-mode"><small id="info">ANITA By WHİTE AI</small><button type="button" id="karargah" hidden>◈ Karargâh</button><button type="button" id="screenSettings" hidden>Ekran komutları</button><button type="button" id="apps" hidden>Uygulamalar</button><button type="button" id="nativeFloat" hidden>Yüzen ANITA</button><button type="button" id="gemini" hidden>Gemini kapalı · Ayarla</button><button type="button" id="live" hidden aria-pressed="false">Gemini Live</button><button type="button" id="geminiRetry" hidden>Yeniden dene</button><small id="geminiWait" role="status" hidden>Gemini yanıtı bekleniyor…</small></div></article>
 </main></div>
 <button hidden id="bubble" data-i="mark" aria-label="Paneli aç"></button>
 </div><dialog><div class="bar"><h2></h2><button id="close" aria-label="Kapat" data-i="close"></button></div><div id="details"></div></dialog>

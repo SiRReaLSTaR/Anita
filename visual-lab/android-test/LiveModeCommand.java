@@ -43,14 +43,14 @@ final class LiveModeCommand {
     static VoiceCommand bareApp(String raw){
         if(raw==null||raw.length()>70||raw.trim().endsWith("?")||start(raw)||pause(raw))return null;
         String user=raw.trim().replaceFirst("(?iu)^(?:hey +)?anita[\\s,.:!]+","").replaceFirst("(?iu)^(?:tamam|şimdi|simdi)[ ,:]+","");
-        if(UpdateReviewSpec.parse(raw)!=null||UpdateReviewSpec.parse(user)!=null||ReminderCommand.parse(raw,java.time.LocalDateTime.now())!=null||ReminderCommand.parse(user,java.time.LocalDateTime.now())!=null||NavigationCommand.parse(raw)!=null||NavigationCommand.parse(user)!=null||SystemCommand.parse(user)!=null||ScreenCommand.parse(user)!=null)return null;
+        if(KarargahCommand.open(raw)||KarargahCommand.open(user)||UpdateReviewSpec.parse(raw)!=null||UpdateReviewSpec.parse(user)!=null||ReminderCommand.parse(raw,java.time.LocalDateTime.now())!=null||ReminderCommand.parse(user,java.time.LocalDateTime.now())!=null||NavigationCommand.parse(raw)!=null||NavigationCommand.parse(user)!=null||SystemCommand.parse(user)!=null||ScreenCommand.parse(user)!=null)return null;
         VoiceCommand candidate=VoiceCommand.parse(user);
         if(candidate==null||candidate.kind!=VoiceCommand.Kind.NAME||normalized(user).split(" ").length>4)return null;
         return candidate;
     }
     static boolean fast(String raw){
         if(Memory.parse(raw)!=null)return false; // a note must not be cut short
-        if(NavigationCommand.parse(raw)!=null||ReminderCommand.parse(raw,java.time.LocalDateTime.now())!=null||UpdateReviewSpec.parse(raw)!=null)return false;
+        if(KarargahCommand.open(raw)||NavigationCommand.parse(raw)!=null||ReminderCommand.parse(raw,java.time.LocalDateTime.now())!=null||UpdateReviewSpec.parse(raw)!=null)return false;
         String cmd=stopOrCommand(raw);if(cmd==null){VoiceCommand bare=bareApp(raw);if(bare==null)return false;for(String key:AppNames.keys(bare.text,false))if(AppNames.canonical(key).matches("youtube|instagram|tiktok|whatsapp|opera|playstore|gemini|pinterest"))return true;return false;}if(cmd.isEmpty()||ScreenCommand.parse(cmd)!=null)return false;
         SystemCommand sys=SystemCommand.parse(cmd);if(sys!=null)return sys.kind==SystemCommand.Kind.BRIGHT_SET||sys.kind==SystemCommand.Kind.VOLUME_SET;
         VoiceCommand app=VoiceCommand.parse(cmd);return app!=null&&app.kind==VoiceCommand.Kind.OPEN&&normalized(cmd).matches(".+ ac");
@@ -90,6 +90,7 @@ final class LiveModeCommand {
         raw=raw.replaceFirst("(?iu) +a +[cç]([.!?]*)$"," aç$1");
         String n=normalized(raw);
         if(start(raw))return null;
+        if(KarargahCommand.open(raw))return raw.trim();
         if(Memory.parse(raw)!=null)return raw.trim();
         boolean addressed=n.matches("^(?:hey )?anita .+");
         String s=n.replaceFirst("^(?:hey )?anita +","");

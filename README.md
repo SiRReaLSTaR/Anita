@@ -12,7 +12,7 @@
 
 `ANDROID` · `VOICE-FIRST` · `PERSONAL AI` · `PRIVACY BY CHOICE`
 
-**Kullanımdaki sürüm / Installed version: 0.4.60**
+**Son doğrulanan tablet sürümü / Last confirmed tablet test: 0.4.63**
 
 Voice-first personal AI assistant for Android, combining a floating companion, natural conversation and permission-aware device control.
 
@@ -36,9 +36,11 @@ Her yeni yeteneğimizin ölçütü aynıdır: gerçek kullanımda işe yaraması
 
 | Durum | Sürüm | Kanıt |
 | :--- | :--- | :--- |
-| Kullanıcının cihazında bulunan güncel sürüm | **0.4.60** | [İmzalı derleme](https://github.com/SiRReaLSTaR/Anita/actions/runs/52406754328) · [Kaynak](https://github.com/SiRReaLSTaR/Anita/tree/0a6d8cdd89f1ff906e7541ac1e0dc943e52c8a2f) |
+| Önceki imzalı sürüm | **0.4.60** | [İmzalı derleme](https://github.com/SiRReaLSTaR/Anita/actions/runs/52406754328) · [Kaynak](https://github.com/SiRReaLSTaR/Anita/tree/0a6d8cdd89f1ff906e7541ac1e0dc943e52c8a2f) |
 | Honor Pad 10 üzerinde kullanıcı tarafından doğrulanan önceki referans | **0.4.44** | [Kaynak etiketi](https://github.com/SiRReaLSTaR/Anita/tree/v0.4.44) |
 | Ana dalın uygulama kaynakları | **0.4.59** | [Takvim kaynak birleştirmesi](https://github.com/SiRReaLSTaR/Anita/commit/e00f80ad0095b4a5b2824e7f5652019fc9bba3e3) |
+| Haritalar cihazda doğrulanan aday | **0.4.63** | [Kaynak](https://github.com/SiRReaLSTaR/Anita/tree/7369598f18f23f4e7aa199a3fceb880f2142378d) · [İmzalı derleme](https://github.com/SiRReaLSTaR/Anita/actions/runs/52943246268) |
+| Karargâh test adayı | **0.4.66** | Bu dal; fiziksel cihaz doğrulaması bekleniyor. |
 | Ayrı imzalı test adayı — 29 Aralık 2026 | **0.4.61** | [Başarılı otomatik derleme](https://github.com/SiRReaLSTaR/Anita/actions/runs/52413210851) · [Aday kaynak](https://github.com/SiRReaLSTaR/Anita/tree/a641fb964346087a30cf780680c70e51739b45c6) |
 
 Derleme ve otomatik testlerin başarılı olması, fiziksel cihaz testinin yerine geçmez. Yeni adayların kullanıcı onayı ayrıca doğrulanır.
@@ -74,6 +76,10 @@ Derleme ve otomatik testlerin başarılı olması, fiziksel cihaz testinin yerin
 
 “Anita, 5 dakika sonra beni uyar”, “yarın saat 10 su içmeyi hatırlat”, “hatırlatıcılarımı söyle”, “hatırlatıcı 1 iptal et”.
 İlk kullanımda “hatırlatıcı ayarları” komutuyla bildirim ve kesin alarm izinlerini etkinleştir. Kuruldu onayı sadece cihazda alarm oluşturulduktan sonra verilir. Yüzen Live kapanmış olsa da Android bildirim gönderir; güç tasarrufu ve zorla durdurma teslimatı etkileyebilir. Kayıtlar cihazda saklanır, internet veya yeni API anahtarı gerekmez.
+
+### Karargâh Modu (0.4.66 adayı)
+
+“Anita, karargâhı aç” veya ana ekrandaki Karargâh düğmesi. Ayrı cihaz içi komuta ekranında gerçek pil, parlaklık, medya sesi, depolama, hatırlatıcı, takvim, hafıza ve Gemini yapılandırması; projelerden salt okunur kaynak incelemesi. Eski ana ekran ve yüzen asistan korunur. Eksik izinler ve bilinmeyen veriler açıkça gösterilir; fiziksel cihaz doğrulaması gerekir.
 
 ### Güncelleme Modu (0.4.65 adayı)
 

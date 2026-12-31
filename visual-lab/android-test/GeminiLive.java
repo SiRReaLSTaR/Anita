@@ -76,7 +76,7 @@ final class GeminiLive implements AutoCloseable {
    String request=prompt.inputDone();
    sentenceEnded=false;voiceActivityStarted=false;firstInputAt=0;
    if(Persona.polite(text))listener.polite();
-   try{if((text==null||(ReminderCommand.parse(text,java.time.LocalDateTime.now())==null&&UpdateReviewSpec.parse(text)==null))&&LivePrompt.show(request)&&!prompt.last().isEmpty()){localCommandFeedback();prompt.discard();listener.promptText(prompt.last());}else if(text!=null&&(floating||NavigationCommand.parse(text)!=null||ReminderCommand.parse(text,java.time.LocalDateTime.now())!=null||UpdateReviewSpec.parse(text)!=null))listener.userTurn(text);}finally{pendingTranscript=false;deliverPrompt();}
+   try{if((text==null||(!KarargahCommand.open(text)&&ReminderCommand.parse(text,java.time.LocalDateTime.now())==null&&UpdateReviewSpec.parse(text)==null))&&LivePrompt.show(request)&&!prompt.last().isEmpty()){localCommandFeedback();prompt.discard();listener.promptText(prompt.last());}else if(text!=null&&(floating||KarargahCommand.open(text)||NavigationCommand.parse(text)!=null||ReminderCommand.parse(text,java.time.LocalDateTime.now())!=null||UpdateReviewSpec.parse(text)!=null))listener.userTurn(text);}finally{pendingTranscript=false;deliverPrompt();}
  }
  private volatile boolean localCapturePaused;
  private volatile LiveLocalProbe localProbe;

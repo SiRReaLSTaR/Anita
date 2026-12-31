@@ -194,6 +194,7 @@ function submitChat(raw,spoken){
  if(!value||liveActive||geminiBusy||voicePhase==='starting'||voicePhase==='listening'||voicePhase==='processing')return false
  if(!spoken&&voicePhase!=='idle')return false
  say(value,true)
+ if(geminiBridge&&typeof geminiBridge.karargahCommand==='function'&&geminiBridge.karargahCommand(value))return true
  if(geminiBridge&&typeof geminiBridge.updateReview==='function'&&geminiBridge.updateReview(value,spoken))return true
  if(geminiBridge&&typeof geminiBridge.reminder==='function'&&geminiBridge.reminder(value,spoken))return true
  if(geminiBridge&&typeof geminiBridge.navigation==='function'&&geminiBridge.navigation(value))return true
@@ -243,6 +244,7 @@ function screens(){
 }
 on('resetview',()=>{vp.removeAttribute('style');if(mini)restore();if(panel.classList.contains('float'))$('#float').click();$('#resetview').hidden=true})
 
+if(window.AnitaNative&&typeof window.AnitaNative.karargah==='function'){const hq=$('#karargah');hq.hidden=false;hq.onclick=()=>window.AnitaNative.karargah()}
 if(window.AnitaNative&&typeof window.AnitaNative.floating==="function"){const floating=$("#nativeFloat");floating.hidden=false;floating.onclick=()=>window.AnitaNative.floating()}
 
 if(window.AnitaNative&&typeof window.AnitaNative.apps==="function"){const apps=$("#apps");apps.hidden=false;apps.onclick=()=>window.AnitaNative.apps()}

@@ -23,6 +23,15 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         if(closed||labVisible)return;
         if(!TabletActions.openNavigation(this,text))toast("Google Haritalar açılamadı. Uygulamanın yüklü ve etkin olduğundan emin ol.");
     }
+    static String hqVoiceStatus(){
+        AnitaFloat a=active;
+        if(a==null||a.closed)return "Yüzen ANITA kapalı";
+        if(a.livePaused)return "Live duraklatıldı";
+        if(a.liveStarting)return "Live bağlanıyor";
+        if(a.live!=null&&a.liveSurfaceVisible())return "Live oturumu açık";
+        return a.wakeOn?"Yerel uyandırma hazır":"Dokunarak dinleme";
+    }
+    static String hqResearchStatus(){AnitaFloat a=active;return a==null||a.closed?"Yüzen mod kapalı":a.liveResearch?"Yüzen modda seçili":"Yüzen modda kapalı";}
     static void inLab(boolean shown){
         labVisible=shown;
         if(active!=null)active.visibility();
@@ -653,6 +662,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         if(closed||labVisible||busy||live!=null||liveStarting||avatar==null||avatar.getWindowVisibility()!=View.VISIBLE
            ||!Settings.canDrawOverlays(this))return;
         avatarEvent("heard",value);
+        if(KarargahCommand.open(value)){KarargahActivity.open(this);idle();refreshWake();return;}
         if(LiveModeCommand.start(value)){beginLive();return;}
         if(NavigationCommand.parse(value)!=null){openNavigation(value);return;}
         UpdateReviewSpec.Scope scope=UpdateReviewSpec.parse(value);
@@ -829,6 +839,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                     if(liveLocalProbe)showCrosscheck(crosscheck.cloud(LocalShortCommand.normalizedIntent(text),android.os.SystemClock.elapsedRealtime()));
                     if(LiveModeCommand.pause(text)){live.localCommandFeedback();pauseLive();return;}
                     if(screenBusy||captureHidden)return;
+                    if(KarargahCommand.open(text)){liveAddressUntil=0;live.localCommandFeedback();KarargahActivity.open(AnitaFloat.this);return;}
                     UpdateReviewSpec.Scope scope=UpdateReviewSpec.parse(text);
                     if(scope!=null){liveAddressUntil=0;live.localCommandFeedback();requestUpdateReview(scope,live);return;}
                     ReminderCommand reminder=ReminderCommand.parse(text,java.time.LocalDateTime.now());
@@ -880,6 +891,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         GeminiLive session=live;
         if(session==null||!liveSurfaceVisible()||screenBusy||captureHidden)return;
         session.localCommandFeedback();closeCards();
+        if(KarargahCommand.open(cmd)){KarargahActivity.open(this);return;}
         if(NavigationCommand.parse(cmd)!=null){openNavigation(cmd);return;}
         UpdateReviewSpec.Scope scope=UpdateReviewSpec.parse(cmd);
         if(scope!=null){requestUpdateReview(scope,session);return;}

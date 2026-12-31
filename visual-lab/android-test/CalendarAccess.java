@@ -39,6 +39,13 @@ final class CalendarAccess {
         }
     }
 
+    static int countToday(Context c){
+        if(!allowed(c))return -1;
+        long day=LocalDate.now().toEpochDay()+2440588;
+        Uri.Builder uri=Instances.CONTENT_BY_DAY_URI.buildUpon();ContentUris.appendId(uri,day);ContentUris.appendId(uri,day);
+        try(Cursor rows=c.getContentResolver().query(uri.build(),new String[]{Instances._ID},Instances.VISIBLE+"=1",null,null)){return rows==null?-1:rows.getCount();}
+        catch(RuntimeException e){return -1;}
+    }
     private static List<CalendarCommand.Event> events(Context c,LocalDate from,int days){
         // Julian days keep all-day events on their own date in every time zone.
         long first=from.toEpochDay()+2440588,last=first+days-1;
