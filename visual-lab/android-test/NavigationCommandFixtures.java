@@ -46,7 +46,12 @@ public final class NavigationCommandFixtures {
         n++;
         String uri=NavigationCommand.parse("Haritada A & B göster").mapsUrl();
         if(!uri.endsWith("query=A%20%26%20B"))throw new AssertionError(uri);n++;
-        if(NavigationCommand.parse("konumum").mapsUrl()!=null)throw new AssertionError();n++;
+        if(!"https://www.google.com/maps/@?api=1&map_action=map".equals(NavigationCommand.parse("konumum").mapsUrl()))throw new AssertionError("Current location must launch Maps directly");n++;
+        if(!"https://www.google.com/maps/dir/?api=1".equals(NavigationCommand.parse("yol tarifi").mapsUrl()))throw new AssertionError("No destination must launch Maps directions form");n++;
+        if(!"https://www.google.com/maps/dir/?api=1&destination=Mersin%20Forum&travelmode=driving".equals(NavigationCommand.parse("Araçla Mersin Forum'a yol tarifi").mapsUrl()))throw new AssertionError("Driving directions");n++;
+        cmd("Harita",NavigationCommand.Kind.CURRENT,"",NavigationCommand.Mode.NONE);
+        cmd("Anita, Google Haritalar",NavigationCommand.Kind.CURRENT,"",NavigationCommand.Mode.NONE);
+        ignore("Google Haritalar hakkında bilgi ver");
         if(!NavigationCommand.alternateDestination("Mersin Forumuna").equals("Mersin Forum"))throw new AssertionError("suffix fallback");n++;
         System.out.println(n+" navigation command fixtures passed");
     }

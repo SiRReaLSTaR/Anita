@@ -41,6 +41,8 @@ final class NavigationCommand {
         String s=raw.trim().replaceFirst("(?iu)^(?:hey +)?anita[\\s,.:!]+","").replaceFirst("[.!?]+$","").replaceAll(" +"," ").trim();
         if(s.isEmpty())return null;
         String f=fold(s);
+        if(f.matches("(?:harita|haritalar|google harita(?:lar)?|google maps|(?:google )?harita(?:lar|yi|lari)? ac)"))
+            return new NavigationCommand(Kind.CURRENT,"",Mode.NONE);
         if(f.matches("(?:su an |ben |benim )?(?:neredeyim|konum(?:um|umu)?(?: (?:goster|soyle|bildir))?|gps konum(?:um|umu)?(?: (?:goster|soyle|bildir))?|bulundugum (?:yeri|konumu) (?:goster|soyle|bildir))"))
             return new NavigationCommand(Kind.CURRENT,"",Mode.NONE);
         if(f.matches("(?:yol tarifi|rota(?: olustur)?|navigasyon(?: baslat)?)"))
@@ -97,7 +99,8 @@ final class NavigationCommand {
     /** External handoff from an explicit route/map request only. No user coordinates here. */
     String mapsUrl() {
         if(kind==Kind.MAP)return "https://www.google.com/maps/search/?api=1&query="+encode(destination);
-        if(kind!=Kind.ROUTE)return null;
+        if(kind==Kind.CURRENT)return "https://www.google.com/maps/@?api=1&map_action=map";
+        if(kind==Kind.DESTINATION_REQUIRED)return "https://www.google.com/maps/dir/?api=1";
         return "https://www.google.com/maps/dir/?api=1&destination="+encode(destination)
                +(mode==Mode.FOOT?"&travelmode=walking":mode==Mode.CAR?"&travelmode=driving":"");
     }

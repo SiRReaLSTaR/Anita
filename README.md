@@ -64,11 +64,11 @@ Derleme ve otomatik testlerin başarılı olması, fiziksel cihaz testinin yerin
 | Takvim | Cihazda görünür takvimi okuma ve kullanıcının kaydedeceği etkinlik taslağını açma. |
 | Hava durumu ve döviz | Kaynaklı hava tahmini ve günlük referans birim kur bilgisi (0.4.60 ile eklendi; anlık banka kuru değildir). |
 
-### Navigasyon geliştirme adayı (0.4.62)
+### Google Haritalar aday sürümü (0.4.63)
 
 - “Anita, neredeyim?”, “Haritada Mersin Forum AVM’yi göster”, “Mersin Forum’a yaya yol tarifi”, “Mersin Forum’a araçla yol tarifi”.
-- Fütüristik harita kartı; Dünya → ülke → şehir → hedef kamera geçişi, haritada sürükleme ve yakınlaştırma, Türkçe rota adımları, tahmini süre/mesafe ve Google Haritalar düğmesi.
-- Android'in adres sağlayıcısına ve internet harita servislerine bağlıdır. OpenStreetMap katkıda bulunanlara ve FOSSGIS/OSRM'ye atıf. Özel API anahtarı veya ücretli servis bağlanmadı. Konum yalnız bir istek için alınır; rota hesabı başlangıç ve hedefi sağlayıcıya iletir, sağlayıcı kayıt tutabilir. İzin yoksa veya servis yanıt vermezse durum açıklanır; Google Haritalar seçeneği korunur. Cihaz testi henüz gerekir.
+- Google Haritalar yüklüyse doğrudan ilgili aramayı, harita görünümünü veya yol tarifini açar. Başlangıç konumunu Google Haritalar kendi izinleriyle belirler.
+- ANITA'nın dahili haritası, GPS izni ve konum/rota servisleri bu paketten çıkarıldı. Yüzen Live, normal uygulama açma komutlarında olduğu gibi çalışmaya devam eder. Fiziksel cihaz testi gerekir.
 
 ## Gizlilik ve kullanıcı kontrolü
 

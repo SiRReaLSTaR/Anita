@@ -39,7 +39,7 @@ public final class Lab extends Activity {
   @JavascriptInterface public void send(String text,boolean spoken){runOnUiThread(()->sendGemini(text,spoken));}
   @JavascriptInterface public boolean navigation(String text){
    if(NavigationCommand.parse(text)==null)return false;
-   runOnUiThread(()->{if(!closed&&foreground&&!NavigationActivity.open(Lab.this,text))floatNotice("Harita açılamadı.");});return true;
+   runOnUiThread(()->{if(!closed&&foreground&&!TabletActions.openNavigation(Lab.this,text))floatNotice("Google Haritalar açılamadı. Uygulamanın yüklü ve etkin olduğundan emin ol.");});return true;
   }
   @JavascriptInterface public void screenSettings(){runOnUiThread(()->openScreenSettings());}
   @JavascriptInterface public void apps(){runOnUiThread(()->openAppCatalog());}
@@ -231,7 +231,7 @@ public final class Lab extends Activity {
    live=new GeminiLive(new GeminiLive.Listener(){
     @Override public void state(String phase,String detail){if(!closed&&live!=null){liveEvent(true,phase,detail);}}
     @Override public void polite(){if(closed)return;personaOff(Lab.this);showControlStatus();}
-    @Override public void userTurn(String text){if(!closed&&foreground&&live!=null&&NavigationCommand.parse(text)!=null){live.localCommandFeedback();if(!NavigationActivity.open(Lab.this,text))floatNotice("Harita açılamadı.");}}
+    @Override public void userTurn(String text){if(!closed&&foreground&&live!=null&&NavigationCommand.parse(text)!=null){live.localCommandFeedback();if(!TabletActions.openNavigation(Lab.this,text))floatNotice("Google Haritalar açılamadı. Uygulamanın yüklü ve etkin olduğundan emin ol.");}}
     @Override public void promptText(String text){if(closed||!foreground||live==null)return;showPromptDialog(text);}
     @Override public void researchSources(String detail){if(!closed&&live!=null)floatNotice(detail);}
     @Override public void ended(String message){ended(message,false);}
@@ -414,8 +414,8 @@ public final class Lab extends Activity {
   NavigationCommand navigation=NavigationCommand.parse(raw);
   if(navigation!=null&&foreground){
    if(live!=null)live.localCommandFeedback();
-   if(NavigationActivity.open(this,raw))geminiResult(true,"Harita açılıyor.");
-   else geminiResult(false,"Harita açılamadı.");
+   if(TabletActions.openNavigation(this,raw))geminiResult(true,"Google Haritalar açılıyor.");
+   else geminiResult(false,"Google Haritalar açılamadı. Uygulamanın yüklü ve etkin olduğundan emin ol.");
    return;
   }
   if(live!=null){geminiResult(false,"Önce Gemini Live sohbetini kapat.");return;}

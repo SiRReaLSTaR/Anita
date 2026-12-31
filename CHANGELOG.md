@@ -2,6 +2,12 @@
 
 Bu belge geliştirme ve test paketlerini kaydeder; imzalı derleme ile fiziksel cihazda kabul ayrı aşamalardır.
 
+## 0.4.63 — Doğrudan Google Haritalar test adayı (31 Aralık 2026)
+
+- Tablet denemesi ardından dahili navigasyon ekranı yerine doğrudan Google Haritalar uygulaması açılır.
+- Harita, konum, hedef arama ve yaya/araç yolu komutları tek cihaz yönlendirmesinden geçer. ANITA GPS izni istemez veya koordinat almaz.
+- Yüzen avatarın ve Live oturumunun dahili navigasyon nedeniyle duraklatılması kaldırıldı. Fiziksel tablet testi bekleniyor.
+
 ## 0.4.62 — Navigasyon test adayı (31 Aralık 2026)
 
 - Cihazda doğrulanan 0.4.60 kaynak tabanı korunarak geliştirilmiştir; 0.4.61 ayrı adayının deneysel kişilik değişiklikleri dahil edilmedi.

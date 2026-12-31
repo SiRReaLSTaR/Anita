@@ -19,21 +19,9 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     private static final String STOP="com.white.anita.STOP_FLOAT";
     static AnitaFloat active;
     static boolean labVisible;
-    private boolean navigationOpen;
-    private int navigationToken;
-    private GeminiLive navigationSession;
-    static void navigationStarted(int token){if(active!=null&&active.navigationToken==token)active.main.removeCallbacks(active.navigationTimeout);}
-    static void navigationFinished(int token){if(active!=null&&active.navigationToken==token)active.finishNavigation();}
-    private final Runnable navigationTimeout=()->{if(navigationOpen){toast("Harita açılamadı. ANITA içinde tekrar dene.");finishNavigation();}};
-    private void finishNavigation(){if(!navigationOpen)return;navigationOpen=false;main.removeCallbacks(navigationTimeout);if(live!=null&&live==navigationSession&&!livePaused)live.pauseForLocalScreenshot(false);navigationSession=null;refreshWake();postWakeRefresh();}
     private void openNavigation(String text){
-        if(navigationOpen||closed||labVisible)return;
-        navigationOpen=true;navigationToken++;navigationSession=live;
-        voice.cancelListening();voice.stopSpeech();
-        if(navigationSession!=null){navigationSession.localCommandFeedback();navigationSession.pauseForLocalScreenshot(true);}
-        refreshWake();
-        if(!NavigationActivity.open(this,text,navigationToken)){finishNavigation();toast("Harita açılamadı.");return;}
-        main.postDelayed(navigationTimeout,7000);
+        if(closed||labVisible)return;
+        if(!TabletActions.openNavigation(this,text))toast("Google Haritalar açılamadı. Uygulamanın yüklü ve etkin olduğundan emin ol.");
     }
     static void inLab(boolean shown){
         labVisible=shown;
@@ -485,7 +473,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     private void refreshWake(){
         if(handoff==null||closed)return;
         KeyguardManager keyguard=getSystemService(KeyguardManager.class);
-        boolean visible=!navigationOpen&&!labVisible&&!captureHidden&&avatar!=null&&avatar.isAttachedToWindow()&&
+        boolean visible=!labVisible&&!captureHidden&&avatar!=null&&avatar.isAttachedToWindow()&&
             avatar.getVisibility()==View.VISIBLE&&avatar.getWindowVisibility()==View.VISIBLE&&
             Settings.canDrawOverlays(this)&&(keyguard==null||!keyguard.isDeviceLocked());
         // Stop before updating the busy flag when an overlay goes away.
@@ -618,7 +606,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         if(!closed)Toast.makeText(this,s,Toast.LENGTH_SHORT).show();
     }
     private void tap(){
-        if(closed||navigationOpen||labVisible||captureHidden||avatar==null||!avatar.isAttachedToWindow()||
+        if(closed||labVisible||captureHidden||avatar==null||!avatar.isAttachedToWindow()||
             !Settings.canDrawOverlays(this))return;
         if(live!=null){if(livePaused){resumePending=true;toast("Canlı sohbet yeniden bağlanacak.");}else pauseLive();return;}
         if(liveStarting){stopLive();return;}
@@ -633,7 +621,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     }
     private void startCommandRecognition(boolean auto){
         KeyguardManager keyguard=getSystemService(KeyguardManager.class);
-        if(closed||navigationOpen||labVisible||busy||screenBusy||live!=null||liveStarting||!Settings.canDrawOverlays(this)||(auto&&keyguard!=null&&keyguard.isDeviceLocked())){
+        if(closed||labVisible||busy||screenBusy||live!=null||liveStarting||!Settings.canDrawOverlays(this)||(auto&&keyguard!=null&&keyguard.isDeviceLocked())){
             if(handoff!=null)handoff.commandFinished();return;
         }
         if(!systemOnly&&voice.canListenOnDevice()){voice.listen(true,auto);return;}
@@ -661,7 +649,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         }else problem("Türkçe tanıma başlatılamadı. ANITA’da ses ayarını kontrol et.");
     }
     @Override public void transcript(String value){
-        if(closed||navigationOpen||labVisible||busy||live!=null||liveStarting||avatar==null||avatar.getWindowVisibility()!=View.VISIBLE
+        if(closed||labVisible||busy||live!=null||liveStarting||avatar==null||avatar.getWindowVisibility()!=View.VISIBLE
            ||!Settings.canDrawOverlays(this))return;
         avatarEvent("heard",value);
         if(LiveModeCommand.start(value)){beginLive();return;}
@@ -835,7 +823,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                     if(closed||live==null||livePaused||!liveSurfaceVisible())return;
                     if(liveLocalProbe)showCrosscheck(crosscheck.cloud(LocalShortCommand.normalizedIntent(text),android.os.SystemClock.elapsedRealtime()));
                     if(LiveModeCommand.pause(text)){live.localCommandFeedback();pauseLive();return;}
-                    if(screenBusy||captureHidden||navigationOpen)return;
+                    if(screenBusy||captureHidden)return;
                     FactData.Query fact=FactData.parse(text);
                     if(fact!=null){liveAddressUntil=0;requestFact(fact);return;}
                     String normalized=LiveModeCommand.normalized(text);
@@ -947,7 +935,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         startActivity(new Intent(this,Lab.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP)
             .putExtra(Lab.ASK_CALENDAR,true));
     }
-    private void finishLocalFeedback(){if(!localFeedbackSpeech)return;localFeedbackSpeech=false;if(live!=null&&!livePaused&&!screenBusy&&!navigationOpen)live.pauseForLocalScreenshot(false);}
+    private void finishLocalFeedback(){if(!localFeedbackSpeech)return;localFeedbackSpeech=false;if(live!=null&&!livePaused&&!screenBusy)live.pauseForLocalScreenshot(false);}
     private void pauseLive(){
         if(live==null||livePaused)return;
         livePaused=true;resumePending=false;resumeHandle=live.resumeHandle();commandAfterLive=null;
@@ -958,7 +946,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         if(live!=null)live.close();else{liveNotification(false);if(!closed)idle();refreshWake();}
     }
     @Override public void onDestroy(){
-        closed=true;navigationOpen=false;navigationSession=null;removePen();closeCards();stopLive();generation++;if(handoff!=null)handoff.close();if(wake!=null)wake.close();main.removeCallbacksAndMessages(null);
+        closed=true;removePen();closeCards();stopLive();generation++;if(handoff!=null)handoff.close();if(wake!=null)wake.close();main.removeCallbacksAndMessages(null);
         if(AnitaScreen.active!=null)AnitaScreen.active.cancel();
         if(voice!=null)voice.close();
         

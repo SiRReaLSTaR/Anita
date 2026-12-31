@@ -7,6 +7,7 @@ import android.net.Uri;
 import java.util.*;
 
 final class TabletActions {
+    private static final String MAPS="com.google.android.apps.maps";
     private static final String YOUTUBE="com.google.android.youtube";
     private static final String INSTAGRAM="com.instagram.android";
     private static final String TIKTOK="com.zhiliaoapp.musically";
@@ -53,6 +54,13 @@ final class TabletActions {
         Intent target=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             .setComponent(new ComponentName(app.pkg,app.activity));
         return launch(c,target,app.label+" açılıyor.");
+    }
+
+    /** Launch Maps just like any other app; never open an ANITA map activity or pause Live. */
+    static boolean openNavigation(Context c,String text){
+        NavigationCommand command=NavigationCommand.parse(text);
+        if(command==null)return false;
+        return start(c,new Intent(Intent.ACTION_VIEW,Uri.parse(command.mapsUrl())).setPackage(MAPS));
     }
 
     static Result run(Context context,VoiceCommand command){
