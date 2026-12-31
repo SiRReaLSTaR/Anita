@@ -17,7 +17,7 @@ hqReceive(JSON.stringify(d));document.querySelector('[data-action="review"]').cl
 const bogus=document.createElement('button');bogus.dataset.action="removeAll";document.body.append(bogus);bogus.click();bogus.remove();
 document.getElementById("connection").textContent="GÖRSEL QA · ÖRNEK VERİLER";
 const ok=invalid&&read("battery")==="84%"&&read("reminders")==="2"&&read("calendar")==="3"&&read("memory")==="8"&&window.__actions.join(",")==="review"&&document.querySelectorAll(".panel").length===6;
-window.addEventListener("load",()=>{const layout=document.documentElement.scrollWidth<=innerWidth+1&&document.getElementById("avatar").naturalWidth>0;document.documentElement.dataset.qa=ok&&layout?"PASS":"FAIL";document.documentElement.dataset.viewport=innerWidth+"x"+innerHeight;});
+window.addEventListener("load",()=>{const layout=document.documentElement.scrollWidth<=innerWidth+1&&document.getElementById("avatar").naturalWidth>0&&(innerWidth<851||innerHeight<540||document.documentElement.scrollHeight<=innerHeight+1);document.documentElement.dataset.qa=ok&&layout?"PASS":"FAIL";document.documentElement.dataset.viewport=innerWidth+"x"+innerHeight;});
 })();
 </script></body>''')
 (out/'karargah.html').write_text(html)
