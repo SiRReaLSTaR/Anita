@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.white.anita">
  <uses-permission android:name="android.permission.INTERNET"/>
+ <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+ <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
  <uses-permission android:name="android.permission.WRITE_SETTINGS"/>
  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
@@ -8,6 +10,7 @@
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
  <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+ <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
  <queries>
   <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
   <package android:name="com.google.android.youtube"/>
@@ -21,12 +24,13 @@
   <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH"/></intent>
   <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
  </queries>
- <application android:label="ANITA Lab 0.4.59" android:allowBackup="false" android:extractNativeLibs="true" android:usesCleartextTraffic="false" android:hardwareAccelerated="true" android:icon="@drawable/mark" android:theme="@android:style/Theme.Material.NoActionBar">
+ <application android:label="ANITA Lab 0.4.62" android:allowBackup="false" android:extractNativeLibs="true" android:usesCleartextTraffic="false" android:hardwareAccelerated="true" android:icon="@drawable/mark" android:theme="@android:style/Theme.Material.NoActionBar">
   <service android:name=".AnitaScreen" android:label="@string/screen_label" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true">
    <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
    <meta-data android:name="android.accessibilityservice" android:resource="@xml/screen_actions"/>
   </service>
   <service android:name=".AnitaFloat" android:exported="false" android:foregroundServiceType="microphone"/>
+  <activity android:name=".NavigationActivity" android:exported="false" android:resizeableActivity="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"/>
   <activity android:name=".Lab" android:exported="true" android:resizeableActivity="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
   </activity>

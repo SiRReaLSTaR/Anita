@@ -2,6 +2,13 @@
 
 Bu belge geliştirme ve test paketlerini kaydeder; imzalı derleme ile fiziksel cihazda kabul ayrı aşamalardır.
 
+## 0.4.62 — Navigasyon test adayı (31 Aralık 2026)
+
+- Cihazda doğrulanan 0.4.60 kaynak tabanı korunarak geliştirilmiştir; 0.4.61 ayrı adayının deneysel kişilik değişiklikleri dahil edilmedi.
+- İstek üzerine GPS/cihaz konumu, Dünya → ülke → şehir → hedef uçuşu, yer arama, harita sürükleme ve yakınlaştırma.
+- Yaya/araç rotası, mesafe/süre ve Türkçe dönüş talimatları (OSRM); Google Haritalar’a dokunarak navigasyon. Android adres sağlayıcısı, OSM karo ve rota servisinin erişilebilirliğine bağlıdır.
+- Konum izni yalnız ön planda; rota koordinatları FOSSGIS'e açık rızayla gönderilir. Konum Gemini’ye veya kalıcı ANITA hafızasına aktarılmaz. Özel APK ancak fiziksel tablet testinden sonra kabul edilir. Mevcut iki eski JS davranış testi hala başarısız; yeni navigasyon testleri ayrı çalışır.
+
 ## 0.4.61 — Aday / Candidate (29 Aralık 2026)
 
 - Hava durumu ve günlük birim kur yanıtlarında kart ile Live sesini eşleştirmeye yönelik iyileştirmeler.

@@ -54,6 +54,12 @@ final class LiveModeCommandFixtures {
   for(String label:new String[]{"Instagram","TikTok","Anita, WhatsApp","Opera","Gemini","Play Store"})if(LiveModeCommand.bareApp(label)==null)throw new AssertionError("bare app: "+label);
   for(String label:new String[]{"Instagram?","Anita uyku modu","şarj","ekran görüntüsü al","YouTube aç","Instagram hakkında çok uzun sohbet etmek istiyorum"})if(LiveModeCommand.bareApp(label)!=null)throw new AssertionError("invalid bare app: "+label);
   if(LiveModeCommand.silenceLeft(5000,5000)!=60000||LiveModeCommand.silenceLeft(5000,64999)!=1||LiveModeCommand.silenceLeft(5000,65000)!=0||LiveModeCommand.silenceLeft(5000,90000)!=0||LiveModeCommand.silenceLeft(64000,65000)!=59000)throw new AssertionError("silence");
+  for(String phrase:new String[]{"Anita, konumum", "Şu an neredeyim?", "Haritada Mersin Forum AVM göster", "Mersin Forum'a yaya yol tarifi", "Beni Anıtkabir'e götür", "yol tarifi"}) {
+    if(LiveModeCommand.stopOrCommand(phrase)==null || LiveModeCommand.fast(phrase) || LiveModeCommand.bareApp(phrase)!=null) throw new AssertionError("navigation: "+phrase);
+  }
+  for(String phrase:new String[]{"Yol tarifi nedir?", "Anita konumumu paylaş", "Konumumu gösterme", "Beni Anıtkabir'e götürme"}) {
+    if(NavigationCommand.parse(phrase)!=null)throw new AssertionError("false navigation: "+phrase);
+  }
   System.out.println("Live mode command fixtures passed.");
  }
 }

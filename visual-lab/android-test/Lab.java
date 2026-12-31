@@ -37,6 +37,10 @@ public final class Lab extends Activity {
  public final class GeminiBridge {
   @JavascriptInterface public void configure(){runOnUiThread(()->openGeminiSettings());}
   @JavascriptInterface public void send(String text,boolean spoken){runOnUiThread(()->sendGemini(text,spoken));}
+  @JavascriptInterface public boolean navigation(String text){
+   if(NavigationCommand.parse(text)==null)return false;
+   runOnUiThread(()->{if(!closed&&foreground&&!NavigationActivity.open(Lab.this,text))floatNotice("Harita açılamadı.");});return true;
+  }
   @JavascriptInterface public void screenSettings(){runOnUiThread(()->openScreenSettings());}
   @JavascriptInterface public void apps(){runOnUiThread(()->openAppCatalog());}
   @JavascriptInterface public void floating(){runOnUiThread(()->floatPressed());}
@@ -227,6 +231,7 @@ public final class Lab extends Activity {
    live=new GeminiLive(new GeminiLive.Listener(){
     @Override public void state(String phase,String detail){if(!closed&&live!=null){liveEvent(true,phase,detail);}}
     @Override public void polite(){if(closed)return;personaOff(Lab.this);showControlStatus();}
+    @Override public void userTurn(String text){if(!closed&&foreground&&live!=null&&NavigationCommand.parse(text)!=null){live.localCommandFeedback();if(!NavigationActivity.open(Lab.this,text))floatNotice("Harita açılamadı.");}}
     @Override public void promptText(String text){if(closed||!foreground||live==null)return;showPromptDialog(text);}
     @Override public void researchSources(String detail){if(!closed&&live!=null)floatNotice(detail);}
     @Override public void ended(String message){ended(message,false);}
@@ -406,6 +411,13 @@ public final class Lab extends Activity {
  static void personaOff(android.content.Context c){c.getSharedPreferences("anita_appearance",MODE_PRIVATE).edit().putBoolean("persona",false).apply();}
  private void sendGemini(String raw,boolean spoken){
   if(closed)return;
+  NavigationCommand navigation=NavigationCommand.parse(raw);
+  if(navigation!=null&&foreground){
+   if(live!=null)live.localCommandFeedback();
+   if(NavigationActivity.open(this,raw))geminiResult(true,"Harita açılıyor.");
+   else geminiResult(false,"Harita açılamadı.");
+   return;
+  }
   if(live!=null){geminiResult(false,"Önce Gemini Live sohbetini kapat.");return;}
   if(!geminiOn){geminiResult(false,"Gemini kapalı. Ayarlardan etkinleştir.");return;}
   if(geminiBusy){geminiResult(false,"Önceki Gemini yanıtı bekleniyor.");return;}
