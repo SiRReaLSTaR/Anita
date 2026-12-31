@@ -2,6 +2,12 @@
 
 Bu belge geliştirme ve test paketlerini kaydeder; imzalı derleme ile fiziksel cihazda kabul ayrı aşamalardır.
 
+## 0.4.64 — Yerel hatırlatıcı test adayı (31 Aralık 2026)
+
+- ANITA'nın cihaz içindeki gerçek, tek seferlik hatırlatıcıları. Bildirim ve kesin alarm izni gerektirir; izin yoksa kurulduğunu iddia etmez.
+- Dakika/saat sonra veya bugün/yarın saat komutları; bekleyen hatırlatıcıları oku, numara ile iptal et. Cihaz yeniden başladığında ve APK güncellendiğinde bekleyen kayıtlar yeniden zamanlanır.
+- Live kapalıyken Android bildirim kanalı çalışır (Android pil kısıtları veya zorla durdurma teslimatı geciktirebilir). Başlıklar yalnız cihazda tutulur; Live sözlü girdisi önceden olduğu gibi Google'a iletilebilir. Fiziksel tablet testi bekleniyor.
+
 ## 0.4.63 — Doğrudan Google Haritalar test adayı (31 Aralık 2026)
 
 - Tablet denemesi ardından dahili navigasyon ekranı yerine doğrudan Google Haritalar uygulaması açılır.

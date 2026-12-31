@@ -70,6 +70,11 @@ Derleme ve otomatik testlerin başarılı olması, fiziksel cihaz testinin yerin
 - Google Haritalar yüklüyse doğrudan ilgili aramayı, harita görünümünü veya yol tarifini açar. Başlangıç konumunu Google Haritalar kendi izinleriyle belirler.
 - ANITA'nın dahili haritası, GPS izni ve konum/rota servisleri bu paketten çıkarıldı. Yüzen Live, normal uygulama açma komutlarında olduğu gibi çalışmaya devam eder. Fiziksel cihaz testi gerekir.
 
+### Yerel hatırlatıcılar (0.4.64 adayı)
+
+“Anita, 5 dakika sonra beni uyar”, “yarın saat 10 su içmeyi hatırlat”, “hatırlatıcılarımı söyle”, “hatırlatıcı 1 iptal et”.
+İlk kullanımda “hatırlatıcı ayarları” komutuyla bildirim ve kesin alarm izinlerini etkinleştir. Kuruldu onayı sadece cihazda alarm oluşturulduktan sonra verilir. Yüzen Live kapanmış olsa da Android bildirim gönderir; güç tasarrufu ve zorla durdurma teslimatı etkileyebilir. Kayıtlar cihazda saklanır, internet veya yeni API anahtarı gerekmez.
+
 ## Gizlilik ve kullanıcı kontrolü
 
 ANITA'nın hedefi, cihazda yapılabilen işlemleri yerel tutmak ve bulut özelliklerini açık tercihe bağlamaktır.

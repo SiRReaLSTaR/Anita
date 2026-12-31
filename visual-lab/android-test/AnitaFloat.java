@@ -654,6 +654,8 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         avatarEvent("heard",value);
         if(LiveModeCommand.start(value)){beginLive();return;}
         if(NavigationCommand.parse(value)!=null){openNavigation(value);return;}
+        ReminderCommand reminder=ReminderCommand.parse(value,java.time.LocalDateTime.now());
+        if(reminder!=null){handleReminder(reminder,null);return;}
         Memory memory=Memory.parse(value);
         if(memory!=null){
             String reply=Lab.remember(this,memory);
@@ -824,6 +826,8 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                     if(liveLocalProbe)showCrosscheck(crosscheck.cloud(LocalShortCommand.normalizedIntent(text),android.os.SystemClock.elapsedRealtime()));
                     if(LiveModeCommand.pause(text)){live.localCommandFeedback();pauseLive();return;}
                     if(screenBusy||captureHidden)return;
+                    ReminderCommand reminder=ReminderCommand.parse(text,java.time.LocalDateTime.now());
+                    if(reminder!=null){liveAddressUntil=0;live.localCommandFeedback();handleReminder(reminder,live);return;}
                     FactData.Query fact=FactData.parse(text);
                     if(fact!=null){liveAddressUntil=0;requestFact(fact);return;}
                     String normalized=LiveModeCommand.normalized(text);
@@ -844,7 +848,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
                         return;
                     }
                     if(cmd.isEmpty()){commandAfterLive="";live.close();return;}
-                    if(Memory.parse(cmd)==null)toast("Yerel komut: "+cmd);executeLiveLocal(cmd);
+                    if(Memory.parse(cmd)==null&&ReminderCommand.parse(cmd,java.time.LocalDateTime.now())==null)toast("Yerel komut: "+cmd);executeLiveLocal(cmd);
                 }
                 @Override public void ended(String message){ended(message,false);}
                 @Override public void ended(String message,boolean retryable){
@@ -872,6 +876,8 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         if(session==null||!liveSurfaceVisible()||screenBusy||captureHidden)return;
         session.localCommandFeedback();closeCards();
         if(NavigationCommand.parse(cmd)!=null){openNavigation(cmd);return;}
+        ReminderCommand reminder=ReminderCommand.parse(cmd,java.time.LocalDateTime.now());
+        if(reminder!=null){handleReminder(reminder,session);return;}
         Memory memory=Memory.parse(cmd);
         if(memory!=null){
             String reply=Lab.remember(this,memory);
@@ -930,6 +936,17 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
         }
     }
     /** Only an activity can ask for a permission, so the app is opened for it. */
+    private void handleReminder(ReminderCommand command,GeminiLive session){
+        ReminderAccess.Reply result=ReminderAccess.run(this,command);
+        if(!result.secret)toast(result.text);
+        if(result.setup){
+            try{startActivity(new Intent(this,Lab.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra(ReminderAccess.SETUP,true));}
+            catch(RuntimeException ignored){toast("ANITA ana ekranında hatırlatıcı ayarları de.");}
+            return;
+        }
+        if(session!=null){voice.stopSpeech();localFeedbackSpeech=true;session.pauseForLocalScreenshot(true);}
+        voice.speak(result.text);
+    }
     private void askCalendar(CalendarCommand command){
         if(command.kind!=CalendarCommand.Kind.READ||CalendarAccess.allowed(this))return;
         startActivity(new Intent(this,Lab.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP)

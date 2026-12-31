@@ -19,6 +19,7 @@ public final class Lab extends Activity {
  private GeminiKeyStore geminiKeys;
  private AnitaVoice voice;
  private GeminiLive live;
+ private GeminiLive reminderSpeechSession;
  private boolean foreground,systemRecognition,voicePermissionPending,voiceNoticeSeen;
  private static final int VOICE_MIC=12,VOICE_SYSTEM=13,FLOAT_MIC=14,CALENDAR=16;
  static final String ASK_CALENDAR="askCalendar";
@@ -37,6 +38,10 @@ public final class Lab extends Activity {
  public final class GeminiBridge {
   @JavascriptInterface public void configure(){runOnUiThread(()->openGeminiSettings());}
   @JavascriptInterface public void send(String text,boolean spoken){runOnUiThread(()->sendGemini(text,spoken));}
+  @JavascriptInterface public boolean reminder(String text,boolean spoken){
+   if(ReminderCommand.parse(text,java.time.LocalDateTime.now())==null)return false;
+   runOnUiThread(()->{if(!closed&&foreground)handleReminder(text,spoken,false);});return true;
+  }
   @JavascriptInterface public boolean navigation(String text){
    if(NavigationCommand.parse(text)==null)return false;
    runOnUiThread(()->{if(!closed&&foreground&&!TabletActions.openNavigation(Lab.this,text))floatNotice("Google Haritalar açılamadı. Uygulamanın yüklü ve etkin olduğundan emin ol.");});return true;
@@ -231,7 +236,11 @@ public final class Lab extends Activity {
    live=new GeminiLive(new GeminiLive.Listener(){
     @Override public void state(String phase,String detail){if(!closed&&live!=null){liveEvent(true,phase,detail);}}
     @Override public void polite(){if(closed)return;personaOff(Lab.this);showControlStatus();}
-    @Override public void userTurn(String text){if(!closed&&foreground&&live!=null&&NavigationCommand.parse(text)!=null){live.localCommandFeedback();if(!TabletActions.openNavigation(Lab.this,text))floatNotice("Google Haritalar açılamadı. Uygulamanın yüklü ve etkin olduğundan emin ol.");}}
+    @Override public void userTurn(String text){
+     if(closed||!foreground||live==null)return;
+     if(ReminderCommand.parse(text,java.time.LocalDateTime.now())!=null){handleReminder(text,true,true);return;}
+     if(NavigationCommand.parse(text)!=null){live.localCommandFeedback();if(!TabletActions.openNavigation(Lab.this,text))floatNotice("Google Haritalar açılamadı. Uygulamanın yüklü ve etkin olduğundan emin ol.");}
+    }
     @Override public void promptText(String text){if(closed||!foreground||live==null)return;showPromptDialog(text);}
     @Override public void researchSources(String detail){if(!closed&&live!=null)floatNotice(detail);}
     @Override public void ended(String message){ended(message,false);}
@@ -409,8 +418,27 @@ public final class Lab extends Activity {
   return c.getSharedPreferences("anita_appearance",MODE_PRIVATE).getBoolean("persona",false)?Persona.text(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)):"";
  }
  static void personaOff(android.content.Context c){c.getSharedPreferences("anita_appearance",MODE_PRIVATE).edit().putBoolean("persona",false).apply();}
+ private void finishReminderSpeech(){
+  GeminiLive session=reminderSpeechSession;reminderSpeechSession=null;
+  if(session!=null&&session==live)session.pauseForLocalScreenshot(false);
+ }
+ private boolean handleReminder(String raw,boolean spoken,boolean fromLive){
+  ReminderCommand cmd=ReminderCommand.parse(raw,java.time.LocalDateTime.now());if(cmd==null)return false;
+  if(fromLive&&live!=null)live.localCommandFeedback();
+  ReminderAccess.Reply result=ReminderAccess.run(this,cmd);
+  if(fromLive)floatNotice(result.secret?"Hatırlatıcılar okunuyor.":result.text);
+  else geminiResult(result.success,result.secret?"Hatırlatıcı listesi ayrı pencerede.":result.text);
+  if(result.setup){ReminderAccess.showSetup(this);return true;}
+  if(result.secret&&!fromLive)new android.app.AlertDialog.Builder(this).setTitle("Hatırlatıcılar").setMessage(result.text).setPositiveButton("Kapat",null).show();
+  if(spoken&&foreground){
+   if(fromLive&&live!=null){voice.stopSpeech();reminderSpeechSession=live;live.pauseForLocalScreenshot(true);}
+   voice.speak(result.text);
+  }
+  return true;
+ }
  private void sendGemini(String raw,boolean spoken){
   if(closed)return;
+  if(foreground&&handleReminder(raw,spoken,live!=null))return;
   NavigationCommand navigation=NavigationCommand.parse(raw);
   if(navigation!=null&&foreground){
    if(live!=null)live.localCommandFeedback();
@@ -496,9 +524,9 @@ public final class Lab extends Activity {
  @Override public void onCreate(Bundle b){
   super.onCreate(b);
   voice=new AnitaVoice(this,new AnitaVoice.Listener(){
-   @Override public void state(String state){voiceEvent("state",state);}
+   @Override public void state(String state){if("idle".equals(state))finishReminderSpeech();voiceEvent("state",state);}
    @Override public void transcript(String text){if(geminiOn&&!geminiBusy)voiceEvent("transcript",text);}
-   @Override public void problem(String message){voiceEvent("problem",message);}
+   @Override public void problem(String message){finishReminderSpeech();voiceEvent("problem",message);}
    @Override public void systemFallback(){offerSystemVoice();}
   });
   geminiKeys=new GeminiKeyStore(this);
@@ -554,9 +582,12 @@ public final class Lab extends Activity {
  @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);}
  @Override protected void onResume(){
   super.onResume();
+  ReminderAccess.restore(this);
+  if(getIntent().getBooleanExtra(ReminderAccess.SETUP,false)){getIntent().removeExtra(ReminderAccess.SETUP);ReminderAccess.showSetup(this);}
   if(getIntent().getBooleanExtra(ASK_CALENDAR,false)){getIntent().removeExtra(ASK_CALENDAR);requestPermissions(new String[]{CalendarAccess.PERMISSION},CALENDAR);}
  }
  @Override public void onRequestPermissionsResult(int code,String[] names,int[] result){
+  if(code==ReminderAccess.REQUEST_NOTIFICATION){super.onRequestPermissionsResult(code,names,result);ReminderAccess.restore(this);ReminderAccess.showSetup(this);return;}
   if(code==CALENDAR){super.onRequestPermissionsResult(code,names,result);floatNotice(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED?"Takvim izni açık. Komutu tekrar söyle.":"Takvim izni verilmedi. Android ayarlarından ANITA’ya takvim izni verebilirsin.");return;}
   if(code==15){super.onRequestPermissionsResult(code,names,result);floatNotice(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED?"Mikrofon izni açık. Gemini Live’a tekrar dokun.":"Mikrofon izni verilmedi.");return;}
   if(code==FLOAT_MIC){
