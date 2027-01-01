@@ -20,4 +20,4 @@ Otomatik test sonucu ile fiziksel cihaz kabulünü birbirine karıştırmayın. 
 
 ## Security and privacy
 
-Never commit credentials, signing keys, real user notes, personal screenshots or API tokens. Use only synthetic test data. See [SECURITY.md](SECURITY.md). ANITA source code is licensed under [Apache-2.0](LICENSE). Preserve existing third-party licenses and notices; do not assume that the software license grants permission to use the ANITA or WHİTE AI trademarks.
+Never commit credentials, signing keys, real user notes, personal screenshots or API tokens. Use only synthetic test data. See [SECURITY.md](SECURITY.md). ANITA source code is licensed under [Apache-2.0](LICENSE). Preserve existing third-party licenses and notices; do not assume that the software license grants permission to use the ANITA or WHITE AI trademarks.

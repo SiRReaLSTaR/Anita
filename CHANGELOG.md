@@ -2,13 +2,36 @@
 
 Bu belge geliştirme ve test paketlerini kaydeder; imzalı derleme ile fiziksel cihazda kabul ayrı aşamalardır.
 
+## 0.4.68 — Karargâh Live (31 Aralık 2026)
+- Karargâh içindeki mevcut Live oturumunu sürdürme, sesli sohbeti duraklatma ve yeniden başlatma; ikinci mikrofon veya yeni Live örneği açılmaz.
+- 17 Live kontrol testi, üç görsel boyut ve imzalı derleme doğrulandı; tablet Live testi bekleniyor.
+- [Kaynak](https://github.com/SiRReaLSTaR/Anita/tree/d44472541d64bb5395004f4f9c36d5ad77fd6a35) · [Derleme](https://github.com/SiRReaLSTaR/Anita/actions/runs/53023757732).
+
+## 0.4.67 — Karargâh Premium
+- Cam konsol, uzay temalı arka plan, şeffaf avatar, gerçek cihaz verileri; görünüm kullanıcı tarafından beğenildi.
+- [Kaynak](https://github.com/SiRReaLSTaR/Anita/tree/6a3ba0a86142a3c1d2c97797601ee841c29ab480).
+
+## 0.4.66 — Karargâh
+- Ayrı kontrol merkezi; cihaz durumu, takvim, hatırlatıcı, hafıza ve güncelleme kontrolleri.
+- Güncelleme Modu Gemini istek şeması düzeltildi; gerçek API yanıtı henüz doğrulanmadı.
+
+## 0.4.65 — Güncelleme Modu
+- Sabit kaynak commit'inden seçilmiş dosyaları salt okunur inceleme; öneri raporu, kopyalama, otomatik depo değişikliği yok.
+
+## 0.4.64 — Hatırlatıcılar
+- Yerel Android bildirimleri ve kesin alarm, listeleme/iptal; fiziksel teslimat testi bekleniyor.
+
+## 0.4.63 — Google Haritalar
+- Konum, hedef ve yaya/araç yol tarifi doğrudan Google Haritalar'a açılır. Kullanıcı cihazında doğrulandı.
+- [Kaynak](https://github.com/SiRReaLSTaR/Anita/tree/7369598f18f23f4e7aa199a3fceb880f2142378d).
+
 ## 0.4.61 — Aday / Candidate (29 Aralık 2026)
 
 - Hava durumu ve günlük birim kur yanıtlarında kart ile Live sesini eşleştirmeye yönelik iyileştirmeler.
 - Kibar moda dönüş için oturum içi güncelleme denemesi; fiziksel Live doğrulaması gerekiyor.
 - [Aday kaynak](https://github.com/SiRReaLSTaR/Anita/tree/a641fb964346087a30cf780680c70e51739b45c6) · [Başarılı imzalı derleme](https://github.com/SiRReaLSTaR/Anita/actions/runs/52413210851).
 
-## 0.4.60 — Kullanımdaki sürüm / Installed version (29 Aralık 2026)
+## 0.4.60 — Önceki imzalı sürüm / Previous signed version (29 Aralık 2026)
 
 - Floating Live için Open-Meteo hava durumu ve ExchangeRate-API günlük referans birim kur kartları.
 - Kart, sesli sonuç ve kaynak bilgisi; tüm doğal dil miktar dönüşümleri bu özel yönlendirme kapsamında değildir.
@@ -84,11 +107,11 @@ Bu belge geliştirme ve test paketlerini kaydeder; imzalı derleme ile fiziksel 
 - Add opt-in Gemini 3.1 Flash-Lite text chat in Android with bounded recent turns, no automatic retry, provider or model fallback.
 - Store the user's credential with Android Keystore-backed encryption and keep it out of the WebView. Keep the WebView itself offline.
 - Preserve the Tül animation code and existing offline note/task simulation. No live voice, tools or persistent conversation.
-- Use the product signature ANITA By WHİTE AI. Keep the existing dedicated test signer; bump Android version code to 7.
+- Use the product signature ANITA By WHITE AI. Keep the existing dedicated test signer; bump Android version code to 7.
 - Build and fixture tests do not replace a live Gemini call or physical tablet installation.
 
 ## 0.4.2 (development)
-- Use ANITA for the product and WHİTE AI for the studio throughout the prototype UI.
+- Use ANITA for the product and WHITE AI for the studio throughout the prototype UI.
 - Require the existing, dedicated test signing key for Android builds; never create a replacement key implicitly.
 - Keep application ID `com.white.anita`; move to version code 6. Prior temporary-key builds require a one-time reinstall.
 - Leave Tül rendering, animations and sentiment behavior unchanged. This is not a production release.
@@ -101,5 +124,5 @@ Bu belge geliştirme ve test paketlerini kaydeder; imzalı derleme ile fiziksel 
 - Restored original concept PNG with matching source SHA.
 - Renamed runtime UI and Android package to ANITA / com.white.anita.
 - Preserved character rendering and simulation behavior.
-- Brand: WHİTE AI. Product: ANITA.
+- Brand: WHITE AI. Product: ANITA.
 - APK build and device tests pending. AI not connected. Not approved for release.

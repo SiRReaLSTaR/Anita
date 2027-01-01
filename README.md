@@ -8,11 +8,11 @@
 
 ### Kişisel zekâ. Doğal iletişim. Akıllı cihaz kontrolü.
 
-**ANITA By WHİTE AI**
+**ANITA By WHITE AI**
 
 `ANDROID` · `VOICE-FIRST` · `PERSONAL AI` · `PRIVACY BY CHOICE`
 
-**Kullanımdaki sürüm / Installed version: 0.4.60**
+**Son imzalı test adayı / Latest signed test candidate: 0.4.68 — Karargâh Live**
 
 Voice-first personal AI assistant for Android, combining a floating companion, natural conversation and permission-aware device control.
 
@@ -26,7 +26,7 @@ Voice-first personal AI assistant for Android, combining a floating companion, n
 
 ANITA, yapay zekâyı yalnızca soru sorulan bir sohbet ekranından çıkarıp günlük yaşamın doğal bir parçası haline getirmek için geliştirilen kişisel asistan projesidir.
 
-WHİTE AI'ın vizyonu; kullanıcısını anlayan, gerektiğinde kendi fikrini söyleyen, doğal bir sesle iletişim kurabilen ve cihaz üzerinde gerçek görevleri yerine getirebilen tek bir dijital yardımcı oluşturmaktır. ANITA bu vizyonun Android telefon ve tabletler üzerindeki ilk ürünüdür.
+WHITE AI'ın vizyonu; kullanıcısını anlayan, gerektiğinde kendi fikrini söyleyen, doğal bir sesle iletişim kurabilen ve cihaz üzerinde gerçek görevleri yerine getirebilen tek bir dijital yardımcı oluşturmaktır. ANITA bu vizyonun Android telefon ve tabletler üzerindeki ilk ürünüdür.
 
 Her yeni yeteneğimizin ölçütü aynıdır: gerçek kullanımda işe yaraması, kullanıcının kontrolünü koruması ve çalışan özellikleri bozmadan gelişmesi.
 
@@ -36,10 +36,10 @@ Her yeni yeteneğimizin ölçütü aynıdır: gerçek kullanımda işe yaraması
 
 | Durum | Sürüm | Kanıt |
 | :--- | :--- | :--- |
-| Kullanıcının cihazında bulunan güncel sürüm | **0.4.60** | [İmzalı derleme](https://github.com/SiRReaLSTaR/Anita/actions/runs/52406754328) · [Kaynak](https://github.com/SiRReaLSTaR/Anita/tree/0a6d8cdd89f1ff906e7541ac1e0dc943e52c8a2f) |
-| Honor Pad 10 üzerinde kullanıcı tarafından doğrulanan önceki referans | **0.4.44** | [Kaynak etiketi](https://github.com/SiRReaLSTaR/Anita/tree/v0.4.44) |
+| Son imzalı test adayı — 31 Aralık 2026 | **0.4.68** | [Kaynak](https://github.com/SiRReaLSTaR/Anita/tree/d44472541d64bb5395004f4f9c36d5ad77fd6a35) · [Başarılı derleme](https://github.com/SiRReaLSTaR/Anita/actions/runs/53023757732) · Gerçek cihazda Live testi bekleniyor |
+| Karargâh Premium görünümü — kullanıcı tarafından beğenildi | **0.4.67** | [Kaynak](https://github.com/SiRReaLSTaR/Anita/tree/6a3ba0a86142a3c1d2c97797601ee841c29ab480) · [Derleme](https://github.com/SiRReaLSTaR/Anita/actions/runs/53021850870) |
+| Google Haritalar — kullanıcı tarafından doğrulanan doğrudan açılış | **0.4.63** | [Kaynak](https://github.com/SiRReaLSTaR/Anita/tree/7369598f18f23f4e7aa199a3fceb880f2142378d) · [Derleme](https://github.com/SiRReaLSTaR/Anita/actions/runs/52943246268) |
 | Ana dalın uygulama kaynakları | **0.4.59** | [Takvim kaynak birleştirmesi](https://github.com/SiRReaLSTaR/Anita/commit/e00f80ad0095b4a5b2824e7f5652019fc9bba3e3) |
-| Ayrı imzalı test adayı — 29 Aralık 2026 | **0.4.61** | [Başarılı otomatik derleme](https://github.com/SiRReaLSTaR/Anita/actions/runs/52413210851) · [Aday kaynak](https://github.com/SiRReaLSTaR/Anita/tree/a641fb964346087a30cf780680c70e51739b45c6) |
 
 Derleme ve otomatik testlerin başarılı olması, fiziksel cihaz testinin yerine geçmez. Yeni adayların kullanıcı onayı ayrıca doğrulanır.
 
@@ -53,7 +53,9 @@ Derleme ve otomatik testlerin başarılı olması, fiziksel cihaz testinin yerin
 - **Ekran işlemleri:** Ekran görüntüsü alma ve Android paylaşım panelini açma.
 - **Karakter:** Samimi, dobra, gerektiğinde eleştirel ve saygılı iletişim.
 
-### Yeni geliştirmeler — cihaz doğrulaması bekleyen yetenekler
+- **Google Haritalar:** Konum, hedef arama, yaya ve araç rotasını doğrudan Android Haritalar uygulamasında açma (0.4.63 cihaz testi).
+
+### Yeni geliştirmeler — ayrı aday dallarındaki yetenekler
 
 | Yetenek | Kapsam |
 | :--- | :--- |
@@ -62,7 +64,11 @@ Derleme ve otomatik testlerin başarılı olması, fiziksel cihaz testinin yerin
 | Ekran zekâsı ve Kalem | Ekranı veya kullanıcının seçtiği bölgeyi analiz etme, metni çevirme. |
 | Yerel hafıza | Açıkça kaydedilen kısa notları listeleme ve silme. |
 | Takvim | Cihazda görünür takvimi okuma ve kullanıcının kaydedeceği etkinlik taslağını açma. |
-| Hava durumu ve döviz | Kaynaklı hava tahmini ve günlük referans birim kur bilgisi (0.4.60 ile eklendi; anlık banka kuru değildir). |
+| Hava durumu ve döviz | Kaynaklı hava tahmini ve günlük referans birim kur bilgisi (0.4.60; anlık banka kuru değildir). |
+| Hatırlatıcılar (0.4.64) | Yerel Android alarmı, bildirim ve kesin alarm izinleri; ekran kapalı teslimat testi bekleniyor. |
+| Güncelleme Modu (0.4.65–0.4.68) | İmzalı adayın sabit GitHub kaynak sürümünden seçilmiş dosyaları okur, Gemini ile öneri raporu üretir; depoya yazmaz. Gerçek API testi bekleniyor. |
+| Karargâh Premium (0.4.67) | Fütüristik cam kontrol merkezi, gerçek cihaz/izin bilgileri ve ANITA avatarı; görünüm kullanıcı tarafından beğenildi. |
+| Karargâh Live (0.4.68) | Var olan Live oturumunu kullanarak merkezden konuşma, duraklatma ve yeniden başlatma; otomatik kontroller geçti, cihaz testi bekleniyor. |
 
 ## Gizlilik ve kullanıcı kontrolü
 
@@ -93,6 +99,10 @@ ANITA'nın hedefi, cihazda yapılabilen işlemleri yerel tutmak ve bulut özelli
 | “Şarj kaç?” | Pil yüzdesini söyleme |
 | “Uyku modu” | Canlı dinlemeyi duraklatma |
 | “Ekran görüntüsü al” | Görüntü yakalama |
+| “Mersin Forum’a yaya yol tarifi” | Google Haritalar rotası (0.4.63+) |
+| “5 dakika sonra beni uyar” | Yerel hatırlatıcı (0.4.64+) |
+| “Güncelleme modu” | Kaynak kodu öneri raporu (0.4.65+) |
+| “Karargâhı aç” | Karargâh arayüzü (0.4.66+) |
 
 ## Geliştirme
 
@@ -114,7 +124,7 @@ ANITA
 
 Derleme için [geliştirme kuralları](CLAUDE.md), [Android derleme betiği](visual-lab/android-test/build.sh) ve [iş akışları](.github/workflows/) kullanılmalıdır. Sürüm geçmişi: [CHANGELOG](CHANGELOG.md) · [etiketler](https://github.com/SiRReaLSTaR/Anita/tags). Geliştiriciler için: [katkı kuralları](CONTRIBUTING.md) · [güvenlik politikası](SECURITY.md).
 
-**Test ilkesi:** Her değişiklik ayrı dalda geliştirilir; derleme, otomatik kontroller ve imza doğrulaması ardından fiziksel cihazda işlevler sınanır. 0.4.60 kaynak kodunda 16 Java test grubu ve üç JavaScript sözdizimi kontrolü ayrıca doğrulandı (29 Aralık 2026). İki eski JavaScript davranış testi kırık ve henüz CI kapsamına alınmadı; [CLAUDE.md](CLAUDE.md) içinde kayıtlıdır. Bu kontroller fiziksel cihaz doğrulaması değildir.
+**Test ilkesi:** Her değişiklik ayrı dalda geliştirilir; derleme, otomatik kontroller ve imza doğrulaması ardından fiziksel cihazda işlevler sınanır. 0.4.60 kaynak kodunda 16 Java test grubu ve üç JavaScript sözdizimi kontrolü ayrıca doğrulandı (29 Aralık 2026). İki eski JavaScript davranış testi kırık ve henüz CI kapsamına alınmadı; [CLAUDE.md](CLAUDE.md) içinde kayıtlıdır. 0.4.68 adayında ayrıca 17 Live kontrol testi, üç ekran boyutunda görsel kontrol ve imzalı Android derlemesi geçti. Bu kontroller fiziksel cihaz doğrulaması değildir.
 
 ## Yol haritası
 
@@ -128,17 +138,17 @@ Derleme için [geliştirme kuralları](CLAUDE.md), [Android derleme betiği](vis
 
 ## English overview
 
-ANITA is a voice-first personal AI assistant for Android, developed by WHİTE AI. It combines a floating animated companion, Gemini Live conversation, local device commands and an evolving set of user-controlled skills. The project is currently in active development; a successful CI build is not considered a substitute for physical-device validation.
+ANITA is a voice-first personal AI assistant for Android, developed by WHITE AI. It combines a floating animated companion, Gemini Live conversation, local device commands and an evolving set of user-controlled skills. The project is currently in active development; a successful CI build is not considered a substitute for physical-device validation.
 
 ## Lisans / License
 
-ANITA kaynak kodu [Apache License 2.0](LICENSE) kapsamında yayımlanır. Üçüncü taraf bileşenleri kendi lisanslarına tabidir; mevcut lisans ve atıf metinleri korunur. ANITA ve WHİTE AI marka adları için bu lisans ayrıca bir marka kullanım izni vermez.
+ANITA kaynak kodu [Apache License 2.0](LICENSE) kapsamında yayımlanır. Üçüncü taraf bileşenleri kendi lisanslarına tabidir; mevcut lisans ve atıf metinleri korunur. ANITA ve WHITE AI marka adları için bu lisans ayrıca bir marka kullanım izni vermez.
 
 ANITA source code is licensed under [Apache-2.0](LICENSE). Third-party components retain their respective licenses and notices, including the original notice in [visual-lab/LICENSE.txt](visual-lab/LICENSE.txt). No trademark license is granted.
 
 <div align="center">
 
-**WHİTE AI**  
+**WHITE AI**<br>
 *Intelligence designed for everyday life.*
 
 </div>
