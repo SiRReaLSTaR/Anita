@@ -19,6 +19,7 @@ public final class Lab extends Activity {
  private GeminiKeyStore geminiKeys;
  private AnitaVoice voice;
  private GeminiLive live;
+ private VoicePreview voicePreview;
  private GeminiLive reminderSpeechSession;
  private boolean foreground,systemRecognition,voicePermissionPending,voiceNoticeSeen;
  private static final int VOICE_MIC=12,VOICE_SYSTEM=13,FLOAT_MIC=14,CALENDAR=16;
@@ -37,6 +38,7 @@ public final class Lab extends Activity {
 
  public final class GeminiBridge {
   @JavascriptInterface public void configure(){runOnUiThread(()->openGeminiSettings());}
+  @JavascriptInterface public void voiceStudio(){runOnUiThread(()->openVoiceStudio());}
   @JavascriptInterface public void send(String text,boolean spoken){runOnUiThread(()->sendGemini(text,spoken));}
   @JavascriptInterface public void karargah(){runOnUiThread(()->{if(!closed&&foreground)KarargahActivity.open(Lab.this);});}
   @JavascriptInterface public boolean karargahCommand(String text){if(!KarargahCommand.open(text))return false;karargah();return true;}
@@ -104,6 +106,63 @@ public final class Lab extends Activity {
  private String selectedLive(android.widget.Spinner picker){return GeminiLive.MODEL_IDS[Math.max(0,picker.getSelectedItemPosition())];}
  private android.widget.CheckBox liveFallbackOption(){android.widget.CheckBox option=new android.widget.CheckBox(this);option.setText("4 Live bağlantısı kesilirse 3.8 Live’a bir kez geç (yeni oturum)");option.setChecked(false);return option;}
  private boolean saveLiveChoice(android.widget.Spinner picker,android.widget.CheckBox fallback){String model=selectedLive(picker);geminiConfig.edit().putString("selected_live_model",model).apply();return fallback.isChecked()&&GeminiLive.MODEL.equals(model);}
+ static String selectedLiveVoice(android.content.Context c){
+  return LiveVoices.name(c.getSharedPreferences("gemini_settings",MODE_PRIVATE).getString(LiveVoices.PREF,""));
+ }
+ private void cancelVoicePreview(){
+  VoicePreview previous=voicePreview;
+  voicePreview=null;
+  if(previous!=null)previous.close();
+ }
+ private void openVoiceStudio(){
+  if(closed||!foreground||geminiDialog!=null||live!=null||geminiBusy||systemRecognition||voice.isListening()||voice.isSpeaking()){floatNotice("Ses seçimi için mevcut sohbeti durdur.");return;}
+  android.widget.LinearLayout content=new android.widget.LinearLayout(this);
+  content.setOrientation(android.widget.LinearLayout.VERTICAL);
+  int pad=(int)(20*getResources().getDisplayMetrics().density);
+  content.setPadding(pad,pad,pad,pad);
+  android.widget.TextView label=new android.widget.TextView(this);
+  label.setText("NATIVE LIVE  •  "+GeminiLive.modelLabel(GeminiLive.savedModel(geminiConfig.getString("selected_live_model",null)))+"\nKadın ve erkek sesleri arasından seçim yap.");
+  label.setTextSize(14);
+  content.addView(label);
+  android.widget.Spinner picker=new android.widget.Spinner(this);
+  android.widget.ArrayAdapter<String> adapter=new android.widget.ArrayAdapter<>(this,android.R.layout.simple_spinner_item,LiveVoices.labels());
+  adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+  picker.setAdapter(adapter);picker.setSelection(LiveVoices.index(selectedLiveVoice(this)));
+  content.addView(picker);
+  android.widget.Button listen=new android.widget.Button(this);
+  listen.setText("SESİ DİNLE");content.addView(listen);
+  android.widget.TextView status=new android.widget.TextView(this);
+  status.setText("Dinle düğmesi yalnızca kısa bir Türkçe örneği Google’a yollar. Mikrofon açılmaz; mevcut Gemini kotası kullanılır. Kaydedilen ses yeni Live oturumunda geçerli olur.");
+  status.setTextSize(13);content.addView(status);
+  android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("ANITA · Voice Studio")
+   .setView(content).setNegativeButton("Vazgeç",null).setPositiveButton("Sesi kaydet",(d,w)->{
+    geminiConfig.edit().putString(LiveVoices.PREF,LiveVoices.NAMES[Math.max(0,picker.getSelectedItemPosition())]).apply();
+    floatNotice("Ses kaydedildi. Yeni Live oturumunda kullanılacak.");
+   }).create();
+  listen.setOnClickListener(v->{
+   if(voicePreview!=null){cancelVoicePreview();listen.setText("SESİ DİNLE");status.setText("Ses denemesi durduruldu.");return;}
+   if(AnitaFloat.active!=null||live!=null){status.setText("Önce yüzen ANITA’yı ve açık Live oturumunu kapat.");return;}
+   if(!geminiOn||!geminiKeys.hasKey()){status.setText("Ses örneği için önce Gemini’yi etkinleştir ve kendi anahtarını kaydet.");return;}
+   try{
+    String key=geminiKeys.read();
+    if(key==null){status.setText("Gemini anahtarı bulunamadı.");return;}
+    final VoicePreview[] attempt=new VoicePreview[1];
+    attempt[0]=new VoicePreview(geminiConfig.getString("selected_live_model",null),LiveVoices.NAMES[Math.max(0,picker.getSelectedItemPosition())],new VoicePreview.Listener(){
+     @Override public void status(String text){if(voicePreview==attempt[0]&&dialog.isShowing())status.setText(text);}
+     @Override public void ended(String text){if(voicePreview!=attempt[0])return;voicePreview=null;if(dialog.isShowing()){status.setText(text);listen.setText("SESİ DİNLE");}}
+    });
+    voicePreview=attempt[0];listen.setText("DURDUR");voicePreview.start(key);
+   }catch(Exception e){cancelVoicePreview();listen.setText("SESİ DİNLE");status.setText("Ses denemesi başlatılamadı.");}
+  });
+  picker.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+   @Override public void onNothingSelected(android.widget.AdapterView<?> parent){}
+   @Override public void onItemSelected(android.widget.AdapterView<?> parent,android.view.View view,int position,long id){
+    if(voicePreview!=null){cancelVoicePreview();listen.setText("SESİ DİNLE");status.setText("Yeni ses seçildi. Dinle’ye dokun.");}
+   }
+  });
+  showGeminiDialog(dialog);
+  dialog.setOnDismissListener(d->{cancelVoicePreview();if(geminiDialog==dialog)geminiDialog=null;showControlStatus();});
+ }
  private void setGemini(boolean on){geminiOn=on;geminiConfig.edit().putBoolean("gemini_on",on).apply();}
  private void floatNotice(String message){android.widget.Toast.makeText(this,message,android.widget.Toast.LENGTH_LONG).show();}
  private void stopFloat(){stopService(new Intent(this,AnitaFloat.class));}
@@ -258,7 +317,7 @@ public final class Lab extends Activity {
      liveEvent(false,"idle",message);
     }
    },false,research,model,liveDeadline-android.os.SystemClock.elapsedRealtime());
-   liveEvent(true,"starting",GeminiLive.modelLabel(model)+" bağlanıyor…");live.notes(notesForGemini(this));live.persona(personaForGemini(this));live.start(key);
+   liveEvent(true,"starting",GeminiLive.modelLabel(model)+" bağlanıyor…");live.notes(notesForGemini(this));live.persona(personaForGemini(this));live.voice(selectedLiveVoice(this));live.start(key);
   }catch(Exception ex){if(live!=null)live.close();else floatNotice("Gemini Live başlatılamadı.");}
  }
  private void liveEvent(boolean active,String phase,String detail){
@@ -314,6 +373,7 @@ public final class Lab extends Activity {
    state.put("gemini",geminiOn);
    state.put("key",geminiKeys.hasKey());
    state.put("model",geminiModel.label);
+   state.put("liveVoice",LiveVoices.label(selectedLiveVoice(this)));
    state.put("screen",AnitaScreen.active!=null);
    state.put("mic",checkSelfPermission(MIC)==PackageManager.PERMISSION_GRANTED);
    state.put("brightness",android.provider.Settings.System.canWrite(this));
@@ -660,10 +720,10 @@ public final class Lab extends Activity {
   if(voice.isSpeaking()){voice.stopSpeech();return;}
   page.evaluateJavascript("(function(){if(typeof stop!=='function'||typeof panel==='undefined')return false;if(typeof closeControlCenter==='function'&&closeControlCenter())return true;if(dlg.open)dlg.close();else if(mode)stop();else if(!document.getElementById('resetview').hidden)document.getElementById('resetview').click();else if(panel.classList.contains('focus'))document.getElementById('expand').click();else if(mini)restore();else if(panel.classList.contains('float'))document.getElementById('float').click();else return false;return true})()",value->{if(!"true".equals(value))finish();});
  }
- @Override protected void onStop(){foreground=false;if(live!=null)live.close();AnitaFloat.inLab(false);voice.cancelListening();voice.stopSpeech();page.evaluateJavascript("if(typeof mode!=='undefined')stop()",null);page.onPause();super.onStop();}
+ @Override protected void onStop(){foreground=false;if(voicePreview!=null&&geminiDialog!=null)geminiDialog.dismiss();cancelVoicePreview();if(live!=null)live.close();AnitaFloat.inLab(false);voice.cancelListening();voice.stopSpeech();page.evaluateJavascript("if(typeof mode!=='undefined')stop()",null);page.onPause();super.onStop();}
  @Override protected void onStart(){super.onStart();foreground=true;AnitaFloat.inLab(true);page.onResume();showControlStatus();}
  @Override protected void onDestroy(){
-  closed=true;if(live!=null)live.close();voice.close();geminiWorker.shutdownNow();
+  closed=true;cancelVoicePreview();if(live!=null)live.close();voice.close();geminiWorker.shutdownNow();
   if(geminiDialog!=null)geminiDialog.dismiss();
   page.removeJavascriptInterface("AnitaNative");
   if(mic!=null)mic.deny();if(files!=null)files.onReceiveValue(null);

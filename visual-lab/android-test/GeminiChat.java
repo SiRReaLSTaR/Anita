@@ -32,7 +32,7 @@ final class GeminiChat {
         for (int i = Math.max(0, history.length() - HISTORY); i < history.length(); i++) contents.put(history.getJSONObject(i));
         contents.put(turn("user", prompt));
         JSONObject instruction = new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text",
-            "Sen WHİTE AI'ın ANITA adlı asistanısın. Türkçe, doğal ve kısa yanıt ver. " +
+            "Sen WHITE AI'ın ANITA adlı asistanısın. Türkçe, doğal ve kısa yanıt ver. " +
             "Gerçekleştiremediğin aramalar, cihaz işlemleri, kayıt veya bildirimler yaptığını söyleme. " +
             "Kullanıcı istemedikçe kendinden bahsetme.")));
         return new JSONObject().put("systemInstruction", instruction).put("contents", contents)

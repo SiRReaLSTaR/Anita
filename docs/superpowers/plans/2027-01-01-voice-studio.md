@@ -1,0 +1,4 @@
+# ANITA Voice Studio 0.4.70
+
+Keep the .69 base, current model, key, Kanka/Kibar persona, and all local commands. Offer curated preset voices, including default, female and male candidates, named by Google. Local selection applies to next Live session on main, floating and Karargah paths. No new provider or billing change. Audition sends only one fixed Turkish sentence to existing selected model on explicit click; no mic, notes, search or other context. No simultaneous preview and floating session. Close/stop cancel preview, cap time and audio.
+Implementation: LiveVoices pure allowlist and JSON config; VoicePreview separate bounded one-turn websocket; Lab native selection and existing control-center row; main and floating GeminiLive sessionSetup selected voice only, resume invalidated on change. Version code 74; independent branch. Tests first: list validity, default omit, explicit config, preview safety and UI wiring; CI inherited test matrix and signed APK.

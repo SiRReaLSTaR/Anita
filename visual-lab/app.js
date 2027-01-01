@@ -264,6 +264,7 @@ window.anitaControlStatus=(data)=>{
  const val=(id,text)=>{const el=$(id);if(el)el.textContent=text};
  val('#ccFloatState',data.floating?'Yüzen ANITA açık (uygulamada gizli)':'Yüzen ANITA kapalı');
  val('#ccGeminiState',data.gemini?(data.model||'Gemini')+' · açık':'Gemini kapalı');
+ val('#ccLiveVoice',data.liveVoice||'Varsayılan · mevcut ses');
  val('#ccKey',data.key?'Kayıtlı':'Eklenmedi');
  val('#ccSearchCard',data.searchCard?'Açık':'Kapalı');$('#ccSearchCard')?.setAttribute('aria-pressed',String(!!data.searchCard));
  val('#ccPen',data.pen?'Açık':'Kapalı');$('#ccPen')?.setAttribute('aria-pressed',String(!!data.pen));
@@ -297,6 +298,7 @@ ccRoot.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>{
  if(k==='sharenotes'){if(typeof geminiBridge.setShareNotes==='function')geminiBridge.setShareNotes(b.getAttribute('aria-pressed')!=='true');return;}
  if(k==='searchcard'){if(typeof geminiBridge.setSearchCard==='function')geminiBridge.setSearchCard(b.getAttribute('aria-pressed')!=='true');return;}
  if(k==='live'&&typeof geminiBridge.live==='function'){window.closeControlCenter();geminiBridge.live();}
+ else if(k==='voice-studio'&&typeof geminiBridge.voiceStudio==='function')geminiBridge.voiceStudio();
  else if(k==='gemini')geminiBridge.configure();
  else if(k==='floating')geminiBridge.floating();
  else if(k==='screen')geminiBridge.screenSettings();

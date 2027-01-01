@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const html=fs.readFileSync(process.argv[2]||'index.html','utf8');
-assert.match(html,/ANITA By WHİTE AI/);
+assert.match(html,/ANITA By WHITE AI/);
 assert.match(html,/frame-src 'none'/);
 const scripts=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(x=>x[1]);
 for(const s of scripts)new vm.Script(s);

@@ -120,6 +120,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     private final LocalCommandCrosscheck crosscheck=new LocalCommandCrosscheck();
     private void showCrosscheck(Long delta){if(delta!=null)toast("Çift tanıma aynı komut · "+(delta>=0?"yerel "+delta:"Live "+(-delta))+" ms önce");}
     private String resumeHandle;
+    private String attemptVoice="";
     private boolean localFeedbackSpeech;
     private String liveModel=GeminiLive.MODEL,attemptModel=GeminiLive.MODEL;
     private boolean attemptFallback;
@@ -835,7 +836,11 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
     private void beginLive(){
         if(!liveAllowed){problem("ANITA’da Gemini’yi aç; Yüzen ANITA’yı yeniden açarken Yüzen Gemini Live seçeneğini işaretle.");return;}
         if(!liveSurfaceVisible()||busy||screenBusy||live!=null||liveStarting)return;
-        boolean resume=livePaused&&android.os.SystemClock.elapsedRealtime()+20000<liveDeadline;
+        String chosenVoice=Lab.selectedLiveVoice(this);
+        boolean voiceChanged=!chosenVoice.equals(attemptVoice);
+        boolean resume=livePaused&&!voiceChanged&&android.os.SystemClock.elapsedRealtime()+20000<liveDeadline;
+        if(voiceChanged&&livePaused)toast("Ses değişti; yeni sohbet açılıyor.");
+        attemptVoice=chosenVoice;
         crosscheck.clear();
         if(!resume){resumeHandle=null;attemptModel=liveModel;attemptFallback=liveFallback;liveDeadline=android.os.SystemClock.elapsedRealtime()+30*60*1000;}
         if(livePaused&&resumeHandle==null)toast("Önceki bağlam kullanılamıyor; yeni sohbet açılıyor.");
@@ -922,7 +927,7 @@ public final class AnitaFloat extends Service implements AnitaVoice.Listener {
             },true,liveResearch,attemptModel,liveDeadline-android.os.SystemClock.elapsedRealtime(),thisHandle);
             if(liveLocalProbe)live.enableLocalProbe(this);
             liveStarting=false;liveNotification(true);refreshWake();toast(GeminiLive.modelLabel(attemptModel)+" bağlanıyor · Ses Google’a gönderiliyor. Duraklatmak için dur de veya avatara dokun.");
-            live.notes(Lab.notesForGemini(this));live.persona(Lab.personaForGemini(this));
+            live.notes(Lab.notesForGemini(this));live.persona(Lab.personaForGemini(this));live.voice(attemptVoice);
             live.start(key);
         }catch(Exception e){stopLive();problem("Gemini Live başlatılamadı.");}
     }

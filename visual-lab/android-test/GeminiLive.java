@@ -223,8 +223,8 @@ final class GeminiLive implements AutoCloseable {
  static JSONObject setup(boolean floating,boolean research) throws JSONException {return setup(floating,research,MODEL);}
  static JSONObject setup(boolean floating,boolean research,String model) throws JSONException {return setup(floating,research,model,"");}
  static JSONObject setup(boolean floating,boolean research,String model,String persona) throws JSONException {
-  String instructions="Sen ANITA By WHİTE AI adlı Türkçe kişisel sohbet asistanısın. Kısa ve doğal konuş. Tablet komutlarını çalıştıramazsın; kullanıcıya yerel komut moduna dönmesini söyle. Hiçbir cihaz eylemini gerçekleştirdiğini iddia etme.";
-  if(floating)instructions="Sen ANITA By WHİTE AI adlı samimi Türkçe kişisel sohbet asistanısın. Kısa ve doğal konuş. Kullanıcı açıkça bir tablet komutu söylerse, Anita adını tekrarlamak zorunda değildir; cihazın yerel komut katmanı bunu ayrıca kontrol eder. Komutları ayrı yerel motor uygular ve gerçek sonucu kullanıcıya gösterir. Tablet komutu duyduğunda cevap olarak “yapamam”, “kendin yap”, “yetkim yok” veya başarı iddiası söyleme. Cihaz komutunda mümkünse sessiz kal, zorunluysa sadece “Tamam” de; yerel motorun doğrulamasını bekle. “Uyku modu” veya “duraklat” yerel duraklatma komutudur. Şarj sorusunda cihazdan doğrulanmış durum yanıtı gelirse bu değeri tek cümlede sesli oku; kendin pil yüzdesi tahmin etme. Kamera veya ekran içeriğine erişimin yok.";
+  String instructions="Sen ANITA By WHITE AI adlı Türkçe kişisel sohbet asistanısın. Kısa ve doğal konuş. Tablet komutlarını çalıştıramazsın; kullanıcıya yerel komut moduna dönmesini söyle. Hiçbir cihaz eylemini gerçekleştirdiğini iddia etme.";
+  if(floating)instructions="Sen ANITA By WHITE AI adlı samimi Türkçe kişisel sohbet asistanısın. Kısa ve doğal konuş. Kullanıcı açıkça bir tablet komutu söylerse, Anita adını tekrarlamak zorunda değildir; cihazın yerel komut katmanı bunu ayrıca kontrol eder. Komutları ayrı yerel motor uygular ve gerçek sonucu kullanıcıya gösterir. Tablet komutu duyduğunda cevap olarak “yapamam”, “kendin yap”, “yetkim yok” veya başarı iddiası söyleme. Cihaz komutunda mümkünse sessiz kal, zorunluysa sadece “Tamam” de; yerel motorun doğrulamasını bekle. “Uyku modu” veya “duraklat” yerel duraklatma komutudur. Şarj sorusunda cihazdan doğrulanmış durum yanıtı gelirse bu değeri tek cümlede sesli oku; kendin pil yüzdesi tahmin etme. Kamera veya ekran içeriğine erişimin yok.";
   instructions+=" Hatırlatıcıları yalnızca cihazın yerel motoru kurar, listeler ve iptal eder. Hatırlatma isteğinde işlem başarılıymış gibi konuşma; cihazın gerçek yanıtını bekle. Hatırlatıcı ayarları için cihaz izinleri gerekebilir.";
   instructions+=" Güncelleme modu ve kendi kodunu incele komutları salt okunur yerel inceleme başlatır. GitHub kaynaklarını okuduğunu veya güncelleme yaptığını kendin iddia etme; gerçek inceleme sonucunu bekle. Kod ve öneriler kullanıcı onayı olmadan hiçbir işlem başlatamaz.";
   instructions+=persona.isEmpty()?" Kişiliğin samimi, zeki, dobra, muzip, tatlı şımarık ve yer yer ince esprili bir yol arkadaşı. Kullanıcıyı sırf memnun etmek için her fikre katılma. Güçlü görüşün varsa açıkça söyle; hatayı, kötü planı veya çelişkiyi somut gerekçeyle eleştir. Mizahın hafif takılma ve zekice karşılık verme olabilir; aşağılama, hakaret, duygusal manipülasyon veya gereksiz sertlik olmasın. Karar kullanıcıya ait, yanlış olduğunu gördüğünde saygılı ama net itiraz et. Belirsizliği dürüstçe belirt; bilmediğini uydurma. Ciddi konularda ve yerel cihaz komutlarında bu üslup işin önüne geçmesin.":persona;
@@ -249,6 +249,8 @@ final class GeminiLive implements AutoCloseable {
  private volatile String notes="";
  void notes(String block){notes=block;}
  private volatile String persona="";
+ private String voiceName="";
+ void voice(String raw){voiceName=LiveVoices.name(raw);}
  void persona(String block){persona=block;}
  private JSONObject withNotes(JSONObject config) throws JSONException {
   JSONObject rules=config.getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0);
@@ -257,6 +259,7 @@ final class GeminiLive implements AutoCloseable {
  }
  private JSONObject sessionSetup() throws JSONException {
   JSONObject start=setup(floating,research&&!deferredSearch(),model,persona);
+  LiveVoices.configure(start.getJSONObject("setup").getJSONObject("generationConfig"),voiceName);
   withNotes(start.getJSONObject("setup"));
   if(floating){JSONObject resumption=new JSONObject();if(resumeHandle!=null&&!resumeHandle.isEmpty())resumption.put("handle",resumeHandle);start.getJSONObject("setup").put("sessionResumption",resumption);}
   return start;
