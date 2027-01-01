@@ -75,7 +75,17 @@ final class GeminiLive implements AutoCloseable {
    String text=inputWords.take(android.os.SystemClock.elapsedRealtime());
    String request=prompt.inputDone();
    sentenceEnded=false;voiceActivityStarted=false;firstInputAt=0;
-   if(Persona.polite(text))listener.polite();
+   if(Persona.polite(text)){
+     boolean active=!persona.isEmpty();
+     persona="";
+     listener.polite();
+     if(active){
+       localCommandFeedback();
+       pendingTranscript=false;
+       sendContext(false);
+       return;
+     }
+   }
    try{if((text==null||(!KarargahCommand.open(text)&&ReminderCommand.parse(text,java.time.LocalDateTime.now())==null&&UpdateReviewSpec.parse(text)==null))&&LivePrompt.show(request)&&!prompt.last().isEmpty()){localCommandFeedback();prompt.discard();listener.promptText(prompt.last());}else if(text!=null&&(floating||KarargahCommand.open(text)||NavigationCommand.parse(text)!=null||ReminderCommand.parse(text,java.time.LocalDateTime.now())!=null||UpdateReviewSpec.parse(text)!=null))listener.userTurn(text);}finally{pendingTranscript=false;deliverPrompt();}
  }
  private volatile boolean localCapturePaused;
@@ -359,14 +369,17 @@ final class GeminiLive implements AutoCloseable {
   }catch(Exception ex){end("Gemini Live yanıtı okunamadı.");}
  }
  private void showSearch(SearchTurn.Result result){if(result!=null&&research&&!prompt.requested()&&!closed.get()&&!localCapturePaused&&!droppingCommandReply)listener.searchResult(result);}
- private boolean enableSearchAfterSetup(){
+ private boolean enableSearchAfterSetup(){return sendContext(true);}
+ private boolean sendContext(boolean addSearch){
+  String failure=addSearch?"Google internet araştırması isteği gönderilemedi.":"Kibar mod kaydedildi. Live oturumunu yeniden aç.";
   try{
-   JSONObject config=withNotes(setup(floating,true,model,persona).getJSONObject("setup"));
-   JSONObject update=new JSONObject().put("systemInstruction",config.getJSONObject("systemInstruction")).put("tools",new JSONObject().put("tools",config.getJSONArray("tools")));
+   JSONObject config=withNotes(setup(floating,addSearch||research,model,persona).getJSONObject("setup"));
+   JSONObject update=new JSONObject().put("systemInstruction",config.getJSONObject("systemInstruction"));
+   if(addSearch)update.put("tools",new JSONObject().put("tools",config.getJSONArray("tools")));
    WebSocket ws=socket;
-   if(ws==null||!ws.send(new JSONObject().put("contextUpdate",update).toString())){end("Google internet araştırması isteği gönderilemedi.",true);return false;}
+   if(ws==null||!ws.send(new JSONObject().put("contextUpdate",update).toString())){end(failure,addSearch);return false;}
    return true;
-  }catch(Exception e){end("Google internet araştırması isteği hazırlanamadı.");return false;}
+  }catch(Exception e){end(failure);return false;}
  }
  private void startAudio(){
   try {
